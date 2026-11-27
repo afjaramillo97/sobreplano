@@ -144,3 +144,24 @@ Raised during SPEC 10 (2026-11-15).
 - Known limit: `aws_scheduler_schedule` and `aws_ecr_lifecycle_policy` are not supported by
   Infracost, so a PR that changes them shows no cost for them (both cost close to nothing).
 
+
+## User accounts for what the browser keeps
+
+Raised in the review of SPEC 11 (2026-11-26).
+
+- Today the calculator's income and savings (`sobreplano.finanzas.v1`) stay in `localStorage`
+  with no expiry, while the advisor's conversations are deleted after 7 days without activity
+  (SPEC 11c). On a shared computer, someone's income stays there.
+- Decision of the owner: with accounts (Supabase Auth), a signed-in person keeps their finances
+  and conversations under their user. Without signing in, everything kept in the browser is
+  deleted after 7 days without activity, finances included.
+- Needs its own spec: Supabase Auth, tables with row-level security per user, what moves from the
+  browser to the account on the first sign-in, and the privacy notice under Ley 1581 (income
+  becomes personal data stored by Sobreplano).
+
+## Strip Unicode direction characters from advisor answers
+
+Raised in the review of SPEC 11 (2026-11-26). The answer is rendered without raw HTML and with an
+allow list of links, but bidirectional control characters (U+202A to U+202E, U+2066 to U+2069,
+U+200E, U+200F) could still reorder what the person sees. Remove them from the final text before
+rendering, in the browser or in the API.

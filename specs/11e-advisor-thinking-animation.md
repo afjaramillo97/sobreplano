@@ -129,19 +129,19 @@ Ningún paso tiene llamadas pagas ni dependencias nuevas.
 
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6).
 
-- [ ] `pnpm --dir web test` pasa, incluidos `thinking-orbit.test.ts` y `shimmer-text.test.ts`.
-- [ ] `pnpm --dir web check` y `pnpm --dir web rules` pasan.
-- [ ] Las pruebas del asesor del 11c pasan sin cambiar sus textos ("Pensando…" visible y pasos en vivo).
-- [ ] Con `reducedMotion: "no-preference"`, una bola de `ThinkingOrbit` cambia de posición entre dos lecturas separadas 200 ms. Con `reducedMotion: "reduce"`, no cambia.
-- [ ] Al llegar la respuesta, la animación desaparece y no queda ningún `requestAnimationFrame` pendiente (Vitest).
-- [ ] Con varios pasos en curso, hay una sola `ThinkingOrbit` y un solo `ShimmerText` en la página, en la misma línea. Los pasos terminados no destellan.
-- [ ] Con `reducedMotion: "reduce"`, las letras de `ShimmerText` tienen `animation-name: none`.
-- [ ] Un paso largo a 320 px baja de línea entre palabras, nunca a mitad de una (captura).
-- [ ] `@axe-core/playwright` no reporta violaciones en `/asesor/` durante la espera, a 390 y 1440 px, incluido el contraste del texto que destella.
-- [ ] La CSP no cambia y no hay mensajes `Content Security Policy` en la consola durante la espera.
-- [ ] Las capturas del asesor no cambian entre dos corridas seguidas en CI.
-- [ ] El PR trae un GIF de unos 3 segundos de la espera, al lado de la vista previa F2 aprobada, y Andrés lo aprueba.
-- [ ] El workflow `web.yml` queda en verde en el PR.
+- [x] `pnpm --dir web test` pasa, incluidos `thinking-orbit.test.ts` y `shimmer-text.test.ts`.
+- [x] `pnpm --dir web check` y `pnpm --dir web rules` pasan.
+- [x] Las pruebas del asesor del 11c pasan sin cambiar sus textos ("Pensando…" visible y pasos en vivo).
+- [x] Con `reducedMotion: "no-preference"`, una bola de `ThinkingOrbit` cambia de posición entre dos lecturas separadas 200 ms. Con `reducedMotion: "reduce"`, no cambia.
+- [x] Al llegar la respuesta, la animación desaparece y no queda ningún `requestAnimationFrame` pendiente (Vitest).
+- [x] Con varios pasos en curso, hay una sola `ThinkingOrbit` y un solo `ShimmerText` en la página, en la misma línea. Los pasos terminados no destellan.
+- [x] Con `reducedMotion: "reduce"`, las letras de `ShimmerText` tienen `animation-name: none`.
+- [x] Un paso largo a 320 px baja de línea entre palabras, nunca a mitad de una (captura).
+- [x] `@axe-core/playwright` no reporta violaciones en `/asesor/` durante la espera, a 390 y 1440 px, incluido el contraste del texto que destella.
+- [x] La CSP no cambia y no hay mensajes `Content Security Policy` en la consola durante la espera.
+- [x] Las capturas del asesor no cambian entre dos corridas seguidas en CI.
+- [x] El PR trae un GIF de unos 3 segundos de la espera, al lado de la vista previa F2 aprobada, y Andrés lo aprueba.
+- [x] El workflow `web.yml` queda en verde en el PR.
 
 ## Decisiones tomadas y descartadas
 

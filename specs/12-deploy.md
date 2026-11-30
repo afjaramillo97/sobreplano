@@ -2,7 +2,7 @@
 
 > **Estado:** borrador
 > **Depende de:** SPEC 05, SPEC 10, SPEC 11a a 11e
-> **Fecha:** 2026-11-26
+> **Fecha:** 2026-11-26 (dominio: 2026-11-30)
 > **Objetivo:** Poner Sobreplano en internet con datos reales: la API en AWS Lambda con streaming, el sitio en Cloudflare con la API bajo el mismo dominio en `/api/`, Turnstile en el asesor, reconstrucción diaria del sitio después del scraper, alarmas y limpieza programada, por menos de 2 USD al mes de infraestructura.
 
 ## Por qué existe este spec
@@ -58,7 +58,7 @@ Estado actual del repo (`main` en `8458bb2`):
   - `robots.txt` que excluye `/api/`.
 - **Despliegue continuo:** `deploy-api.yml` (imagen de la API) y `deploy-web.yml` (build y `wrangler deploy` al cambiar `web/`, y cada día a las 7:30 de Bogotá con `REFERENCE_RATE=live`).
 - **Alarmas:** `429` por encima de lo normal, errores de la API y de mantenimiento.
-- **Dominio:** uno propio en Cloudflare Registrar, si Andrés lo compra (ver Decisiones). Sin dominio, todo funciona en `sobreplano.<cuenta>.workers.dev`.
+- **Dominio:** `viviendasobreplano.com`, ya comprado en Cloudflare Registrar (30 nov 2026). El Worker se conecta como *custom domain* del apex; `www` redirige al apex con una regla de redirección de la zona. `SITE_URL=https://viviendasobreplano.com`.
 - **Documentación:** `docs/deploy.md`, `docs/security.md`, `docs/frontend.md`, `docs/terms-of-use.md` (la dirección del sitio), `README.md` con el enlace y `CLAUDE.md`.
 
 **Fuera (para specs futuros):**
@@ -73,8 +73,8 @@ Estado actual del repo (`main` en `8458bb2`):
 ## Arquitectura
 
 ```text
-navegador ── https://<dominio>/            → Worker "sobreplano" → archivos estáticos (gratis)
-          └─ https://<dominio>/api/...     → Worker (run_worker_first: /api/*)
+navegador ── https://viviendasobreplano.com/     → Worker "sobreplano" → archivos estáticos (gratis)
+          └─ https://viviendasobreplano.com/api/ → Worker (run_worker_first: /api/*)
                                                ├─ POST /api/advisor/chat/stream: valida Turnstile
                                                ├─ quita /api, agrega X-Origin-Secret y X-Client-IP
                                                └─ fetch → function URL (RESPONSE_STREAM)
@@ -152,7 +152,7 @@ Reglas:
 ### 6. Cambios del sitio
 
 - `PUBLIC_API_URL` acepta una ruta (`/api`). Con una ruta, la CSP usa `'self'` y el cliente del navegador la usa tal cual (`openapi-fetch` admite una base relativa).
-- `SOBREPLANO_API_URL` sigue siendo absoluta: el build en GitHub lee `https://<dominio>/api`.
+- `SOBREPLANO_API_URL` sigue siendo absoluta: el build en GitHub lee `https://viviendasobreplano.com/api`.
 - `robots.txt` del sitio suma `Disallow: /api/`.
 - `docs/terms-of-use.md` y el pie: la dirección pública.
 
@@ -204,7 +204,8 @@ Reglas:
 
    Commit `ci:`.
 8. **Puesta en marcha** (a mano, con Andrés):
-   - Cuenta de Cloudflare, dominio y zona (si se compra); Worker con su dominio o `workers.dev`.
+   - La zona `viviendasobreplano.com` ya existe (30 nov): DNSSEC, Always Use HTTPS, TLS mínimo 1.2, SPF `v=spf1 -all` y DMARC `p=reject`. Falta: el *custom domain* del Worker en el apex (en `wrangler.jsonc`, `routes: [{ "pattern": "viviendasobreplano.com", "custom_domain": true }]`, que crea el registro DNS solo), un registro `www` con proxy y la regla de redirección `www` → apex (301).
+   - HSTS al final, cuando el sitio ya responda por HTTPS: primero `max-age` de un día, una semana después seis meses. Sin `preload` por ahora.
    - Widget de Turnstile y regla de rate limiting del plan gratis: 20 peticiones en 10 s por IP en `/api/*`, como red gruesa delante de los límites de la API.
    - Parámetros SSM con `sync-ssm-secrets.sh`, `terraform apply`, primer despliegue.
    - `wrangler secret put` y secretos de GitHub.
@@ -219,7 +220,7 @@ Reglas:
 
    Commit `docs:`.
 
-Pasos con costo: el dominio (si se compra) y el uso normal de la API (modelo del asesor, con el tope de 0,20 USD al día que ya existe). Ninguna prueba llama al modelo.
+Pasos con costo: el uso normal de la API (modelo del asesor, con el tope de 0,20 USD al día que ya existe). Ninguna prueba llama al modelo.
 
 ## Costo mensual estimado
 
@@ -229,7 +230,7 @@ Pasos con costo: el dominio (si se compra) y el uso normal de la API (modelo del
 | Lambda de la API y de mantenimiento | 0 USD dentro del nivel gratis (1 M de peticiones y 400.000 GB-s al mes). Un mensaje al asesor de 10 s a 512 MB usa 5 GB-s |
 | ECR (dos imágenes) | ≈ 0,20 USD |
 | CloudWatch (logs de 14 días y 4 alarmas nuevas) | ≈ 0,40 USD |
-| Dominio `.com` en Cloudflare Registrar | ≈ 0,90 USD al mes (≈ 11 USD al año, precio de costo; confirmar al comprar) |
+| Dominio `viviendasobreplano.com` en Cloudflare Registrar | ≈ 0,93 USD al mes (11,17 USD al año, ya pagado hasta el 30 nov 2027) |
 | Modelo del asesor | Hasta 6 USD (tope de 0,20 USD al día, SPEC 10) |
 | **Total nuevo de infraestructura** | **≈ 1,50 USD**, más el asesor según el uso |
 
@@ -273,7 +274,8 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** analítica del borde de Cloudflare, sin script ni cookies. **No:** Cloudflare Web Analytics con su script (cambia la CSP) ni otra herramienta que pida aviso de cookies.
 - **No:** Langfuse en producción. Guarda 30 días y los términos prometen 7; se decide con su propio enmascaramiento.
 - **No:** `report-to` en la CSP. No hay dónde recibir los reportes.
-- **Decisión de Andrés:** comprar un dominio (recomendado: `.com` en Cloudflare Registrar, alrededor de 11 USD al año). Para el portafolio vale más que `workers.dev`, y la regla de rate limiting de Cloudflare solo existe sobre una zona propia. Sin dominio, el resto del spec funciona igual.
+- **Sí:** dominio propio, `viviendasobreplano.com` en Cloudflare Registrar (Andrés, 30 nov). Para el portafolio vale más que `workers.dev`, y la regla de rate limiting de Cloudflare solo existe sobre una zona propia. **No:** quedarse en `workers.dev`.
+- **Sí:** el apex como dirección principal y `www` redirigido. **No:** `www` como principal; el apex es más corto para compartir.
 
 ## Riesgos identificados
 

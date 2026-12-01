@@ -48,6 +48,9 @@ logger = logging.getLogger(__name__)
 
 # What makes one page fail without stopping the run; anything else is a bug and propagates.
 PAGE_ERRORS = (FetchError, PageParseError, ExtractionError, DomainValidationError)
+# A guard against a pagination that never ends; Londoño Gómez had 4 pages on 2026-11-30.
+MAX_LISTING_PAGES = 10
+NO_PROJECT_LINKS = "listing has no project links; did the site change?"
 
 
 @dataclass
@@ -136,13 +139,14 @@ class ScrapeDeveloper:
         self, developer: Developer, run_id: UUID, limit: int | None, report: ScrapeReport
     ) -> None:
         try:
-            listing = self.fetcher.fetch(self.site.listing_url)
-            if listing.status != 200:
-                raise FetchError(f"listing {self.site.listing_url} answered {listing.status}")
+            urls = self._listing_urls()
         except FetchError as error:
             report.status, report.error = ScrapeRunStatus.FAILED, str(error)
         else:
-            urls = self.site.project_urls(listing.html)
+            if not urls:
+                # A 200 listing with no links is a redesign, not a quiet day.
+                report.status, report.error = ScrapeRunStatus.FAILED, NO_PROJECT_LINKS
+                return
             urls = urls if limit is None else urls[:limit]
             report.pages_listed = len(urls)
             seen: set[str] = set()
@@ -158,6 +162,29 @@ class ScrapeDeveloper:
             else:
                 report.status = ScrapeRunStatus.FAILED
                 report.error = f"no page recorded a price ({report.pages_failed} failed)"
+
+    def _listing_urls(self) -> list[str]:
+        """Project URLs of every listing page, in order and without repeats.
+
+        Raises:
+            FetchError: if a listing page fails or answers non-200, if the pagination
+                points back to a page already read, or if it goes past MAX_LISTING_PAGES.
+        """
+        urls: list[str] = []
+        read: set[str] = set()
+        next_url: str | None = self.site.listing_url
+        while next_url is not None:
+            if next_url in read:
+                raise FetchError(f"listing pagination loops back to {next_url}")
+            if len(read) == MAX_LISTING_PAGES:
+                raise FetchError(f"listing has more than {MAX_LISTING_PAGES} pages")
+            read.add(next_url)
+            listing = self.fetcher.fetch(next_url)
+            if listing.status != 200:
+                raise FetchError(f"listing {next_url} answered {listing.status}")
+            urls.extend(u for u in self.site.project_urls(listing.html) if u not in urls)
+            next_url = self.site.next_listing_url(listing.html)
+        return urls
 
     def _developer(self) -> Developer:
         developer = self.catalog.get_developer_by_slug(self.site.slug)
@@ -261,10 +288,19 @@ class ScrapeDeveloper:
             # Project slugs are global; another developer's project must not get these prices.
             raise DomainValidationError(f"slug {parsed.slug} belongs to another developer")
         else:
+            project = self._refresh_source_url(project, parsed.canonical_url)
             project = self._refresh_location(project, parsed.location, parsed.canonical_url)
         if project.location is None:
             logger.warning("no location for %s: no map link nor manual entry", parsed.canonical_url)
         return project
+
+    def _refresh_source_url(self, project: Project, url: str) -> Project:
+        """Point the project at the page's current canonical URL, when the site moved it."""
+        if project.source_url == url:
+            return project
+        self.catalog.update_project_source_url(project.id, url)
+        logger.info("source_url of %s moved: %s -> %s", project.slug, project.source_url, url)
+        return replace(project, source_url=url)
 
     def _refresh_location(self, project: Project, found: GeoPoint | None, url: str) -> Project:
         """Store a location the page now publishes; a changed one is only logged."""

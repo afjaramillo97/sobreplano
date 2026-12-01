@@ -52,19 +52,16 @@ class SyntheticFetcher:
 
     def fetch(self, url: str) -> FetchedPage:
         self.requested.append(url)
-        if url.endswith("/proyectos-vivienda"):
-            html = """
-            <div class="view-busqueda-proyectos"><div class="views-row">
-              <div class="views-field-title">Primavela</div>
-              <div class="views-field-field-tipo-de-proyecto">Vivienda</div>
-              <div class="views-field-nothing">Bello</div>
-              <a href="/node/1">Más información</a>
-            </div></div>"""
+        canonical = f"{BASE_URL}/proyecto-vivienda/antioquia/bello/{self.project_slug}/"
+        if url.endswith("/proyectos-vivienda/"):
+            html = f"""
+            <div class="elementor-widget-loop-grid" data-id="50e6480">
+              <div class="e-loop-item"><a href="{canonical}">Primavela</a></div>
+            </div>"""
             return self._page(url, html)
-        canonical = f"{BASE_URL}/proyectos-vivienda/antioquia/bello/{self.project_slug}"
         html = f"""<html><head><link rel="canonical" href="{canonical}"></head><body>
             <h4>TIPO B</h4><p>Desde $506.100.000 *</p>
-            <a href="https://www.google.com/maps/dir//6.3296009,-75.5595542/@x">Mapa</a>
+            <a href="https://ul.waze.com/ul?ll=6.3296009%2C-75.5595542">Waze</a>
             </body></html>"""
         return self._page(canonical, html)
 

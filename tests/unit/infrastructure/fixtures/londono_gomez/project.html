@@ -1,0 +1,78 @@
+<!doctype html>
+<!--
+  Hand-written fixture, never scraped HTML. It mirrors the structure of an Elementor project
+  page at londonogomez.com/proyecto-vivienda/… as checked on 2026-11-30: office map links in
+  the header menu and the footer, the project's Waze link with ll=, short Google links with no
+  coordinates, USD and EURO references in the price list, unit type cards and two loop grids
+  (other projects and blog posts). Prices, areas and texts are invented. The tests replace
+  the two __PLACEHOLDERS__ below.
+-->
+<html lang="es">
+  <head>
+    <title>Primavela - Proyectos inmobiliarios | Londoño Gómez</title>
+    __CANONICAL__
+    <style>.x{color:red}</style>
+  </head>
+  <body>
+    <header data-elementor-type="header">
+      <nav class="e-n-menu">
+        <a href="https://londonogomez.com/">Inicio</a>
+        <a href="https://www.google.com/maps/place/Oficina+principal/@6.2085163,-75.5775259,17z/data=!3m2">Ver en Google Maps</a>
+        <a href="https://www.google.com/maps/place/Sala+de+Negocios/@11.0210692,-74.8257417,134m">Ver en Google Maps</a>
+      </nav>
+    </header>
+    <div data-elementor-type="single-post">
+      <div data-elementor-type="wp-post">
+        <h1>Primavela</h1>
+        <p>Apartamentos en Bello, cerca de una estación del Metro.</p>
+        <div class="elementor-widget-icon-list" data-id="7c5f49f">
+          <ul class="elementor-icon-list-items">
+            <li class="elementor-icon-list-item elementor-inline-item"> <span class="elementor-icon-list-text"><span class="text-desde">Desde:</span> $500.000.000</span> </li>
+            <li class="elementor-icon-list-item elementor-inline-item"> <span class="elementor-icon-list-text"><span class="text-desde">USD:</span> $123.456</span> </li>
+            <li class="elementor-icon-list-item elementor-inline-item"> <span class="elementor-icon-list-text"><span class="text-desde">EURO</span> 111.111,11</span> </li>
+          </ul>
+        </div>
+        <div class="elementor-widget-icon-list" data-id="19f6334">
+          <ul class="elementor-icon-list-items">
+            <li class="elementor-icon-list-item elementor-inline-item"> <span class="elementor-icon-list-text"><span class="text-desde">Hasta:</span> $700.000.000</span> </li>
+            <li class="elementor-icon-list-item elementor-inline-item"> <span class="elementor-icon-list-text"><span class="text-desde">USD:</span> $172.839</span> </li>
+            <li class="elementor-icon-list-item elementor-inline-item"> <span class="elementor-icon-list-text"><span class="text-desde">EURO:</span> 155.555,55</span> </li>
+          </ul>
+        </div>
+        <a href="https://maps.app.goo.gl/AbCdEfGhIjKlMnOp1">Ver en Google Maps</a>
+        __PROJECT_MAP__
+        <form><label>Nombre completo</label><input name="name" /></form>
+        <div class="unit-types">
+          <h4>Apartamento tipo B</h4>
+          <p>Área total:</p>
+          <p>55.58 m<sup>2</sup></p>
+          <p>Desde:</p>
+          <p>$500.000.000</p>
+          <h4>Apartamento Tipo E</h4>
+          <p>Área total:</p>
+          <p>96.19 m<sup>2</sup></p>
+          <p>Desde:</p>
+          <p>$700.000.000</p>
+        </div>
+        <h2>También te puede interesar</h2>
+        <div class="elementor-element elementor-widget-loop-grid" data-id="3ad3bacc" data-widget_type="loop-grid.post">
+          <div class="e-loop-item">
+            <a href="https://londonogomez.com/proyecto-vivienda/antioquia/medellin/ezzenti/"><h3>Ezzenti</h3></a>
+            <span>Desde $400.000.000 *</span> <span>USD $99.999 *</span>
+          </div>
+        </div>
+        <div class="elementor-element elementor-widget-loop-grid" data-id="38fb241a" data-widget_type="loop-grid.post">
+          <div class="e-loop-item">
+            <h3>Comprar apartamento en Bello: una guía</h3>
+          </div>
+        </div>
+        <script>var tracking = 1;</script>
+      </div>
+    </div>
+    <footer data-elementor-type="footer">
+      <a href="https://maps.app.goo.gl/QrStUvWxYz123456">Calle 1 # 2 - 3</a>
+      <a href="https://www.google.com/maps/place/Otra+oficina/@6.2000000,-75.5700000,17z">Oficina</a>
+      <a href="https://example.com/politica-de-privacidad/">Política de privacidad</a>
+    </footer>
+  </body>
+</html>

@@ -109,6 +109,12 @@ class SqlCatalogRepository:
             .values(location=to_wkt_point(location))
         )
 
+    def update_project_source_url(self, project_id: UUID, url: str) -> None:
+        """Set a project's source_url; used when the developer moves its page."""
+        self._session.execute(
+            update(ProjectRow).where(ProjectRow.id == project_id).values(source_url=url)
+        )
+
     def add_unit_type(self, unit_type: UnitType) -> None:
         """Insert a unit type; its name must be unique within the project."""
         self._session.add(

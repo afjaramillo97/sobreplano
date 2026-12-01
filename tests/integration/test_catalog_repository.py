@@ -46,6 +46,13 @@ def test_project_without_location_round_trip_and_later_located(
     assert catalog.get_project_by_slug(project.slug) == replace(project, location=located)
 
 
+def test_source_url_is_updated(catalog: SqlCatalogRepository, project: Project) -> None:
+    moved = "https://example.com/proyecto-vivienda/antioquia/bello/moved/"
+    catalog.update_project_source_url(project.id, moved)
+    assert catalog.get_project_by_slug(project.slug) == replace(project, source_url=moved)
+    assert catalog.get_project_by_source_url(moved) == replace(project, source_url=moved)
+
+
 def test_unit_types_are_listed_by_name(
     catalog: SqlCatalogRepository, project: Project, unit_type: UnitType
 ) -> None:

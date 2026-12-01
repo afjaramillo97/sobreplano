@@ -77,6 +77,10 @@ class ConstructoraCapitalSite:
     website_url = BASE_URL
     listing_url = f"{BASE_URL}/proyectos/1/medellin-y-alrededores"
 
+    def next_listing_url(self, listing_html: str) -> str | None:
+        """Always None: the Medellín listing has every card on one page."""
+        return None
+
     def project_urls(self, listing_html: str) -> list[str]:
         """Absolute project URLs of the listing cards in the zone table.
 

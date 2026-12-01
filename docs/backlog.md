@@ -49,6 +49,16 @@ Raised during SPEC 09 (2026-11-14), comparing extraction models.
   (b) a rename together with an area change creates a new one; (c) the eval pairs areas
   within 0.05 m² and production within 0.01, so a model can look right in the eval and still
   create a new unit type.
+- 2026-11-30: risks (a) and (b) happened. Londoño Gómez's new site renamed its unit types,
+  and the first run split the history of 9 projects (31 new unit types in projects that had
+  others, one wrong match by area). It was repaired by hand once, before launch, as an
+  exception to principle 2; see `docs/scrapers/londono-gomez.md`, *Unit type repair*. A
+  tolerance on the area of ±0.5 m², with the closest price as the tie-breaker, would have
+  matched 14 of the 18 merged pairs (counted by hand; it misses Madero C-D at 0.62 m², Poblado
+  Central C2 at 0.69 m², Reserva 181 A and B at the same price, and Parc Avignon's two
+  "Tipo 03 - TORRE 3"). It would also have matched wrongly: Parc Avignon's new "TORRE 2:
+  Tipo 3" would have taken a tower 3 row at the same area. The tower or letter in the name
+  carries information the area does not.
 - Possible fixes, for a spec of their own: tell the extractor to copy the unit type name
   exactly as the page writes it and measure it with the exact-name metric; or give each unit
   type a stable key built from the areas, and keep the name as a label.

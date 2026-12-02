@@ -449,7 +449,9 @@ aws logs tail /aws/lambda/sobreplano-maintenance --since 1d             # "maint
 pnpm --dir web exec wrangler tail sobreplano                            # live Worker logs
 ```
 
-Measured on 2026-12-01: `/api/health` warm in 0.3 to 0.9 s (a new connection to the pooler per request, `NullPool`). The **first cold start took 15.8 s**: the process was not ready within Lambda's 10 s init phase (`Init Duration: 9999.77 ms`), so Lambda restarted it inside the invocation. Over SPEC 12's 5 s line, so it is in `docs/backlog.md`.
+Measured on 2026-12-01: `/api/health` warm in 0.3 to 0.9 s (a new connection to the pooler per request, `NullPool`). The **first cold start took 15.8 s**: the process was not ready within Lambda's 10 s init phase (`Init Duration: 9999.77 ms`), so Lambda restarted it inside the invocation. It included pulling the image: the next cold starts (2026-12-02) took about 4 s. Advisor turns took 3.7 to 31 s, mostly the model. Notes and options in `docs/backlog.md`.
+
+A turn slower than 60 s ends with an `error` event, not a cut: tested on 2026-12-01 through `wrangler dev` with a fake agent that never answers, the client got the `step`, a `: ping` every 15 s, and at 60 s `event: error` with `{"status":503,"detail":"advisor could not answer"}`.
 
 ### Alarms
 

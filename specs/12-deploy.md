@@ -237,24 +237,24 @@ Pasos con costo: el uso normal de la API (modelo del asesor, con el tope de 0,20
 
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6). Los commits van en inglés.
 
-- [ ] `uv run pytest -m "not integration"`, `ruff check`, `ruff format --check`, `pyright` y `lint-imports` pasan, incluidos los tests del paso 1.
-- [ ] `pnpm --dir web test`, `check`, `rules` y `tokens` pasan, incluidos los tests del Worker y el de `_headers`, cuya CSP no contradice la del `<meta>`.
+- [x] `uv run pytest -m "not integration"`, `ruff check`, `ruff format --check`, `pyright` y `lint-imports` pasan, incluidos los tests del paso 1.
+- [x] `pnpm --dir web test`, `check`, `rules` y `tokens` pasan, incluidos los tests del Worker y el de `_headers`, cuya CSP no contradice la del `<meta>`.
 - [ ] `terraform plan` muestra solo recursos nuevos y el rol de despliegue ampliado, sin cambios en el scraper. El comentario de Infracost queda en el PR.
-- [ ] `curl -s https://<function-url>/projects?limit=1` sin el secreto responde `403`.
-- [ ] `curl -s https://<sitio>/api/health` responde `{"status":"ok","database":"ok"}`.
-- [ ] `curl -sN -X POST https://<sitio>/api/advisor/chat/stream -H 'content-type: application/json' -d '{"message":"hola"}'` sin token responde `403` con `turnstile failed`, y el log de la Lambda no muestra esa petición.
-- [ ] En el navegador, una pregunta en `/asesor/` muestra los pasos en vivo y la respuesta. El PR anota el tiempo hasta el primer `step` en frío y en caliente.
-- [ ] Un flujo de más de 60 s sin respuesta del modelo termina con el evento `error` y no con un corte de Cloudflare (el ping de 15 s mantiene viva la conexión). Se prueba en local con un agente falso lento a través de `wrangler dev`.
-- [ ] Once peticiones seguidas a `/api/projects/{slug}` desde la misma IP: la undécima recibe `429` con `Retry-After`, aunque la petición traiga un `X-Forwarded-For` inventado.
-- [ ] `curl -sI https://<sitio>/api/projects/{slug}` trae `cache-control: no-store`, y `cf-cache-status` no es `HIT` en la segunda petición.
+- [x] `curl -s https://<function-url>/projects?limit=1` sin el secreto responde `403`.
+- [x] `curl -s https://<sitio>/api/health` responde `{"status":"ok","database":"ok"}`.
+- [x] `curl -sN -X POST https://<sitio>/api/advisor/chat/stream -H 'content-type: application/json' -d '{"message":"hola"}'` sin token responde `403` con `turnstile failed`, y el log de la Lambda no muestra esa petición.
+- [x] En el navegador, una pregunta en `/asesor/` muestra los pasos en vivo y la respuesta. El PR anota el tiempo hasta el primer `step` en frío y en caliente.
+- [x] Un flujo de más de 60 s sin respuesta del modelo termina con el evento `error` y no con un corte de Cloudflare (el ping de 15 s mantiene viva la conexión). Se prueba en local con un agente falso lento a través de `wrangler dev`.
+- [x] Once peticiones seguidas a `/api/projects/{slug}` desde la misma IP: la undécima recibe `429` con `Retry-After`, aunque la petición traiga un `X-Forwarded-For` inventado.
+- [x] `curl -sI https://<sitio>/api/projects/{slug}` trae `cache-control: no-store`, y `cf-cache-status` no es `HIT` en la segunda petición.
 - [ ] `curl -sI https://<sitio>/` trae `content-security-policy` con `frame-ancestors 'none'`, y además `x-content-type-options`, `referrer-policy` y `permissions-policy`. La consola del navegador no muestra mensajes `Content Security Policy` en ninguna página.
-- [ ] `grep -rl '"history"' web/dist` no devuelve nada en el build de producción.
+- [x] `grep -rl '"history"' web/dist` no devuelve nada en el build de producción.
 - [ ] `deploy-web.yml` corrió por su horario al menos una vez. El sitio muestra la fecha de la última observación de ese día y la tasa de referencia con el corte vigente.
 - [ ] Con la API apagada a propósito, `deploy-web.yml` falla en el build y el sitio publicado sigue respondiendo.
 - [ ] `sobreplano-maintenance` corrió por su horario. El log muestra cuántas ventanas y conversaciones borró.
 - [ ] La alarma de `429` llega al correo en una prueba forzada (con el umbral bajado y vuelto a subir).
-- [ ] Lighthouse (móvil) contra el sitio publicado, en `/`, `/proyectos/` y una ficha: rendimiento ≥ 0,90 y accesibilidad = 1,00.
-- [ ] `docs/deploy.md` no contiene IDs de cuenta, function URLs ni secretos (`git grep -nE 'lambda-url|[0-9]{12}'` sin coincidencias nuevas).
+- [x] Lighthouse (móvil) contra el sitio publicado, en `/`, `/proyectos/` y una ficha: rendimiento ≥ 0,90 y accesibilidad = 1,00.
+- [x] `docs/deploy.md` no contiene IDs de cuenta, function URLs ni secretos (`git grep -nE 'lambda-url|[0-9]{12}'` sin coincidencias nuevas).
 - [ ] Los workflows `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` quedan en verde.
 
 ## Decisiones tomadas y descartadas

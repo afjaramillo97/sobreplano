@@ -172,7 +172,9 @@ Raised during SPEC 12 (2026-12-01), measuring the first deploy.
 
 - The first cold start of `sobreplano-api` took 15.8 s: the process (imports with LangGraph and
   LangChain, SSM, uvicorn) was not ready within Lambda's 10 s init phase, so Lambda cut it and
-  started it again inside the invocation. Warm requests answer in 0.3 to 0.9 s.
+  started it again inside the invocation. That first one included pulling the image: the next
+  cold starts, on 2026-12-02, took about 4 s (`Init Duration`), under SPEC 12's 5 s line. Warm
+  requests answer in 0.3 to 0.9 s; an advisor turn took 3.7 to 31 s, mostly the model.
 - SPEC 12 sets the line at 5 s and leaves the decision to its own spec. Options, cheapest first:
   `AWS_LWA_ASYNC_INIT=true` (the adapter lets go of the init phase at 9.8 s instead of being cut,
   which avoids the double start); importing LangGraph only on the advisor's first message;

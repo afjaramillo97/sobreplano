@@ -118,8 +118,10 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
     }
   }
 
+  const head = request.method === "HEAD";
   const upstream = await fetchFn(`${env.API_ORIGIN}${path}${url.search}`, {
-    method: request.method,
+    // FastAPI answers HEAD with 405 on its GET routes: ask with GET, return only the headers.
+    method: head ? "GET" : request.method,
     headers: forwardHeaders(request.headers, env.ORIGIN_SECRET, clientIp),
     body: request.method === "POST" ? request.body : null,
     redirect: "manual",
@@ -127,7 +129,8 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
   // The body is passed on as a stream, never read: the advisor's steps arrive as they happen.
   const headers = new Headers(upstream.headers);
   headers.set("cache-control", cacheControl(request.method, path, upstream.status));
-  return new Response(upstream.body, {
+  if (head) await upstream.body?.cancel();
+  return new Response(head ? null : upstream.body, {
     status: upstream.status,
     statusText: upstream.statusText,
     headers,

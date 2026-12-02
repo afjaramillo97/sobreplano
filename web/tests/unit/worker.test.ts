@@ -176,6 +176,18 @@ describe("handleApi", () => {
     expect(headers.get("x-forwarded-for")).toBeNull();
   });
 
+  it("asks the API with GET for a HEAD, and returns only the headers", async () => {
+    const { apiCalls, fetchFn } = fakeFetch(undefined, () =>
+      new Response('{"slug":"alpha"}', { headers: { "content-type": "application/json" } }),
+    );
+    const response = await handleApi(request("/api/projects/alpha", { method: "HEAD" }), ENV, fetchFn);
+    expect(apiCalls()[0]?.init?.method).toBe("GET");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.body).toBeNull();
+  });
+
   it("never caches the detail, and passes its status and Retry-After on", async () => {
     const limited = () =>
       new Response('{"detail":"too many requests"}', { status: 429, headers: { "retry-after": "40" } });

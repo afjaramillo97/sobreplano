@@ -14,8 +14,9 @@ _SEPARATOR = r"(?:,|\+|%2C)"
 #   google.com/maps/dir//6.3296009,-75.5595542/@...        (Londoño Gómez)
 #   google.com.co/maps/place/6.1719777+-75.5941694/@...     (Constructora Capital)
 GOOGLE = re.compile(rf"google\.[a-z.]+/maps/(?:dir/|place)/{_NUMBER}{_SEPARATOR}{_NUMBER}")
-#   waze.com/...?...to=ll.6.3296009%2C-75.5595542           (Londoño Gómez)
-WAZE = re.compile(rf"waze\.com/\S*?[?&]to=ll\.{_NUMBER}{_SEPARATOR}{_NUMBER}")
+#   waze.com/...?...to=ll.6.3296009%2C-75.5595542           (Londoño Gómez, Drupal site)
+#   ul.waze.com/ul?place=...&ll=6.32958250%2C-75.55959610   (Londoño Gómez, since 2026-11)
+WAZE = re.compile(rf"waze\.com/\S*?[?&](?:to=ll\.|ll=){_NUMBER}{_SEPARATOR}{_NUMBER}")
 # A bare "6.1719777,-75.5941694" inside a map URL (embeds, "@lat,lon"). Four decimals at
 # least, so a price or an area never reads as a coordinate.
 LOOSE = re.compile(r"(?<![\d.])(-?\d{1,2}\.\d{4,})\s*(?:,|%2C)\s*(-?\d{1,3}\.\d{4,})(?![\d.])")

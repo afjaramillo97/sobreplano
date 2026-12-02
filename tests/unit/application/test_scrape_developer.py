@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from itertools import pairwise
 from uuid import UUID, uuid4
 
 import pytest
@@ -51,7 +52,8 @@ def project(name: str, *units: ExtractedUnitType) -> ExtractedProject:
 
 
 class FakeSite:
-    """Listing HTML is the node URLs, one per line; pages map to parse results."""
+    """Listing HTML is the node URLs, one per line, and "next=URL" for the next listing
+    page; pages map to parse results."""
 
     slug = "londono-gomez"
     name = "Londoño Gómez"
@@ -60,6 +62,8 @@ class FakeSite:
 
     def __init__(self) -> None:
         self.pages: dict[str, ParsedProjectPage | Exception | None] = {}
+        # Listing URL -> (node URLs, next listing URL). Empty: LISTING lists every page.
+        self.listings: dict[str, tuple[list[str], str | None]] = {}
 
     def add(self, node: str, slug: str, municipality: Municipality = Municipality.BELLO) -> str:
         self.pages[node] = ParsedProjectPage(
@@ -72,7 +76,11 @@ class FakeSite:
         return node
 
     def project_urls(self, listing_html: str) -> list[str]:
-        return listing_html.split()
+        return [token for token in listing_html.split() if not token.startswith("next=")]
+
+    def next_listing_url(self, listing_html: str) -> str | None:
+        tokens = listing_html.split()
+        return next((t.removeprefix("next=") for t in tokens if t.startswith("next=")), None)
 
     def parse_project(self, page: FetchedPage) -> ParsedProjectPage | None:
         result = self.pages[page.url]
@@ -94,11 +102,13 @@ class FakeFetcher:
         self.requested.append(url)
         if url in self.errors:
             raise self.errors[url]
-        html = (
-            "\n".join(self.site.pages)
-            if url == LISTING
-            else f"<html>{url}{self.html_suffix}</html>"
-        )
+        if url in self.site.listings:
+            nodes, next_url = self.site.listings[url]
+            html = "\n".join([*nodes, *([f"next={next_url}"] if next_url else [])])
+        elif url == LISTING:
+            html = "\n".join(self.site.pages)
+        else:
+            html = f"<html>{url}{self.html_suffix}</html>"
         return FetchedPage(
             url=url, status=self.status.get(url, 200), html=html, fetched_at=self.fetched_at
         )
@@ -206,6 +216,11 @@ class InMemoryCatalog:
     def update_project_location(self, project_id: UUID, location: GeoPoint) -> None:
         self.projects = [
             replace(p, location=location) if p.id == project_id else p for p in self.projects
+        ]
+
+    def update_project_source_url(self, project_id: UUID, url: str) -> None:
+        self.projects = [
+            replace(p, source_url=url) if p.id == project_id else p for p in self.projects
         ]
 
     def add_unit_type(self, unit_type: UnitType) -> None:
@@ -473,6 +488,73 @@ def test_run_fails_when_the_listing_cannot_be_fetched(world: World) -> None:
     assert report.status is ScrapeRunStatus.FAILED
     assert world.fetcher.requested == [LISTING]
     assert world.runs.finished[0].error == "robots.txt disallows"
+
+
+PAGE_2 = f"{LISTING}?page=2"
+PAGE_3 = f"{LISTING}?page=3"
+
+
+def test_every_listing_page_is_read_in_order_and_each_url_once(world: World) -> None:
+    world.site.listings = {
+        LISTING: (["/node/1"], PAGE_2),
+        PAGE_2: (["/node/2", "/node/1"], PAGE_3),
+        PAGE_3: ([], None),
+    }
+    report = world.use_case().execute()
+    assert report.status is ScrapeRunStatus.SUCCEEDED
+    assert report.pages_listed == 2
+    assert world.fetcher.requested == [LISTING, PAGE_2, PAGE_3, "/node/1", "/node/2"]
+
+
+def test_a_listing_page_that_fails_fails_the_run(world: World) -> None:
+    world.site.listings = {LISTING: (["/node/1"], PAGE_2), PAGE_2: (["/node/2"], None)}
+    world.fetcher.status[PAGE_2] = 500
+    report = world.use_case().execute()
+    assert report.status is ScrapeRunStatus.FAILED
+    assert report.error == f"listing {PAGE_2} answered 500"
+    assert world.fetcher.requested == [LISTING, PAGE_2]
+
+
+def test_a_pagination_loop_is_stopped(world: World) -> None:
+    world.site.listings = {LISTING: (["/node/1"], PAGE_2), PAGE_2: (["/node/2"], LISTING)}
+    report = world.use_case().execute()
+    assert report.status is ScrapeRunStatus.FAILED
+    assert report.error == f"listing pagination loops back to {LISTING}"
+    assert world.fetcher.requested == [LISTING, PAGE_2]
+
+
+def test_an_endless_pagination_is_stopped(world: World) -> None:
+    pages = [LISTING, *(f"{LISTING}?page={n}" for n in range(2, 13))]
+    world.site.listings = {url: (["/node/1"], nxt) for url, nxt in pairwise(pages)}
+    report = world.use_case().execute()
+    assert report.status is ScrapeRunStatus.FAILED
+    assert report.error == "listing has more than 10 pages"
+    assert len(world.fetcher.requested) == 10
+
+
+def test_a_listing_with_no_project_links_fails_the_run(world: World) -> None:
+    world.site.listings = {LISTING: ([], None)}
+    report = world.use_case().execute()
+    assert report.status is ScrapeRunStatus.FAILED
+    assert world.runs.finished[0].error == "listing has no project links; did the site change?"
+    assert world.fetcher.requested == [LISTING]
+
+
+def test_a_moved_page_updates_the_source_url_of_the_stored_project(world: World) -> None:
+    world.use_case().execute()
+    moved = "https://example.com/proyecto-vivienda/antioquia/x/primavela/"
+    page = world.site.pages["/node/1"]
+    assert isinstance(page, ParsedProjectPage)
+    world.site.pages["/node/1"] = replace(page, canonical_url=moved)
+    world.now = datetime(2026, 10, 31, 15, 0, tzinfo=UTC)
+
+    world.use_case().execute()
+
+    primavela = world.catalog.get_project_by_slug("primavela")
+    assert primavela is not None
+    assert primavela.source_url == moved
+    assert [p.slug for p in world.catalog.projects] == ["primavela", "reflex-living"]
+    assert len(world.catalog.unit_types) == 3
 
 
 def test_limit_caps_the_pages(world: World) -> None:

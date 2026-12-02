@@ -46,6 +46,9 @@ class OnePageSite:
     def project_urls(self, listing_html: str) -> list[str]:
         return [NODE]
 
+    def next_listing_url(self, listing_html: str) -> str | None:
+        return None
+
     def parse_project(self, page: FetchedPage) -> ParsedProjectPage:
         return ParsedProjectPage(
             canonical_url=self.canonical_url,

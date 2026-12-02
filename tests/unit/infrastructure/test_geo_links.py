@@ -44,11 +44,18 @@ def link(href: str) -> str:
             PRIMAVELA,
         ),
         (
+            link(
+                "https://ul.waze.com/ul?place=ChIJ5Q9kF1MvRI4RiH&ll=6.3296009%2C-75.5595542"
+                "&navigate=yes&utm_campaign=default"
+            ),
+            PRIMAVELA,
+        ),
+        (
             '<iframe src="https://maps.google.com/maps?q=6.3296009,-75.5595542&output=embed"></iframe>',
             PRIMAVELA,
         ),
     ],
-    ids=["google-dir", "google-place", "waze-ll", "loose-in-map-embed"],
+    ids=["google-dir", "google-place", "waze-to-ll", "waze-ul-ll", "loose-in-map-embed"],
 )
 def test_reads_each_kind_of_link(tag: str, expected: GeoPoint) -> None:
     assert location_from_links(soup(tag), "primavela", MANUAL) == expected

@@ -1,10 +1,10 @@
-"""Deterministic parser for Londoño Gómez: listing cards, canonical URL, map link, clean text."""
+"""Deterministic parser for Londoño Gómez: listing links, pagination, canonical URL, clean text."""
 
 import re
 import unicodedata
 from urllib.parse import urljoin, urlparse
 
-from bs4 import BeautifulSoup, Tag
+from bs4 import BeautifulSoup
 
 from sobreplano.domain.catalog import GeoPoint, Municipality
 from sobreplano.domain.errors import DomainValidationError, PageParseError
@@ -14,48 +14,80 @@ from sobreplano.infrastructure.scraping.page_text import clean_text
 
 BASE_URL = "https://londonogomez.com"
 HOSTS = {"londonogomez.com", "www.londonogomez.com"}
-CANONICAL_PATH = re.compile(r"^/proyectos-vivienda/antioquia/([a-z0-9-]+)/([a-z0-9-]+)/?$")
-SKIPPED_TITLE_WORDS = ("outlet", "prueba")
-HOUSING_TYPE = "vivienda"
+# Project pages since the WordPress site (2026-11-26).
+PROJECT_PATH = re.compile(r"^/proyecto-vivienda/antioquia/([a-z0-9-]+)/([a-z0-9-]+)/?$")
+# The plural form is the Drupal site's: kept so `evals extraction build` can still re-parse
+# the pages stored before the move.
+CANONICAL_PATH = re.compile(r"^/proyectos?-vivienda/antioquia/([a-z0-9-]+)/([a-z0-9-]+)/?$")
+SKIPPED_SLUG_WORDS = ("outlet", "prueba")
+# The WordPress site renamed these slugs (checked on 2026-11-30). Projects are found by slug
+# first, so the stored slug is kept: the price history and the public URL stay the same.
+SLUG_ALIASES: dict[str, str] = {
+    "avenida-central": "avenida-central-el-poblado",
+    "bosque-alto": "bosque-alto-apartamentos",
+    "costa-azul": "costa-azul-apartamentos",
+    "cristtali": "cristtalli-apartamentos",
+    "ferrara": "ferrara-del-rio",
+    "florencia": "florencia-del-rio",
+    "graz": "graz-del-rio",
+    "linz": "linz-del-rio",
+}
+# Removed before the clean text: other projects' cards with their prices, and blog posts.
+# Either would put another page's content in this one and change its clean-text hash.
+NOISE_SELECTORS = [".elementor-widget-loop-grid"]
+# The dollar and euro references next to each price follow the exchange rate, so they
+# change every business day and would make the clean-text hash never repeat.
+CURRENCY_LABELS = ("usd", "euro")
 
 
 class LondonoGomezSite:
-    """DeveloperSite for londonogomez.com (selectors checked on 2026-10-30)."""
+    """DeveloperSite for londonogomez.com, WordPress site (selectors checked on 2026-11-30)."""
 
     slug = "londono-gomez"
     name = "Londoño Gómez"
     website_url = BASE_URL
-    listing_url = f"{BASE_URL}/proyectos-vivienda"
+    listing_url = f"{BASE_URL}/proyectos-vivienda/"
 
     def project_urls(self, listing_html: str) -> list[str]:
-        """Absolute /node/N URLs of housing cards in Aburrá Valley municipalities.
+        """Absolute project URLs of one listing page in Aburrá Valley municipalities.
 
-        Skips a card whose title says "outlet" or "prueba", whose type is not housing
-        (lots, offices, hotel or empty) or whose municipality is not a Municipality.
+        Takes every link to /proyecto-vivienda/antioquia/{municipality}/{slug}/ and skips
+        those whose municipality is not a Municipality or whose slug says "outlet" or
+        "prueba". Each URL once, in page order: the carousel repeats the first page's.
         """
         soup = BeautifulSoup(listing_html, "html.parser")
         urls: list[str] = []
-        for card in soup.select(".view-busqueda-proyectos .views-row"):
-            title = _field_text(card, ".views-field-title").casefold()
-            if any(word in title for word in SKIPPED_TITLE_WORDS):
+        for link in soup.select("a[href]"):
+            href = link.get("href")
+            if not isinstance(href, str):
                 continue
-            if _field_text(card, ".views-field-field-tipo-de-proyecto").casefold() != HOUSING_TYPE:
+            url = urljoin(BASE_URL, href)
+            parsed = urlparse(url)
+            match = PROJECT_PATH.match(parsed.path)
+            if parsed.hostname not in HOSTS or match is None:
                 continue
-            if municipality_from_name(_field_text(card, ".views-field-nothing")) is None:
+            if municipality_from_name(match.group(1)) is None or _skipped(match.group(2)):
                 continue
-            link = card.select_one('a[href^="/node/"]')
-            href = link.get("href") if link else None
-            if isinstance(href, str):
-                url = urljoin(BASE_URL, href)
-                if url not in urls:
-                    urls.append(url)
+            if url not in urls:
+                urls.append(url)
         return urls
+
+    def next_listing_url(self, listing_html: str) -> str | None:
+        """The "Siguiente" link of the listing's pagination (?e-page-…=N), or None."""
+        soup = BeautifulSoup(listing_html, "html.parser")
+        link = soup.select_one("a.page-numbers.next[href]")
+        href = link.get("href") if link else None
+        if not isinstance(href, str):
+            return None
+        url = urljoin(BASE_URL, href)
+        return url if urlparse(url).hostname in HOSTS else None
 
     def parse_project(self, page: FetchedPage) -> ParsedProjectPage | None:
         """Canonical URL, municipality, slug, location and clean text of a project page.
 
         Returns None when the canonical URL is not a housing page in a Municipality or its
-        slug says "outlet": the page is out of scope and must not be stored or extracted.
+        slug says "outlet" or "prueba": the page is out of scope and must not be stored or
+        extracted. A renamed slug comes back as the stored one (SLUG_ALIASES).
 
         Raises:
             PageParseError: if the canonical link is missing, or the coordinates of an
@@ -73,15 +105,21 @@ class LondonoGomezSite:
         if parsed.hostname not in HOSTS or match is None:
             return None
         municipality = municipality_from_name(match.group(1))
-        slug = match.group(2)
-        if municipality is None or "outlet" in slug:
+        if municipality is None or _skipped(match.group(2)):
             return None
+        slug = SLUG_ALIASES.get(match.group(2), match.group(2))
 
+        # The header menu and the footer link the company's offices on Google Maps: they
+        # must go before the map search, or the office would be the project's location.
+        for chrome in soup.select("header, footer"):
+            chrome.decompose()
+        location = self._location(soup, slug, canonical_url)
+        _drop_noise(soup)
         return ParsedProjectPage(
             canonical_url=canonical_url,
             municipality=municipality,
             slug=slug,
-            location=self._location(soup, slug, canonical_url),
+            location=location,
             text=clean_text(soup),
         )
 
@@ -94,7 +132,7 @@ class LondonoGomezSite:
 
 
 def municipality_from_name(name: str) -> Municipality | None:
-    """Municipality from a card label ("La Estrella") or URL segment ("la-estrella")."""
+    """Municipality from a label ("La Estrella") or URL segment ("la-estrella")."""
     without_accents = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
     key = re.sub(r"[\s-]+", "_", without_accents.strip().lower())
     try:
@@ -103,6 +141,15 @@ def municipality_from_name(name: str) -> Municipality | None:
         return None
 
 
-def _field_text(card: Tag, selector: str) -> str:
-    field = card.select_one(selector)
-    return field.get_text(" ", strip=True) if field else ""
+def _skipped(slug: str) -> bool:
+    return any(word in slug for word in SKIPPED_SLUG_WORDS)
+
+
+def _drop_noise(soup: BeautifulSoup) -> None:
+    for noise in soup.select(", ".join(NOISE_SELECTORS)):
+        noise.decompose()
+    for label in soup.select(".elementor-icon-list-item .text-desde"):
+        if label.get_text(strip=True).rstrip(":").casefold() in CURRENCY_LABELS:
+            item = label.find_parent("li")
+            if item is not None:
+                item.decompose()

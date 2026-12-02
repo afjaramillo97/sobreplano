@@ -1,39 +1,104 @@
 # Londoño Gómez scraper
 
-Reviewed on 2026-10-30 (SPEC 04). Code: `src/sobreplano/infrastructure/scraping/londono_gomez.py` (`LondonoGomezSite`).
+Reviewed on 2026-11-30, after the move to WordPress/Elementor (first reviewed on 2026-10-30, SPEC 04). Code: `src/sobreplano/infrastructure/scraping/londono_gomez.py` (`LondonoGomezSite`).
 
 ```
 uv run --env-file .env python -m sobreplano.interface.cli.scrape londono-gomez
 ```
 
-## Site
+## Site (WordPress, since 2026-11-26)
 
-- Listing: `https://londonogomez.com/proyectos-vivienda`. All cards are in the initial HTML (62 on 2026-10-30), with no pagination and no JavaScript needed, so the scraper uses `httpx`, not Playwright.
-- `www.londonogomez.com` redirects (301) to `londonogomez.com`.
-- Each card links to `/node/{N}`, which redirects (301) to the canonical project page `/proyectos-vivienda/antioquia/{municipality}/{slug}`. One request per project: the canonical URL is read from the page's `<link rel="canonical">`.
+Londoño Gómez replaced its Drupal site with WordPress and Elementor around 2026-11-26. From that day the scraper listed 0 pages and every run failed with "no page recorded a price"; the last observation before the fix is from 2026-11-25. A listing that answers 200 with no project links now fails the run with `listing has no project links; did the site change?`, so the next redesign shows up by name.
+
+- Listing: `https://londonogomez.com/proyectos-vivienda/` (`/proyectos-vivienda` redirects to it). The cards are in the initial HTML, so the scraper still uses `httpx`, not Playwright.
+- Pagination: 12 cards per page, `?e-page-50e6480=N`. On 2026-11-30, 40 cards in 4 pages. The scraper follows the `a.page-numbers.next` link until a page has none (`ScrapeDeveloper._listing_urls`, at most 10 pages, never the same page twice). Each page is one more request, with the fetcher's 2 s pause.
+- A second loop grid (a carousel) repeats the first page's 12 projects on every page; the URLs are deduplicated, so it adds nothing.
+- Each card links straight to the project page `https://londonogomez.com/proyecto-vivienda/{department}/{municipality}/{slug}/` (singular "proyecto", trailing slash), which is also its canonical URL. There are no `/node/{N}` redirects any more.
 
 ## robots.txt
 
-`https://londonogomez.com/robots.txt` allows everything except `/core/`, `/profiles/`, `/admin/`, `/search/`, `/user/…`, `/node/add/`, `/comment/reply/`, `/filter/tips` and `/media/oembed`. The listing, `/node/{N}` and the project pages are allowed. The fetcher checks robots.txt against the requested URL and again against the final URL after redirects.
+`https://londonogomez.com/robots.txt` is Yoast's: `User-agent: *` with an empty `Disallow:`, so everything is allowed (checked on 2026-11-30). The fetcher still checks it against the requested URL and the final URL after redirects.
 
 ## Selectors
 
 | What | Where |
 | --- | --- |
-| Card | `.view-busqueda-proyectos .views-row` |
-| Card link | `a[href^="/node/"]` |
-| Card title | `.views-field-title` |
-| Card type | `.views-field-field-tipo-de-proyecto` (`Vivienda`, `Lotes`, `Oficinas`, `Hotel`) |
-| Card municipality | `.views-field-nothing` (`Medellín`, `La Estrella`, …) |
+| Project links | every `a[href]` whose path is `/proyecto-vivienda/antioquia/{municipality}/{slug}/` on `londonogomez.com` |
+| Next listing page | `a.page-numbers.next` |
 | Canonical URL | `link[rel="canonical"]` |
-| Coordinates | `location_from_links` (`geo_links.py`): `google.com/maps/dir//{lat},{lon}/@…`, latitude first; else the Waze link `to=ll.{lat}%2C{lon}`; else `MANUAL_LOCATIONS`; else no location |
-| Unit types | `.detail-apartment` with `h4` (name) and `span.price-apartament-types` (price); read by the LLM from the clean text, not by selector |
+| Coordinates | `location_from_links` (`geo_links.py`) after removing `<header>` and `<footer>`: the project's Waze link `ul.waze.com/ul?…&ll={lat}%2C{lon}`, latitude first; else `MANUAL_LOCATIONS`; else no location |
+| Removed before the clean text | `<header>`, `<footer>` (as for every site), `.elementor-widget-loop-grid` and the price list items labelled `USD` or `EURO` |
+| Unit types | cards with "Apartamento tipo B", "Área total", "Desde"; read by the LLM from the clean text, not by selector |
+
+Why the removals:
+
+- The header menu and the footer link the company's offices on Google Maps (`@6.2085163,-75.5775259`, a sales room in Barranquilla). They come before the project's own map, so without removing them every project would get the office as its location. The project's Google links are short `maps.app.goo.gl` links with no coordinates; only Waze carries them.
+- Two loop grids at the end of each page show other projects (with their prices) and blog posts. They would put another project's prices in this page's text.
+- The `USD` and `EURO` references next to each price follow the exchange rate, so they change every business day and would make the clean-text hash never repeat (the same reason as Capital's dollar reference).
 
 ## Filters
 
-Before fetching a project page, from the card: skip titles with "outlet" or "prueba", types other than `Vivienda`, and municipalities outside `Municipality`.
+Before fetching a project page, from its URL: keep only `antioquia` with a municipality in `Municipality`, and skip slugs with "outlet" or "prueba". The cards' type ("Apartamentos", "Suites", "Lotes", "Mixto"…) is not used: Rionegro, El Retiro, La Ceja, Jericó and Barranquilla, where the lots and offices are, fall out by municipality.
 
-After fetching, from the canonical URL: keep only `/proyectos-vivienda/antioquia/{municipality}/{slug}` with the municipality in `Municipality` and no "outlet" in the slug. A page dropped here is not stored, not extracted and not recorded in `scraped_pages`; it only counts as "out of scope" in the summary.
+After fetching, from the canonical URL: the same rules. The parser also accepts the Drupal canonical `/proyectos-vivienda/antioquia/{municipality}/{slug}` (plural), so `evals extraction build` can still re-parse the pages stored before the move. A page dropped here is not stored, not extracted and not recorded in `scraped_pages`; it only counts as "out of scope" in the summary.
+
+## Renamed slugs and source_url (2026-11-30)
+
+Projects are found by slug first and by `source_url` second. The new site renamed 8 slugs, and every `source_url` changed, so without help those projects would have been created again and their history split. `SLUG_ALIASES` maps the new slug to the stored one, so the history and the public `/proyectos/{slug}` URL stay the same:
+
+| New slug on the site | Stored slug | History on 2026-11-30 |
+| --- | --- | --- |
+| `avenida-central` | `avenida-central-el-poblado` | 3 unit types, 81 observations |
+| `bosque-alto` | `bosque-alto-apartamentos` | 3 unit types, 81 observations |
+| `linz` | `linz-del-rio` | 1 unit type, 27 observations |
+| `costa-azul` | `costa-azul-apartamentos` | none |
+| `cristtali` | `cristtalli-apartamentos` | none |
+| `ferrara` | `ferrara-del-rio` | none |
+| `florencia` | `florencia-del-rio` | none |
+| `graz` | `graz-del-rio` | none |
+
+When a stored project's page has a new canonical URL, the run updates its `source_url` and logs `source_url of {slug} moved`. Locations are still never overwritten: a page whose point moved (Primavela's Waze point is about 5 m from the old Google one) only logs it.
+
+Unit types: the site renamed them too ("TIPO B" is now "Apartamento tipo B", "Tipo 01 - TORRE 2" is now "Apartamentos TORRE 2: Tipo 1"). The match by area (`_unit_types`) kept some, as in Primavela, where the six areas match one to one, but not all. The first run split the history of 9 projects, repaired by hand the same day: see *Unit type repair (2026-11-30)*.
+
+Catalog changes seen on 2026-11-30, against the 22 stored projects:
+
+- 19 stored projects are still listed (11 with the same slug, 8 through `SLUG_ALIASES`).
+- New in scope: Mazzi, Ventto del Río and River Park (their Drupal canonical did not match, see *Known gaps*), Vivaltta (a "Mixto" card in Envigado; before, its cards were "Oficinas" and "Hotel") and Vittrio.
+- No longer listed: Réflex Living (Sabaneta, 54 observations), Acuarela del Parque and Art City (no observations). They stay in the catalog with their history.
+
+## Unit type repair (2026-11-30): a one-off exception to principle 2
+
+**What happened.** The first run on the WordPress site (Lambda, invoked by hand at 00:52 UTC on 2026-12-01, `observed_on` 2026-11-30) succeeded: 24 pages, 5 new projects, 62 observations. It also created 46 unit types, 31 of them in projects that already had others. The site renamed its unit types, and the match by area could not find them in two cases:
+
+- the area changed in the decimals (Atlántica "TIPO S - TORRE 3" at 64.00 m² is now "Tipo 3B - Apartamento tipo S" at 63.99 m²);
+- two stored unit types share the area (Ezzenti "Tipo A" and "Tipo B", both 81.85 m²; Parc Avignon's towers 2 and 3).
+
+So the day's price went to a new row, the old row stopped getting prices, and from the next day the new row would have matched by name. It also matched one unit type wrongly: Parc Avignon's "TORRE 2: Tipo 2" (145 m²) took "Tipo 02 - TORRE 3", the only stored unit type with that area.
+
+**Decision (owner, 2026-11-30).** Take the site's unit types of 2026-11-30 as the real ones, and rewrite the history once so they match. It is an exception to principle 2 of `docs/constitution.md` (price observations are append-only), accepted because no price had been published yet: the site is not live. It is not a precedent. After launch, a split history is fixed in code or left as it is.
+
+**What was changed** (one transaction, committed at 01:13 UTC on 2026-12-01):
+
+- **18 merges.** The old row's observations moved to the row created by the run, which keeps the site's current name, areas and rooms; the old row was deleted. Atlántica S, W, U, V, T and M; Avenida Central Tipo B (80.05 → "Tipo B · 80 m²"); Ezzenti A and B; Madero de los Bosques C-D → 3C, A-B → 3B, E-F → 3E; Parc Avignon "Tipo 01 - TORRE 2", "Tipo 01 - TORRE 3", "Tipo 03 - TORRE 3" and "Tipo 04 - TORRE 3" → "Apartamentos TORRE N: Tipo M"; Poblado Central "Tipo C2 (NORTE)_TORRE 2" → "Torre 2 - Tipo C2"; Reserva de los Bosques "Apto 181 M2 Tipo A" → "PLANTA TIPICA 3 AL 8".
+- **1 split.** The run's price on Parc Avignon's "Tipo 02 - TORRE 3" moved to a new row "Apartamentos TORRE 2: Tipo 2"; the old row, with its history, is now "Apartamentos TORRE 3: Tipo 2" (no price on the site that day).
+- **16 renames.** Rows that kept their history took the site's current name, so later runs match them by name instead of by area: Primavela (6), Ezzenti E, F and G, Atlántica L and R, M-Living "Suite de 90.80 m2" → "Tipo A norte", Verdeventura "Tipo A" → "Tipo A y B – 150 SMMLV (Piso 1)", Parc Avignon "Tipo 04 - TORRE 2", Poblado Central's two "Tipo C1".
+- Untouched: unit types the site no longer lists (Atlántica K, Poblado Central A1 of tower 2, Parc Avignon "Tipo 03 - TORRE 3 CON ALCOBA DE SERVICIO", Reserva 181 B and the two 188) keep their history up to their last day; genuinely new unit types (Atlántica O, Ezzenti C and D, Madero 9F, Parc Avignon "TORRE 1: Tipo 2" and "TORRE 2: Tipo 3", and others) start on 2026-11-30.
+
+Three pairs are a judgment, not an exact match: Madero E-F → 3E (same letter, 198 → 198.49 m², price −4 %); Parc Avignon "Tipo 03 - TORRE 3" → "TORRE 3: Tipo 3" (the site lists that name twice, 2,984,900,000 and 2,942,500,000, and the run keeps the lowest; the "con alcoba de servicio" row stops); Reserva "Apto 181 M2 Tipo A" → "PLANTA TIPICA 3 AL 8" (same area and price).
+
+**How.** The pairs were chosen from the old and new raw HTML in S3 (2026-11-25 and 2026-11-30) and the run's extractions, by name, area and price. The script disabled the trigger `price_observations_no_update_delete` inside its transaction and enabled it again before commit. It checked that no unit type had two observations on the same day and that the totals add up: 1,296 observations before and after, 95 → 78 Londoño Gómez unit types. It ran first as a dry run (rollback), then with the owner's OK. Afterwards the trigger was checked enabled, and an `UPDATE` was still refused. A backup of the 53 unit types and 956 observations it touched was kept outside the repo, as it is scraped data.
+
+**What would have prevented it**: see *Stabilize unit type names* in `docs/backlog.md`, risks (a) and (b), which this run made real.
+
+## Drupal site (2026-10-30 to 2026-11-25)
+
+Kept for the history of the sections below.
+
+- Listing: `https://londonogomez.com/proyectos-vivienda`, all 62 cards in the initial HTML, no pagination. Cards (`.view-busqueda-proyectos .views-row`) linked to `/node/{N}`, which redirected (301) to `/proyectos-vivienda/antioquia/{municipality}/{slug}`.
+- Cards were filtered by title ("outlet", "prueba"), type (`.views-field-field-tipo-de-proyecto`, only `Vivienda`) and municipality (`.views-field-nothing`).
+- Coordinates came from the `google.com/maps/dir//{lat},{lon}` link, else the Waze link `to=ll.{lat}%2C{lon}`.
+- robots.txt disallowed only Drupal paths (`/core/`, `/admin/`, `/user/…`…).
 
 ## First full run (2026-10-30)
 
@@ -58,7 +123,7 @@ Unit types the page lists twice with the same name, areas and price count once; 
 
 ## What changes in the HTML from day to day (SPEC 06, step 1)
 
-Primavela on 2026-10-30 and 2026-10-31: same size (145,075 bytes), 14 changed lines, all of them Drupal per-request tokens:
+Drupal site. Primavela on 2026-10-30 and 2026-10-31: same size (145,075 bytes), 14 changed lines, all of them Drupal per-request tokens:
 
 - `form_build_id` (and its `data-drupal-selector`) of the 3 forms on the page.
 - `honeypot_time` of the same 3 forms.
@@ -72,6 +137,6 @@ Ezzenti (`/node/203631` → `/proyectos-vivienda/antioquia/medellin/ezzenti`, do
 
 ## Known gaps
 
-- **MAZZI, Ventto del Río and River Park** are housing cards in Medellín, but their canonical URL does not match the expected pattern. Their HTML is not stored (out of scope), so the reason is still unknown; check their canonical by hand on the next visit.
+- **MAZZI, Ventto del Río and River Park** were out of scope on the Drupal site because their canonical URL did not match the expected pattern. On the WordPress site they match and are scraped (2026-11-30).
 - **Ezzenti** publishes no map, so it is stored without coordinates (since SPEC 06; before, it failed every run).
 - **9 projects have no price** on the site ("Desde" with no amount). They are created in the catalog but have no observations.

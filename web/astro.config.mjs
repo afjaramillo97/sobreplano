@@ -8,9 +8,11 @@ import { defineConfig } from "astro/config";
 // with the deployment (SPEC 12); until then the local preview.
 const site = process.env.PUBLIC_SITE_URL ?? "http://localhost:4321";
 
-// The browser asks the API for the price history only; the CSP lets it reach that origin and,
-// for the search map (SPEC 11b), OpenFreeMap's style, tiles, fonts and sprites.
-const apiOrigin = process.env.PUBLIC_API_URL ? new URL(process.env.PUBLIC_API_URL).origin : null;
+// The browser asks the API for the price history and the advisor; the CSP lets it reach that
+// origin and, for the search map (SPEC 11b), OpenFreeMap's style, tiles, fonts and sprites.
+// In production the API is a path on the site (/api, SPEC 12), already covered by 'self'.
+const apiUrl = process.env.PUBLIC_API_URL;
+const apiOrigin = apiUrl && !apiUrl.startsWith("/") ? new URL(apiUrl).origin : null;
 const mapOrigin = "https://tiles.openfreemap.org";
 
 // Static output only: the site is HTML built from the API, plus one island (SPEC 11a).
@@ -25,8 +27,9 @@ export default defineConfig({
     // it for the browser fails, and the dev server then hangs every module waiting on it.
     optimizeDeps: { exclude: ["@resvg/resvg-js"] },
   },
-  // Astro hashes its own scripts and styles and writes the policy in a <meta> on every page.
-  // A <meta> policy cannot carry frame-ancestors or reporting: those come as headers in SPEC 12.
+  // Astro hashes its own scripts and styles and writes the policy in a <meta> on every page;
+  // /asesor/ adds Turnstile to it. A <meta> policy cannot carry frame-ancestors: that one comes
+  // as a header, from public/_headers (SPEC 12). The browser enforces both policies.
   security: {
     csp: {
       directives: [

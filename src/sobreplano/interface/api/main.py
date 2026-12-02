@@ -63,12 +63,14 @@ def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> 
     if startup is not None and startup.cors_allowed_origins:
         # GET for the reads and POST with a JSON body for the advisor (SPEC 11c). The
         # middleware answers the preflight itself, so it never counts against a limit.
-        # Without expose_headers a browser cannot read Retry-After on a 429.
+        # Without expose_headers a browser cannot read Retry-After on a 429. Production has
+        # no CORS (SPEC 12, same origin); a site built with a Turnstile key still sends its
+        # token header to a local API, which ignores it.
         app.add_middleware(
             CORSMiddleware,
             allow_origins=startup.cors_allowed_origins,
             allow_methods=["GET", "POST"],
-            allow_headers=["Content-Type"],
+            allow_headers=["Content-Type", "X-Turnstile-Token"],
             allow_credentials=False,
             expose_headers=["Retry-After"],
         )

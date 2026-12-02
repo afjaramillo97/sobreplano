@@ -59,6 +59,11 @@ describe("errorView", () => {
       action: "retry",
       note: null,
     });
+    expect(errorView({ kind: "turnstile" }, now)).toEqual({
+      text: "No pudimos comprobar que eres una persona.",
+      action: "retry",
+      note: null,
+    });
     expect(errorView({ kind: "full" }, now)).toEqual({
       text: "Esta conversación llegó a 20 mensajes.",
       action: "new-conversation",

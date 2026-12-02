@@ -31,6 +31,7 @@ import {
 import { STORAGE_TEXTS } from "@/lib/advisor/labels";
 import { AdvisorClient, type AdvisorError } from "@/lib/advisor/stream";
 import { suggestionsFor } from "@/lib/advisor/suggestions";
+import { TurnstileTokens } from "@/lib/advisor/turnstile";
 import { conversationProjects, knownProjects, unansweredQuestion } from "@/lib/advisor/view";
 import type { SearchItem } from "@/lib/search";
 import { Composer } from "./Composer";
@@ -52,11 +53,21 @@ type Failure = { error: AdvisorError; question: string; at: Date };
 
 /** The API the browser talks to; the page says so when it is missing instead of failing. */
 const API_URL = import.meta.env.PUBLIC_API_URL as string | undefined;
+/** Without it (local development against the API) messages go without a Turnstile token. */
+const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined;
 
 export default function AdvisorPage({ items, allowedHosts }: Props) {
   const catalog = useMemo(() => new Map(items.map((item) => [item.slug, item])), [items]);
   const policy = useMemo(() => linkPolicy(allowedHosts), [allowedHosts]);
-  const client = useMemo(() => (API_URL ? new AdvisorClient(API_URL) : null), []);
+  // Turnstile renders here, empty unless a challenge needs a click (SPEC 12 §4).
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const client = useMemo(() => {
+    if (!API_URL) return null;
+    const tokens = TURNSTILE_SITE_KEY
+      ? new TurnstileTokens(TURNSTILE_SITE_KEY, () => turnstileRef.current)
+      : null;
+    return new AdvisorClient(API_URL, undefined, tokens ? () => tokens.token() : null);
+  }, []);
 
   const [ready, setReady] = useState(false);
   const storage = useRef<Storage | null>(null);
@@ -421,6 +432,7 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
               El asesor no está disponible en esta versión del sitio.
             </p>
           )}
+          <div ref={turnstileRef} className="empty:hidden" />
           <Composer
             value={draft}
             onChange={setDraft}

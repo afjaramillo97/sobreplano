@@ -54,7 +54,7 @@ Estado actual del repo (`main` en `8458bb2`):
 - **Cambios del sitio:**
   - la API en el mismo origen (`/api`);
   - el widget de Turnstile en `/asesor/`;
-  - `_headers` con la CSP en cabecera, `frame-ancestors`, `Referrer-Policy`, `X-Content-Type-Options` y `Permissions-Policy`;
+  - `_headers` con `frame-ancestors 'none'` en una CSP de cabecera, `Referrer-Policy`, `X-Content-Type-Options` y `Permissions-Policy`;
   - `robots.txt` que excluye `/api/`.
 - **Despliegue continuo:** `deploy-api.yml` (imagen de la API) y `deploy-web.yml` (build y `wrangler deploy` al cambiar `web/`, y cada día a las 7:30 de Bogotá con `REFERENCE_RATE=live`).
 - **Alarmas:** `429` por encima de lo normal, errores de la API y de mantenimiento.
@@ -134,19 +134,19 @@ Reglas:
 ### 4. Turnstile en el sitio
 
 - Widget en modo invisible (`execution: "execute"`) en `/asesor/`. Cada envío pide un token nuevo y lo manda en `X-Turnstile-Token`.
-- CSP: `script-src` y `frame-src` suman `https://challenges.cloudflare.com`. Solo en `/asesor/`, por `_headers`.
+- CSP: `script-src` y `frame-src` suman `https://challenges.cloudflare.com`, solo en `/asesor/`, en el `<meta>` de esa página (`Astro.csp`). Al sumar una fuente a `script-src`, Astro quita su `'self'` por defecto, así que la página lo vuelve a poner.
 - Error nuevo en la tabla del 11c: `403` con `turnstile failed` → "No pudimos comprobar que eres una persona. Reintentar." con el botón de reintentar.
 - CI y Playwright usan las claves de prueba de Cloudflare, que siempre pasan.
 
 ### 5. Cabeceras del sitio (`web/public/_headers`)
 
-- `/*`:
-  - `Content-Security-Policy`: la misma política que hoy va en el `<meta>`, más `frame-ancestors 'none'` y `report-to`;
+- `/*`, una sola regla:
+  - `Content-Security-Policy: frame-ancestors 'none'`, solo lo que un `<meta>` no puede llevar;
   - `Referrer-Policy: strict-origin-when-cross-origin`;
   - `X-Content-Type-Options: nosniff`;
   - `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
-- `/asesor/*`: la misma CSP con Turnstile.
-- El `<meta>` de Astro se queda: protege `astro preview` y las pruebas. Las dos políticas deben coincidir, y un test de Vitest compara las directivas.
+- El resto de la política queda en el `<meta>` de Astro, que lleva los hashes de sus scripts y estilos en línea. Esos hashes cambian con cada build, así que un archivo estático no los puede repetir. El navegador aplica las dos políticas a la vez y solo permite lo que ambas permiten; por eso una cabecera sin los hashes bloquearía el sitio.
+- Un test de Vitest verifica que la CSP de la cabecera solo usa directivas que un `<meta>` ignora (`frame-ancestors`), y que el `<meta>` no usa ninguna de ellas: así las dos políticas nunca se contradicen.
 - Los reportes de la CSP: el endpoint de `report-to` queda para un spec propio (necesita dónde guardarlos). Este spec no incluye `report-to`, y el criterio lo verifica.
 
 ### 6. Cambios del sitio
@@ -190,7 +190,7 @@ Reglas:
    Commit `feat:`.
 5. **Worker.** `web/worker/index.ts`, `web/wrangler.jsonc` y `wrangler` fijado en `devDependencies`. Tests de Vitest de las funciones puras (camino, métodos permitidos, cabeceras que pasan y que no, caché por ruta, Turnstile con `fetch` simulado). Prueba manual con `wrangler dev` contra la API local con `ORIGIN_SECRET`. Commit `feat:`.
 6. **Sitio.**
-   - `PUBLIC_API_URL` relativa, Turnstile en `/asesor/`, `_headers` con su test de coincidencia y `robots.txt`.
+   - `PUBLIC_API_URL` relativa, Turnstile en `/asesor/` (con su CSP en el `<meta>` de la página), `_headers` con su test y `robots.txt`.
    - Playwright con las claves de prueba: el asesor manda el token.
    - Un `403` de Turnstile muestra su mensaje.
 
@@ -238,7 +238,7 @@ Pasos con costo: el uso normal de la API (modelo del asesor, con el tope de 0,20
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6). Los commits van en inglés.
 
 - [ ] `uv run pytest -m "not integration"`, `ruff check`, `ruff format --check`, `pyright` y `lint-imports` pasan, incluidos los tests del paso 1.
-- [ ] `pnpm --dir web test`, `check`, `rules` y `tokens` pasan, incluidos los tests del Worker y la coincidencia entre `_headers` y la CSP del `<meta>`.
+- [ ] `pnpm --dir web test`, `check`, `rules` y `tokens` pasan, incluidos los tests del Worker y el de `_headers`, cuya CSP no contradice la del `<meta>`.
 - [ ] `terraform plan` muestra solo recursos nuevos y el rol de despliegue ampliado, sin cambios en el scraper. El comentario de Infracost queda en el PR.
 - [ ] `curl -s https://<function-url>/projects?limit=1` sin el secreto responde `403`.
 - [ ] `curl -s https://<sitio>/api/health` responde `{"status":"ok","database":"ok"}`.
@@ -273,6 +273,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** analítica del borde de Cloudflare, sin script ni cookies. **No:** Cloudflare Web Analytics con su script (cambia la CSP) ni otra herramienta que pida aviso de cookies.
 - **No:** Langfuse en producción. Guarda 30 días y los términos prometen 7; se decide con su propio enmascaramiento.
 - **No:** `report-to` en la CSP. No hay dónde recibir los reportes.
+- **Sí:** la cabecera lleva solo `frame-ancestors 'none'`, y el `<meta>` de Astro el resto de la política, con sus hashes y Turnstile en `/asesor/`. **No:** la política completa en un `_headers` estático, porque los hashes de Astro cambian con cada build y el navegador aplica las dos políticas a la vez. **No:** un `_headers` generado en el build con la política de cada página: más piezas para la misma protección en un sitio estático sin contenido de usuarios.
 - **Sí:** dominio propio, `viviendasobreplano.com` en Cloudflare Registrar (Andrés, 30 nov). Para el portafolio vale más que `workers.dev`, y la regla de rate limiting de Cloudflare solo existe sobre una zona propia. **No:** quedarse en `workers.dev`.
 - **Sí:** el apex como dirección principal y `www` redirigido. **No:** `www` como principal; el apex es más corto para compartir.
 

@@ -1,5 +1,7 @@
-// Shared test setup: every page must load without a CSP violation in the console, and the map
-// never reaches the network: OpenFreeMap's style is answered with a local one (SPEC 11b).
+// Shared test setup: every page must load without a CSP violation in the console, and neither
+// the map nor Turnstile reaches the network: OpenFreeMap's style is answered with a local one
+// (SPEC 11b), and Cloudflare's Turnstile script with a fake that hands out numbered tokens
+// (SPEC 12). `test.use({ realTurnstile: true })` loads Cloudflare's real script instead.
 import { readFileSync } from "node:fs";
 import { test as base, expect, type Page } from "@playwright/test";
 
@@ -7,7 +9,44 @@ import { test as base, expect, type Page } from "@playwright/test";
 export const MAP_STYLE = readFileSync(new URL("../fixtures/map-style.json", import.meta.url), "utf8");
 export const MAP_HOST = "https://tiles.openfreemap.org/**";
 
-export const test = base.extend<{ cspErrors: string[]; offlineMap: void }>({
+/** Where the advisor loads Turnstile from (src/lib/advisor/turnstile.ts). */
+export const TURNSTILE_HOST = "https://challenges.cloudflare.com/turnstile/**";
+/** The fake's tokens: e2e-turnstile-token-1, -2… one per message. */
+export const FAKE_TOKEN = "e2e-turnstile-token";
+// Cloudflare's test site key 1x00000000000000000000BB always passes with this token.
+export const TEST_KEY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
+
+/** The part of window.turnstile the page uses, answering every execute with a new token. */
+const FAKE_TURNSTILE = `
+window.turnstile = (() => {
+  let options = null;
+  let runs = 0;
+  return {
+    render(container, given) { options = given; return "e2e-widget"; },
+    execute() { runs += 1; const token = "${FAKE_TOKEN}-" + runs; setTimeout(() => options.callback(token), 0); },
+    reset() {},
+  };
+})();
+`;
+
+export const test = base.extend<{
+  cspErrors: string[];
+  offlineMap: void;
+  realTurnstile: boolean;
+  offlineTurnstile: void;
+}>({
+  realTurnstile: [false, { option: true }],
+  offlineTurnstile: [
+    async ({ page, realTurnstile }, use) => {
+      if (!realTurnstile) {
+        await page.route(TURNSTILE_HOST, (route) =>
+          route.fulfill({ contentType: "text/javascript", body: FAKE_TURNSTILE }),
+        );
+      }
+      await use();
+    },
+    { auto: true },
+  ],
   offlineMap: [
     async ({ page }, use) => {
       await page.route(MAP_HOST, (route) =>

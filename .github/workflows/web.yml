@@ -21,6 +21,9 @@ jobs:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:54322/postgres
       SOBREPLANO_API_URL: http://localhost:8000
       PUBLIC_API_URL: http://localhost:8000
+      # Cloudflare's invisible test key, which always passes (SPEC 12); the e2e tests answer its
+      # script with a fake, except one that loads the real one.
+      PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000BB
       PUBLIC_SITE_URL: http://localhost:4321
       # Only whether the secret exists, so the token itself never reaches the environment.
       HAS_KIT_TOKEN: ${{ secrets.KIT_REPO_TOKEN != '' }}

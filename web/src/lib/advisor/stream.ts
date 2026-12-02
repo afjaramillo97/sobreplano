@@ -43,7 +43,9 @@ export type AdvisorError =
   /** The request failed or the stream ended before the answer; it may have been counted. */
   | { kind: "connection" }
   /** Another message is still in flight; nothing was sent. */
-  | { kind: "busy" };
+  | { kind: "busy" }
+  /** 403 from the Worker, or no Turnstile token: the person was not verified (SPEC 12). */
+  | { kind: "turnstile" };
 
 export type StreamResult = { ok: true; answer: AdvisorAnswer } | { ok: false; error: AdvisorError };
 
@@ -56,19 +58,31 @@ export type SendOptions = {
 /** The longest wait that still counts as the per-minute limit. */
 export const MINUTE_RETRY_LIMIT_SECONDS = 60;
 export const BUDGET_DETAIL = "advisor budget exhausted for today";
+export const TURNSTILE_DETAIL = "turnstile failed";
+export const TURNSTILE_HEADER = "x-turnstile-token";
+
+/** A fresh Turnstile token for one message, or null when it could not be had. */
+export type TokenSource = () => Promise<string | null>;
 
 /**
  * A client that allows one message in flight at a time: while one streams, `send` answers
- * `busy` without a request.
+ * `busy` without a request. With a token source, every message carries a new Turnstile token,
+ * and a message without one is never sent.
  */
 export class AdvisorClient {
   readonly #url: string;
   readonly #fetch: typeof fetch;
+  readonly #token: TokenSource | null;
   #busy = false;
 
-  constructor(baseUrl: string, fetchImpl: typeof fetch = (...args) => fetch(...args)) {
+  constructor(
+    baseUrl: string,
+    fetchImpl: typeof fetch = (...args) => fetch(...args),
+    token: TokenSource | null = null,
+  ) {
     this.#url = `${baseUrl.replace(/\/+$/, "")}/advisor/chat/stream`;
     this.#fetch = fetchImpl;
+    this.#token = token;
   }
 
   get busy(): boolean {
@@ -88,11 +102,20 @@ export class AdvisorClient {
 
   async #send({ message, threadId, onStep }: SendOptions): Promise<StreamResult> {
     const body: ChatIn = { message, thread_id: threadId };
+    const headers: Record<string, string> = {
+      "content-type": "application/json",
+      accept: "text/event-stream",
+    };
+    if (this.#token) {
+      const token = await this.#token();
+      if (!token) return failure({ kind: "turnstile" });
+      headers[TURNSTILE_HEADER] = token;
+    }
     let response: Response;
     try {
       response = await this.#fetch(this.#url, {
         method: "POST",
-        headers: { "content-type": "application/json", accept: "text/event-stream" },
+        headers,
         body: JSON.stringify(body),
       });
     } catch {
@@ -191,6 +214,7 @@ export function errorFor(
       : { kind: "rate-day", retryAfterSeconds: seconds };
   }
   if (status === 409) return { kind: "full" };
+  if (status === 403 && detail === TURNSTILE_DETAIL) return { kind: "turnstile" };
   if (status === 404) return { kind: "gone" };
   if (status === 503 && detail === BUDGET_DETAIL) return { kind: "budget" };
   return { kind: "unavailable" };

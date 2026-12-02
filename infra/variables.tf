@@ -64,6 +64,12 @@ variable "maintenance_schedule" {
   default = "cron(0 3 * * ? *)"
 }
 
+variable "rate_limited_alarm_threshold" {
+  description = "429s in 15 minutes above which the rate limit alarm emails. Lower it only to test the alarm (docs/deploy.md)."
+  type        = number
+  default     = 100
+}
+
 variable "github_repository_subject" {
   description = "Repository as it appears in the GitHub OIDC sub claim (owner@owner_id/repo@repo_id); only its main branch may deploy."
   type        = string

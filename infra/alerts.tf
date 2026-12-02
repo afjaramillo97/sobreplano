@@ -1,4 +1,5 @@
-# Email alerts: any scraper error, and the monthly cost budget.
+# Email alerts: any scraper error, the API and maintenance alarms (SPEC 12), and the monthly
+# cost budget. All go to the same SNS topic.
 
 resource "aws_sns_topic" "alerts" {
   name = "sobreplano-alerts"
@@ -49,4 +50,83 @@ resource "aws_budgets_budget" "monthly" {
     notification_type          = "FORECASTED"
     subscriber_email_addresses = [var.alert_email]
   }
+}
+
+# SPEC 12: more 429s than normal. The API logs one line per refused request
+# ("rate_limited bucket=... window=... client=<hash>", interface/api/rate_limit.py); the
+# filter counts them. Throttles of Lambda itself have their own alarm below.
+resource "aws_cloudwatch_log_metric_filter" "api_rate_limited" {
+  name           = "sobreplano-api-rate-limited"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "\"rate_limited bucket=\""
+
+  metric_transformation {
+    namespace     = "Sobreplano"
+    name          = "RateLimited"
+    value         = "1"
+    default_value = "0"
+    unit          = "Count"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "api_rate_limited" {
+  alarm_name          = "sobreplano-api-rate-limited"
+  alarm_description   = "More than ${var.rate_limited_alarm_threshold} requests refused with 429 in 15 minutes: a scraper or a bot is hitting the API. See docs/security.md."
+  namespace           = "Sobreplano"
+  metric_name         = aws_cloudwatch_log_metric_filter.api_rate_limited.metric_transformation[0].name
+  statistic           = "Sum"
+  period              = 900
+  evaluation_periods  = 1
+  threshold           = var.rate_limited_alarm_threshold
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
+
+locals {
+  # Errors: a crash, a timeout or an exception that reached Lambda (an HTTP 500 from the
+  # API is a response, not a Lambda error). Throttles: invocations refused because the
+  # reserved concurrency was full.
+  lambda_alarms = {
+    "sobreplano-api-errors" = {
+      function    = aws_lambda_function.api.function_name
+      metric      = "Errors"
+      description = "The API Lambda crashed or timed out. See docs/deploy.md."
+    }
+    "sobreplano-api-throttles" = {
+      function    = aws_lambda_function.api.function_name
+      metric      = "Throttles"
+      description = "The API Lambda refused invocations: its reserved concurrency (10) was full. See docs/deploy.md."
+    }
+    "sobreplano-maintenance-errors" = {
+      function    = aws_lambda_function.maintenance.function_name
+      metric      = "Errors"
+      description = "A daily cleanup failed (rate limit windows or advisor conversations). See docs/deploy.md."
+    }
+    "sobreplano-maintenance-throttles" = {
+      function    = aws_lambda_function.maintenance.function_name
+      metric      = "Throttles"
+      description = "The maintenance Lambda was throttled: a run overlapped the previous one. See docs/deploy.md."
+    }
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "lambda" {
+  for_each = local.lambda_alarms
+
+  alarm_name          = each.key
+  alarm_description   = each.value.description
+  namespace           = "AWS/Lambda"
+  metric_name         = each.value.metric
+  dimensions          = { FunctionName = each.value.function }
+  statistic           = "Sum"
+  period              = 3600
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  # No invocation means no data, not an error.
+  treat_missing_data = "notBreaching"
+  alarm_actions      = [aws_sns_topic.alerts.arn]
+  ok_actions         = [aws_sns_topic.alerts.arn]
 }

@@ -228,7 +228,7 @@ Pasos con costo: el uso normal de la API (modelo del asesor, con el tope de 0,20
 | Cloudflare: Worker, archivos estáticos, Turnstile, regla de rate limiting, DNS | 0 USD (plan gratis; 100.000 peticiones al Worker al día) |
 | Lambda de la API y de mantenimiento | 0 USD dentro del nivel gratis (1 M de peticiones y 400.000 GB-s al mes). Un mensaje al asesor de 10 s a 512 MB usa 5 GB-s |
 | ECR (dos imágenes) | ≈ 0,20 USD |
-| CloudWatch (logs de 14 días y 4 alarmas nuevas) | ≈ 0,40 USD |
+| CloudWatch (logs de 14 días y 5 alarmas nuevas: `429`, y `Errors` y `Throttles` de las dos funciones) | ≈ 0,40 USD |
 | Dominio `viviendasobreplano.com` en Cloudflare Registrar | ≈ 0,93 USD al mes (11,17 USD al año, ya pagado hasta el 30 nov 2027) |
 | Modelo del asesor | Hasta 6 USD (tope de 0,20 USD al día, SPEC 10) |
 | **Total nuevo de infraestructura** | **≈ 1,50 USD**, más el asesor según el uso |

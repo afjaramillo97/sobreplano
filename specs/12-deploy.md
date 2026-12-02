@@ -204,7 +204,7 @@ Reglas:
    Commit `ci:`.
 8. **Puesta en marcha** (a mano, con Andrés):
    - La zona `viviendasobreplano.com` ya existe (30 nov): DNSSEC, Always Use HTTPS, TLS mínimo 1.2, SPF `v=spf1 -all` y DMARC `p=reject`. Falta: el *custom domain* del Worker en el apex (en `wrangler.jsonc`, `routes: [{ "pattern": "viviendasobreplano.com", "custom_domain": true }]`, que crea el registro DNS solo), un registro `www` con proxy y la regla de redirección `www` → apex (301).
-   - HSTS al final, cuando el sitio ya responda por HTTPS: primero `max-age` de un día, una semana después seis meses. Sin `preload` por ahora.
+   - HSTS al final, cuando el sitio ya responda por HTTPS: primero `max-age` de un mes (el mínimo que ofrece el dashboard de Cloudflare; no hay un día), una semana después seis meses. Sin `includeSubDomains` ni `preload` por ahora.
    - Widget de Turnstile y regla de rate limiting del plan gratis: 20 peticiones en 10 s por IP en `/api/*`, como red gruesa delante de los límites de la API.
    - Parámetros SSM con `sync-ssm-secrets.sh`, `terraform apply`, primer despliegue.
    - `wrangler secret put` y secretos de GitHub.

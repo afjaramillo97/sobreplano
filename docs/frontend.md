@@ -1,4 +1,4 @@
-# Frontend (SPEC 11a, 11b, 11c, 11d)
+# Frontend (SPEC 11a, 11b, 11c, 11d, 12)
 
 The site in `web/`: a static Astro 7 site with React islands (the price history, the search, the advisor, the calculator, "¿Me alcanza?" and the comparison), built from the read API. Its design rules (tokens, contrast, what CI rejects) are in [`web/DESIGN.md`](../web/DESIGN.md).
 
@@ -10,7 +10,7 @@ pnpm build
   -> one HTML page per project, og:image per project, sitemap
   -> datos.gov.co, only with REFERENCE_RATE=live           (the bank rate, SPEC 11d)
 browser, on a project page
-  -> GET /projects/{slug} when the chart comes into view   (PUBLIC_API_URL, CORS)
+  -> GET /projects/{slug} when the chart comes into view   (PUBLIC_API_URL: /api in production, CORS locally)
 browser, on /proyectos/ (SPEC 11b)
   -> nothing from the API: the catalog comes inside the page and is filtered in memory
   -> tiles.openfreemap.org, only while the map is shown    (style, tiles, fonts, sprites)
@@ -21,11 +21,34 @@ The price history is never written into the HTML. Only the browser asks for it, 
 | Variable | Used by | Example |
 | --- | --- | --- |
 | `SOBREPLANO_API_URL` | The build (server side only). Without it the build fails instead of publishing an empty catalog | `http://localhost:8000` |
-| `PUBLIC_API_URL` | The browser (history chart and advisor), and the CSP's `connect-src` | `http://localhost:8000` |
-| `PUBLIC_SITE_URL` | Canonical URLs, `og:image`, sitemap, `robots.txt`. Defaults to `http://localhost:4321` until SPEC 12 sets the domain | `http://localhost:4321` |
-| `REFERENCE_RATE` | The build. `live` reads the bank rate from datos.gov.co; unset (CI, tests) uses the versioned file. The deployment (SPEC 12) must set it | `live` |
+| `PUBLIC_API_URL` | The browser (history chart and advisor), and the CSP's `connect-src`. Absolute, or a path on the site: with `/api` the CSP keeps `'self'` | `http://localhost:8000` |
+| `PUBLIC_SITE_URL` | Canonical URLs, `og:image`, sitemap, `robots.txt`. Defaults to `http://localhost:4321` | `http://localhost:4321` |
+| `PUBLIC_TURNSTILE_SITE_KEY` | The advisor (SPEC 12). Without it messages go without a Turnstile token, as against a local API | `1x00000000000000000000BB` (Cloudflare's invisible test key) |
+| `REFERENCE_RATE` | The build. `live` reads the bank rate from datos.gov.co; unset (CI, tests) uses the versioned file | `live` |
 | `E2E_PORT` | Playwright's preview, when 4321 is taken | `4401` |
 | `CORS_ALLOWED_ORIGINS` (API) | Lets the site's origin read the API. A JSON list, in single quotes in `.env`, because uv drops bare inner quotes | `'["http://localhost:4321"]'` |
+
+In production (`deploy-web.yml`, SPEC 12) the build runs with `SOBREPLANO_API_URL=https://viviendasobreplano.com/api`, `PUBLIC_API_URL=/api`, `PUBLIC_SITE_URL=https://viviendasobreplano.com`, `REFERENCE_RATE=live` and the real Turnstile site key. If the live rate query fails, the build logs it and uses the versioned file.
+
+## In production (SPEC 12)
+
+The site is the static `dist/` plus a Cloudflare Worker (`web/worker/`, `web/wrangler.jsonc`), published with `wrangler deploy`. Static files are served by Cloudflare without running the Worker; only `/api/*` runs it (`run_worker_first`), and the Worker bridges it to the API's Lambda. What it checks and why: `docs/security.md` (The edge). How it is deployed: `docs/deploy.md`.
+
+- **`worker/bridge.ts`** holds the logic as pure functions, tested in `tests/unit/worker.test.ts`; `worker/index.ts` holds only the `export default` (workerd treats every named export of the main module as an entrypoint). A `HEAD` is asked to the API as a `GET`, since FastAPI answers `HEAD` with `405`.
+- **Headers:** `public/_headers` adds `frame-ancestors 'none'` and the other security headers. The rest of the CSP stays in each page's `<meta>`, because its hashes change with every build; `/asesor/` adds Turnstile to its own `<meta>` with `Astro.csp` (adding a script source drops Astro's default `'self'`, so the page puts it back). `tests/unit/headers.test.ts` keeps the header to directives a `<meta>` cannot carry.
+- **Turnstile:** `src/lib/advisor/turnstile.ts` loads Cloudflare's script on the first message, renders the invisible widget once (`execution: "execute"`) and asks a new token per message. A `403 turnstile failed` shows "No pudimos comprobar que eres una persona." with Reintentar.
+- **robots.txt** disallows `/api/`.
+
+Try the Worker locally against a local API started with an origin secret:
+
+```bash
+ORIGIN_SECRET=dev-origin-secret CLIENT_IP_HEADER=x-client-ip RATE_LIMIT_KEY=dev-hmac-key \
+  uv run --env-file .env uvicorn sobreplano.interface.api.main:app --port 8001
+printf 'API_ORIGIN=http://127.0.0.1:8001\nORIGIN_SECRET=dev-origin-secret\nTURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA\n' > web/.dev.vars
+pnpm --dir web exec wrangler dev --port 8787     # needs a built web/dist
+```
+
+`web/.dev.vars` is git-ignored. `1x0000000000000000000000000000000AA` is Cloudflare's test secret that accepts any token.
 
 ## The search (SPEC 11b)
 
@@ -175,7 +198,9 @@ Then look at every changed image before committing it, and put the matching kit 
 - Playwright in the official image;
 - Lighthouse CI.
 
-The kit is checked out with `KIT_REPO_TOKEN` (see [deploy.md](deploy.md#the-sites-private-kit-spec-11a)).
+The kit is checked out with `KIT_REPO_TOKEN` (see [deploy.md](deploy.md#the-sites-private-kit-spec-11a)). The build uses Cloudflare's invisible Turnstile test key; the e2e tests answer Turnstile's script with a fake (`tests/e2e/fixtures.ts`), except one that loads the real one.
+
+`.github/workflows/deploy-web.yml` publishes the site: on `main` when `web/` changes, every day at 7:30 Bogotá, and by hand (`docs/deploy.md`).
 
 ## The kit
 

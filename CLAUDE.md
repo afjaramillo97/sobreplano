@@ -2,7 +2,7 @@
 
 Sobreplano is a portfolio project (AI Engineer): a search engine for new off-plan housing in the Aburrá Valley, Colombia, with a daily price history and an AI advisor. What sets it apart from the portals: how much each project has risen since its first observed price.
 
-**Status:** SPECs 01–11e are in `main`. Two developers are scraped daily in AWS; the read API, the advisor (LangGraph), the evals, the guardrails and the site in `web/` (search with map, project pages, `/asesor/`, calculator, comparison) are built. Nothing is public yet: SPEC 12 deploys the API and the site. The spec list is the history: `specs/`.
+**Status:** SPECs 01–11e are in `main`; SPEC 12 put Sobreplano live at https://viviendasobreplano.com: two developers scraped daily in AWS, the read API and the advisor (LangGraph) on Lambda behind a Cloudflare Worker, and the site in `web/` (search with map, project pages, `/asesor/`, calculator, comparison) rebuilt every morning. The spec list is the history: `specs/`.
 
 **Budget:** about 20 USD a month in total. Check the cost before proposing any service.
 
@@ -10,19 +10,19 @@ Sobreplano is a portfolio project (AI Engineer): a search engine for new off-pla
 
 - **Scraper:** Python and httpx, one `DeveloperSite` per developer. EventBridge Scheduler → Lambda (container image) → Supabase; raw HTML in S3. An LLM (`openai:gpt-6-luna`) extracts into Pydantic models, reused by clean-text hash.
 - **Data:** Supabase Postgres with PostGIS; Alembic owns the schema.
-- **API:** FastAPI and synchronous SQLAlchemy, with per-IP rate limits and CORS for the site.
+- **API:** FastAPI and synchronous SQLAlchemy, with per-IP rate limits. In Lambda (Lambda Web Adapter, function URL with response streaming), reached only through the Worker with an origin secret.
 - **Advisor:** hand-built LangGraph graph with 7 tools, memory in Postgres, streamed steps over SSE.
 - **Quality:** golden sets and a calibrated LLM judge, deterministic guardrails, Langfuse.
-- **Site:** Astro 7 static with React islands, Tailwind v4, shadcn/ui on the Estatery UI kit, pnpm and Node 24.
-- **Infra:** Terraform in `infra/` (applied by hand), GitHub Actions with OIDC, Infracost.
+- **Site:** Astro 7 static with React islands, Tailwind v4, shadcn/ui on the Estatery UI kit, pnpm and Node 24. Served by a Cloudflare Worker (`web/worker/`, wrangler) that bridges `/api/*` to the API and checks Turnstile.
+- **Infra:** Terraform in `infra/` (applied by hand), GitHub Actions with OIDC, Infracost. Cloudflare zone settings by hand, written in `docs/deploy.md`.
 
 ## Layout
 
 ```
-src/sobreplano/   domain/ → application/ + infrastructure/ → interface/ (api/, cli/, Lambda handler); evals/ on top
+src/sobreplano/   domain/ → application/ + infrastructure/ → interface/ (api/, cli/, Lambda handlers, run_api); evals/ on top
 tests/            unit/, integration/ (need Postgres), llm/ (paid, opt-in)
 migrations/       Alembic        seeds/  seed catalog      evals/  golden sets and verdicts
-web/              the site; rules in web/DESIGN.md; kit icons in the private submodule web/kit
+web/              the site and its Worker (web/worker/); rules in web/DESIGN.md; kit icons in the private submodule web/kit
 infra/            Terraform      scripts/  aws-sso.sh and helpers      specs/  one spec per step
 ```
 
@@ -85,6 +85,7 @@ More commands, by topic: scraper runs in `docs/scrapers/`, advisor in `docs/advi
 - Never store personal data.
 - Never commit Estatery UI kit files (`.fig`, PNG, icons, illustrations, photos): they live in the private repo `sobreplano-kit`.
 - Never put the price history in the static site: it is served only by `GET /projects/{slug}`, under its rate limit.
+- Never cache `/projects/{slug}` at the edge: a cached answer would skip its per-IP limit.
 - Never apply Terraform from CI. Every workflow action is pinned by commit SHA.
 
 ## How we work

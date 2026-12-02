@@ -165,3 +165,18 @@ Raised in the review of SPEC 11 (2026-11-26). The answer is rendered without raw
 allow list of links, but bidirectional control characters (U+202A to U+202E, U+2066 to U+2069,
 U+200E, U+200F) could still reorder what the person sees. Remove them from the final text before
 rendering, in the browser or in the API.
+
+## Cold start of the API Lambda
+
+Raised during SPEC 12 (2026-12-01), measuring the first deploy.
+
+- The first cold start of `sobreplano-api` took 15.8 s: the process (imports with LangGraph and
+  LangChain, SSM, uvicorn) was not ready within Lambda's 10 s init phase, so Lambda cut it and
+  started it again inside the invocation. Warm requests answer in 0.3 to 0.9 s.
+- SPEC 12 sets the line at 5 s and leaves the decision to its own spec. Options, cheapest first:
+  `AWS_LWA_ASYNC_INIT=true` (the adapter lets go of the init phase at 9.8 s instead of being cut,
+  which avoids the double start); importing LangGraph only on the advisor's first message;
+  1024 MB (twice the CPU, if the account's memory cap allows it); a slimmer image; and, last,
+  scheduled warm-up pings or provisioned concurrency (which costs 24 hours a day).
+- Measure first: several cold starts with the image already cached (only the first one pulls
+  it), and `python -X importtime` inside the image.

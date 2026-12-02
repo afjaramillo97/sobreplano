@@ -5,8 +5,8 @@
 
 ## English
 
-Sobreplano is a search engine for new off-plan housing in the Aburrá Valley, Colombia. By using
-the site, the API or the advisor you accept these terms.
+Sobreplano (https://viviendasobreplano.com) is a search engine for new off-plan housing in the
+Aburrá Valley, Colombia. By using the site, the API or the advisor you accept these terms.
 
 1. **Prices are "from" prices.** Each price is the one a developer published on its own website
    on the date shown, usually the lowest of a unit type. It is not an offer, and it can change
@@ -37,11 +37,16 @@ the site, the API or the advisor you accept these terms.
    savings you write stay in your own browser (localStorage) and are not sent to us; "Olvidar
    mis datos" deletes them. If you open the search from the calculator, the maximum price goes
    in the page address, as any search filter does.
+9. **The bot check.** When you send a message to the advisor, Cloudflare Turnstile checks,
+   without a puzzle, that a person sent it. To do so it reads signals from your browser and
+   your IP address. Its use is covered by Cloudflare's
+   [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/). The site
+   is served by Cloudflare, which also sees your IP address to deliver it.
 
 ## Español
 
-Sobreplano es un buscador de vivienda nueva sobre plano en el Valle de Aburrá, Colombia. Al
-usar el sitio, la API o el asesor aceptas estos términos.
+Sobreplano (https://viviendasobreplano.com) es un buscador de vivienda nueva sobre plano en el
+Valle de Aburrá, Colombia. Al usar el sitio, la API o el asesor aceptas estos términos.
 
 1. **Los precios son "desde".** Cada precio es el que una constructora publicó en su propio
    sitio en la fecha indicada, normalmente el menor de una tipología. No es una oferta y puede
@@ -73,3 +78,8 @@ usar el sitio, la API o el asesor aceptas estos términos.
    El ingreso y el ahorro que escribes se quedan en tu propio navegador (localStorage) y no se
    nos envían; "Olvidar mis datos" los borra. Si abres la búsqueda desde la calculadora, el
    precio máximo va en la dirección de la página, como cualquier filtro de la búsqueda.
+9. **La verificación contra bots.** Cuando le envías un mensaje al asesor, Cloudflare Turnstile
+   comprueba, sin acertijos, que lo envió una persona. Para hacerlo lee señales de tu navegador
+   y tu dirección IP. Su uso se rige por el
+   [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/) de
+   Cloudflare. El sitio lo sirve Cloudflare, que también ve tu dirección IP para entregarlo.

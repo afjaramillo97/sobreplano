@@ -154,7 +154,7 @@ Reglas:
 - `PUBLIC_API_URL` acepta una ruta (`/api`). Con una ruta, la CSP usa `'self'` y el cliente del navegador la usa tal cual (`openapi-fetch` admite una base relativa).
 - `SOBREPLANO_API_URL` sigue siendo absoluta: el build en GitHub lee `https://viviendasobreplano.com/api`.
 - `robots.txt` del sitio suma `Disallow: /api/`.
-- `docs/terms-of-use.md` y el pie: la dirección pública.
+- `docs/terms-of-use.md`: la dirección pública. El pie no la lleva: quien lo ve ya está en el sitio (decisión del 2 dic).
 
 ## Plan de implementación
 

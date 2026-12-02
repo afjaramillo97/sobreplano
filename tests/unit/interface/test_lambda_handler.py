@@ -9,12 +9,8 @@ from pydantic import ValidationError
 from sobreplano.application.scrape_developer import ScrapeReport
 from sobreplano.domain.scraping import ScrapeRunStatus
 from sobreplano.infrastructure.settings import Settings
-from sobreplano.interface.lambda_handler import (
-    ScrapeEvent,
-    ScrapeFailedError,
-    handle,
-    settings_from_ssm,
-)
+from sobreplano.interface.lambda_handler import ScrapeEvent, ScrapeFailedError, handle
+from sobreplano.interface.ssm_settings import settings_from_ssm
 
 ENVIRON = {
     "SSM_DATABASE_URL": "/sobreplano/prod/database_url",

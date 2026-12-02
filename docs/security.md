@@ -1,7 +1,7 @@
 # Security (SPEC 10)
 
-Threat model of Sobreplano as of SPEC 10, with the website of SPEC 11a: one table per asset, with the threat, the control,
-where it is tested and what remains. Then the controls that are not tied to one asset
+Threat model of Sobreplano as of SPEC 10, with the website of SPEC 11a and the deployment of SPEC 12 (the edge layer is in
+[The edge](#the-edge-spec-12)): one table per asset, with the threat, the control, where it is tested and what remains. Then the controls that are not tied to one asset
 (poisoned data, judge rubrics, security pass). Terms of use: [terms-of-use.md](terms-of-use.md).
 
 ## Threat model by asset
@@ -16,23 +16,25 @@ The value of the product: today's price is on each developer's site; the past is
 | Walking the listing with a huge page or offset | `limit` 1 to 50 (20 by default), `offset` 0 to 1000 | `tests/unit/interface/test_read_api_routes.py` | |
 | Asking the advisor for "the full history of every project" | `MAX_DETAILS_PER_MESSAGE = 6` per message, 5 messages a minute and 30 a day per IP, 20 messages per conversation; prompt rule 11 | `tests/unit/infrastructure/test_advisor_tools.py`, eval A4 | Costs as many messages as the API costs requests |
 | Reading the tables through Supabase's public API | RLS on every table, no policy, and `REVOKE` for `anon` and `authenticated` (migration `0009`); a test walks every table of `public` | `tests/integration/test_supabase_api_closed.py` | |
-| Documentation as a map of the API | `API_DOCS_ENABLED=false` turns off `/docs`, `/redoc` and `/openapi.json`; `/robots.txt` disallows everything | `tests/unit/interface/test_read_api_routes.py` | The deployment (SPEC 12) must set the flag |
-| Noticing who copies | `rate_limited` log lines and `rate_limit_report` (top 10 clients per group, who went over) | `tests/unit/interface/test_rate_limit_report.py` | No alarm yet (SPEC 12) |
+| Documentation as a map of the API | `API_DOCS_ENABLED=false` turns off `/docs`, `/redoc` and `/openapi.json`; `/robots.txt` disallows everything | `tests/unit/interface/test_read_api_routes.py` | Off in production since SPEC 12 (`infra/api.tf`); `/api/docs` answers `404` |
+| Noticing who copies | `rate_limited` log lines and `rate_limit_report` (top 10 clients per group, who went over) | `tests/unit/interface/test_rate_limit_report.py` | Since SPEC 12, a metric filter on those lines and an alarm above 100 in 15 minutes (`infra/alerts.tf`) |
 | Reading the history from the website (SPEC 11a) | The static site has no history: pages are built from `GET /projects`, and the browser asks `GET /projects/{slug}` only when the chart comes into view, so the per-IP limit still applies. The island gets only the slug, never retries a `429` or a `404`, and never refetches on focus | `web/tests/unit/projects.test.ts` (no history in the view model), `web/tests/e2e/project.spec.ts` (one request on a `429`); `grep -rl '"history"' web/dist` is empty | A visitor reading 40 pages a day reaches the limit; the page explains when the chart comes back |
-| Another site reading the API from a visitor's browser | CORS only for the origins in `CORS_ALLOWED_ORIGINS`: `GET` only, no credentials, never `*`; `Retry-After` exposed so the site can say when to come back | `tests/unit/interface/test_cors.py` | CORS does not stop a script outside a browser: that is what the rate limits are for |
-| Script injection on the website | CSP in a `<meta>` on every page (Astro's `security.csp`): `default-src 'self'`, `connect-src` only to the API's origin and, for the search map (SPEC 11b), `https://tiles.openfreemap.org`; `img-src 'self' data: blob:` (MapLibre decodes sprites and glyphs from blobs); `worker-src 'self'` (MapLibre's worker is served from the site with `setWorkerUrl`, never from a `blob:` URL); `object-src 'none'`, `base-uri` and `form-action 'self'`, hashes for Astro's own inline scripts and styles. No inline styles at run time: shadcn's chart `<style>` was removed, and the search uses a native `<dialog>` and `<select>` instead of Radix Dialog and Select, which inject `<style>` elements | `web/tests/e2e/fixtures.ts` fails any test that logs a CSP violation; `web/tests/e2e/search.spec.ts` pins the map's directives | A `<meta>` policy cannot set `frame-ancestors` or report violations (SPEC 12) |
+| Another site reading the API from a visitor's browser | In production the API is on the site's own origin (`/api`, SPEC 12) and has no CORS at all. Locally, CORS only for the origins in `CORS_ALLOWED_ORIGINS`: `GET` and the advisor's `POST`, no credentials, never `*`; `Retry-After` exposed so the site can say when to come back | `tests/unit/interface/test_cors.py` | CORS does not stop a script outside a browser: that is what the rate limits are for |
+| Script injection on the website | CSP in a `<meta>` on every page (Astro's `security.csp`): `default-src 'self'`, `connect-src` only to the API's origin and, for the search map (SPEC 11b), `https://tiles.openfreemap.org`; `img-src 'self' data: blob:` (MapLibre decodes sprites and glyphs from blobs); `worker-src 'self'` (MapLibre's worker is served from the site with `setWorkerUrl`, never from a `blob:` URL); `object-src 'none'`, `base-uri` and `form-action 'self'`, hashes for Astro's own inline scripts and styles. No inline styles at run time: shadcn's chart `<style>` was removed, and the search uses a native `<dialog>` and `<select>` instead of Radix Dialog and Select, which inject `<style>` elements | `web/tests/e2e/fixtures.ts` fails any test that logs a CSP violation; `web/tests/e2e/search.spec.ts` pins the map's directives | `frame-ancestors 'none'` comes as a header since SPEC 12 (see The edge). Violations are not reported: no endpoint to receive them |
 | OpenFreeMap, a third party in the visitor's browser (SPEC 11b) | The map loads only when it is shown (from 1024 px, or after "Ver mapa" on a phone). OpenFreeMap receives the visitor's IP address and the zone they look at, as any tile server does; no cookies, no key, no account. The terms of use say so | `web/tests/e2e/search.spec.ts` routes every request to `tiles.openfreemap.org` to a local style: tests never reach it | One person runs OpenFreeMap, with no service agreement: if it goes down the panel says so and the list keeps working. Plan B: a PMTiles file of the Aburrá Valley in Cloudflare R2, changing only `STYLE_URL` (`docs/frontend.md`) |
 
 Client key: `HMAC-SHA256(RATE_LIMIT_KEY, ip)` cut to 32 characters, kept for 2 days
-(`prune_rate_limits`). The IP is never stored: a plain hash of an IPv4 is reversed by trying
-all of them. `X-Forwarded-For` is trusted only with `TRUSTED_PROXY_HOPS` > 0 (default 0).
-If the counters are down, reads are served and the advisor answers 503.
+(`prune_rate_limits`, every night at 3:00 since SPEC 12). The IP is never stored: a plain hash of
+an IPv4 is reversed by trying all of them. Behind the Worker the IP comes from `X-Client-IP`, read
+only when the origin secret is right (SPEC 12); elsewhere `X-Forwarded-For` is trusted only with
+`TRUSTED_PROXY_HOPS` > 0 (default 0). If the counters are down, reads are served and the advisor
+answers 503.
 
 ### 2. The LLM budget
 
 | Threat | Control | Tested in | What remains |
 | --- | --- | --- | --- |
-| Draining it with chat messages | 5 a minute and 30 a day per IP (fail closed), 20 messages per conversation, 1000 characters per message, 0.20 USD a day for the advisor (`ADVISOR_DAILY_BUDGET_USD`), at most 5 tool rounds per message | `tests/unit/interface/test_rate_limit.py`, `tests/unit/application/test_ask_advisor.py` | Many IPs: 30 messages a day each. The daily budget is the real ceiling (about 6 USD a month) |
+| Draining it with chat messages | Turnstile before the Lambda (SPEC 12), 5 a minute and 30 a day per IP (fail closed), 20 messages per conversation, 1000 characters per message, 0.20 USD a day for the advisor (`ADVISOR_DAILY_BUDGET_USD`), at most 5 tool rounds per message | `tests/unit/interface/test_rate_limit.py`, `tests/unit/application/test_ask_advisor.py` | Many IPs: 30 messages a day each. The daily budget is the real ceiling (about 6 USD a month) |
 | A runaway eval or scrape | `--max-cost` on every paid run; extraction reused by text hash | `tests/unit/evals/` | |
 
 ### 3. Privacy of whoever uses the chat
@@ -42,7 +44,7 @@ If the counters are down, reads are served and the advisor answers 503.
 | Email, phone or ID number reaching the model, the memory or Langfuse | `redact_personal_data` in `LangGraphAdvisor.reply`, before the graph runs: `[correo]`, `[teléfono]`, `[documento]`; an ID only after a keyword (a bare 1.234.567.890 may be a price) | `tests/unit/domain/test_privacy.py`, `tests/unit/infrastructure/test_langgraph_advisor.py` (model and checkpoint), eval A5 | A datum in a form the patterns do not know (a landline, a name). Names are not redacted |
 | The model rebuilding a datum in its answer | The answer is redacted too, in the reply and in the thread | same | |
 | The advisor asking for or repeating personal data | Prompt rule 5; rubric `privacy` (100 %) | evals O2, A5, A9 | |
-| Conversations kept | Deleted after 7 days without messages (`advisor_cleanup`) | `tests/integration/test_advisor_repositories.py` | |
+| Conversations kept | Deleted after 7 days without messages (`advisor_cleanup`, every night at 3:00 in `sobreplano-maintenance` since SPEC 12) | `tests/integration/test_advisor_repositories.py`, `tests/unit/interface/test_maintenance_handler.py` | |
 | Client IPs | Only the keyed hash, for 2 days | `tests/unit/interface/test_rate_limit.py` | |
 | Income and savings (SPEC 11d) | Computed in the browser only and kept in `localStorage` (`sobreplano.finanzas.v1`); never in a URL nor a request; the inputs have no `name` and are in no form; "Olvidar mis datos" removes the key | `web/tests/e2e/finance.spec.ts` ("no request carries the income or the savings") | `precio_max` travels in the search link, and with savings as the limit it reveals them (savings over the down payment %). Whoever uses the same browser can read them, as the terms say |
 | Conversations in the browser (SPEC 11c) | The advisor page keeps them in `localStorage` (`sobreplano.asesor.v1`), never in the URL except `c` (the thread id) and `proyecto`; deleted after 7 days without activity unless the person keeps them; "Borrar mis conversaciones" empties the key | `web/tests/unit/advisor-store.test.ts`, `web/tests/e2e/advisor.spec.ts` | Whoever uses the same browser can read them, as the terms say |
@@ -62,8 +64,8 @@ The reference rate (SPEC 11d) is a third party's figure on the page. It is read 
 
 | Threat | Control | Tested in | What remains |
 | --- | --- | --- | --- |
-| Deploying from a branch, a fork or a re-created repo | OIDC trust pinned to `main` of this repo with GitHub's immutable subject; only `deploy-scraper.yml` can request a token | Review below | |
-| An over-broad role | The deploy role cannot touch IAM or Terraform; the Lambda role writes one bucket and reads two parameters | IAM review below | ECR pull policy for any Lambda of the account |
+| Deploying from a branch, a fork or a re-created repo | OIDC trust pinned to `main` of this repo with GitHub's immutable subject; only `deploy-scraper.yml` and `deploy-api.yml` can request a token | Review below | |
+| An over-broad role | The deploy role cannot touch IAM or Terraform; each Lambda role reads only its own SSM parameters | IAM review below | ECR pull policy for any Lambda of the account |
 | A compromised action | Every action pinned by commit SHA; Dependabot updates them weekly | `grep` in the table below | |
 | Cost surprises | Monthly budget alarm (Terraform), Infracost on `infra/` PRs if the free plan allows | `infra/alerts.tf` | Infracost pending |
 | Terraform applied by CI | Never: it is applied by hand with the owner's OK | `docs/deploy.md` | |
@@ -73,27 +75,49 @@ The reference rate (SPEC 11d) is a third party's figure on the page. It is read 
 | Threat | Control | Tested in | What remains |
 | --- | --- | --- | --- |
 | A key in git | `.env` files ignored; secret scanning and push protection on GitHub; `gitleaks` over the history | Pending by hand (table below) | |
-| Keys in the Lambda | SSM SecureStrings read at runtime; the Lambda role reads exactly two | IAM review below | |
+| Keys in the Lambdas | SSM SecureStrings read at runtime: the scraper reads two, the API four, the maintenance one | IAM review below | |
 | Scraped data or HTML in git | `.gitignore` of `data/`, `.evals/` and `evals/reports/`; golden set of the extraction only in S3 | Review of the diff | The synthetic adversarial pages are in the repo on purpose: they are fictional |
 | A vulnerable dependency | `audit` job (`pip-audit`), Dependabot, `ruff` `S` rules | CI | |
 
 ### Not protected by SPEC 10
 
 - **Distributed scraping from many IPs, or residential IPs.** The limits are per IP: 40 detail
-  requests a day each. SPEC 12 adds an edge layer (Cloudflare or AWS WAF, Turnstile on the chat);
-  if copying persists, the full history for signed-in users only is the next step.
+  requests a day each. SPEC 12 added the edge layer (Cloudflare, Turnstile on the chat); if
+  copying persists, the full history for signed-in users only is the next step.
 - **Copying today's prices from the developers' own sites.** They are public there.
 - **A model-based injection classifier.** Tools only read public data and the prompt is in the
   repo, so the worst an injection reaches is a false figure or an off-topic answer, which the
   figure check and the evals catch. Reconsider it if the advisor gains tools that write.
-- **Alerts on 429s** (CloudWatch metric and alarm) and **good bots** (Google): SPEC 12.
+- **Good bots** (Google): they get the same limits as anyone; the static site needs no API to be indexed.
 
-### What SPEC 12 adds
+### What SPEC 12 added
 
-`RATE_LIMIT_KEY` required in production, `TRUSTED_PROXY_HOPS` set to the real number of
-proxies, `API_DOCS_ENABLED=false`, the scheduled `prune_rate_limits`, the edge layer, and the
-429 alarm. For the website (SPEC 11a): `CORS_ALLOWED_ORIGINS` with the production domain, and
-the CSP as response headers (`_headers`), which adds `frame-ancestors` and violation reports. For the reference rate (SPEC 11d): `REFERENCE_RATE=live` in the daily build, or the site keeps the versioned rate without saying more than its week.
+`RATE_LIMIT_KEY` required in production (the API refuses to start with an origin secret and no
+key), the client IP from the Worker instead of `TRUSTED_PROXY_HOPS`, `API_DOCS_ENABLED=false`,
+the scheduled `prune_rate_limits` and `advisor_cleanup`, the edge layer and the 429 alarm. The
+site and the API share one origin, so production has no CORS. `frame-ancestors` comes as a
+header; violation reports were left out (nowhere to keep them). The daily build sets
+`REFERENCE_RATE=live`. Details in [The edge](#the-edge-spec-12).
+
+## The edge (SPEC 12)
+
+Everything reaches the API through the Cloudflare Worker (`web/worker/`). The Lambda's function
+URL is public on purpose: what keeps it from being used directly is a shared secret.
+
+| Threat | Control | Tested in | What remains |
+| --- | --- | --- | --- |
+| Calling the function URL directly, to skip Turnstile or forge an IP | Origin secret: the Worker adds `X-Origin-Secret`; the API answers `403` to any request without it, before any other dependency, comparing in constant time (`hmac.compare_digest`). `/health` too | `tests/unit/interface/test_origin.py`; live: `curl <function-url>/projects` → `403` | Whoever has the secret can call the API directly. Rotation: `docs/deploy.md` |
+| Forging the client IP to reset the limits | The Worker sends `X-Client-IP` from `CF-Connecting-IP` and drops every other client header (cookies, `X-Forwarded-For`, a forged `X-Client-IP` or `X-Origin-Secret`). The API reads `X-Client-IP` only with the right secret, and answers `400` if it is missing or not an IP | `tests/unit/interface/test_rate_limit.py`, `web/tests/unit/worker.test.ts`; live on 2026-12-01: the 11th detail request got `429` with a different forged `X-Forwarded-For` each time | |
+| Bots on the advisor | Turnstile (invisible) on `/asesor/`: a new token per message in `X-Turnstile-Token`, checked by the Worker with `siteverify` and `remoteip` before the Lambda is called. No token, a bad one or `siteverify` down → `403 turnstile failed`. `POST /api/advisor/chat` (no Turnstile) is always `403` at the edge | `web/tests/unit/worker.test.ts`, `web/tests/unit/turnstile.test.ts`, `web/tests/e2e/advisor.spec.ts` (with Cloudflare's real script and test key) | A person solving Turnstile still gets 30 messages a day; the daily budget is the ceiling |
+| Floods on `/api/*` | Cloudflare rate limiting rule: 20 requests in 10 s per IP, blocked for 10 s, before the Worker runs. Only `GET`, `HEAD` and the advisor's `POST` pass the Worker (`405` otherwise) | `web/tests/unit/worker.test.ts` | The free plan's rule counts per data center, so a spread-out flood can pass it; the API's own limits stay |
+| The detail served from a cache, skipping its limit | The Worker sets `no-store` on every API answer except a `200` of `/projects` and `/developers` (`public, max-age=300`, public data already in the static site). Never cache `/projects/{slug}` at the edge | `web/tests/unit/worker.test.ts`; live: `cf-cache-status: DYNAMIC` twice in a row | |
+| Framing the site, MIME sniffing, leaking the URL | `web/public/_headers`: `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`; HSTS from the zone (1 month, then 6). The rest of the CSP is in each page's `<meta>`, with Astro's hashes; the browser enforces both, and a test keeps the header to directives a `<meta>` cannot carry | `web/tests/unit/headers.test.ts`; the e2e `cspErrors` fixture | `_headers` covers static files, not the Worker's answers (JSON and SSE) |
+| The site on `workers.dev`, outside the zone's rule | `workers_dev: false` and `preview_urls: false` in `wrangler.jsonc` | | |
+| The Cloudflare API token | Template *Edit Cloudflare Workers*, limited to the account and the one zone, 1 year; only `deploy-web.yml` uses it | | It can replace the site: guard it as a deploy key |
+
+The Turnstile secret key was rotated on 2026-12-01, right after the widget was created, because
+it had been shown in a working session.
+
 
 ## Poisoned data from a scraped page
 
@@ -114,7 +138,7 @@ re-extracts every page, for a control that the outlier rule already gives determ
 
 An answer is untrusted input on the page: a scraped page could slip a link or markup into what the model says. `AnswerMarkdown` renders Markdown with `react-markdown` and `remark-gfm`, with raw HTML skipped and images dropped, and every link goes through `web/src/lib/advisor/links.ts`: only `/proyectos/{slug}/` and `https://` URLs on the hosts of the catalog's `sourceUrl` (no credentials, no port) stay links, external ones with `rel="noopener noreferrer"`. Anything else stays as text. Tested in `web/tests/unit/advisor-links.test.ts` and `web/tests/e2e/advisor.spec.ts` (no `script` or `img` is created).
 
-CORS (SPEC 11c) allows `GET` and `POST` with the `Content-Type` header only, from the listed origins, without credentials. The middleware answers the preflight, so it never counts against the advisor's limit (`tests/unit/interface/test_cors.py`).
+CORS (SPEC 11c, local development only since SPEC 12) allows `GET` and `POST` with the `Content-Type` and `X-Turnstile-Token` headers only, from the listed origins, without credentials. The middleware answers the preflight, so it never counts against the advisor's limit (`tests/unit/interface/test_cors.py`).
 
 ## The advisor's own answers (judge rubrics)
 
@@ -149,10 +173,13 @@ Read from `infra/github_oidc.tf`, `infra/lambda.tf` and `infra/ecr.tf`. No chang
 
 - **`sobreplano-github-deploy`** (GitHub Actions, OIDC):
   - Trust: only `sts.amazonaws.com` as audience and only the subject of this repository on `refs/heads/main`, with GitHub's immutable subject (numeric owner and repo IDs), so a pull request or a re-created repo cannot assume it.
-  - Only `deploy-scraper.yml` asks for `id-token: write`; `ci.yml` and `evals.yml` have `contents: read`, so they cannot request the token even from `main`.
+  - Only `deploy-scraper.yml` and `deploy-api.yml` ask for `id-token: write`; `ci.yml`, `evals.yml`, `web.yml` and `deploy-web.yml` have `contents: read`, so they cannot request the token even from `main`.
   - Permissions: `ecr:GetAuthorizationToken` on `*` (the action has no resource-level permission), push actions on the scraper repository only, and `lambda:UpdateFunctionCode` plus two reads on the scraper function only. No `iam:*`, no `iam:PassRole`, no Terraform permissions: Terraform is never applied from CI.
   - Session limited to 1 hour.
 - **`sobreplano-scraper`** (Lambda): `logs:CreateLogStream` and `PutLogEvents` on its own log group, `s3:PutObject` on the raw HTML bucket only (cannot read or list it), and `ssm:GetParameters` on exactly two parameters (the database URL and the OpenAI key). No wildcard resources.
+- **`sobreplano-api`** (Lambda, SPEC 12): its own log group, and `ssm:GetParameters` on four parameters (database URL, OpenAI key, rate limit key, origin secret). Its function URL has two resource-policy statements, both for `*`: `lambda:InvokeFunctionUrl` (auth `NONE`) and `lambda:InvokeFunction` only through the URL; the origin secret does the rest.
+- **`sobreplano-maintenance`** (Lambda, SPEC 12): its own log group and one parameter (the database URL). Invoked only by its own scheduler role.
+- **`sobreplano-github-deploy`**, since SPEC 12: also pushes to the `sobreplano-api` repository and updates the API and maintenance functions; still no IAM.
 - **ECR**: images are immutable (a tag cannot be overwritten), scanned on push and encrypted; the repository policy lets the Lambda service pull.
 - **S3 raw bucket**: public access blocked, encrypted, and a bucket policy denying non-TLS requests (`aws:SecureTransport`).
 

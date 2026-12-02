@@ -116,6 +116,8 @@ export function errorView(
       };
     case "unavailable":
       return { text: "No pude responder esta vez.", action: "retry", note: null };
+    case "turnstile":
+      return { text: "No pudimos comprobar que eres una persona.", action: "retry", note: null };
     case "busy":
       return { text: "", action: null, note: null };
   }

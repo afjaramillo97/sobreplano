@@ -9,6 +9,15 @@ import { allowedHostsFrom } from "@/lib/advisor/links";
 import { loadCatalog, sortByFrom } from "@/lib/catalog";
 import { toSearchItem } from "@/lib/search";
 
+const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+
+// Turnstile's script and its iframe (SPEC 12 §4), on this page only.
+if (!Astro.csp) throw new Error("security.csp is off in astro.config.mjs; /asesor/ needs it");
+// A script resource replaces Astro's default 'self', so it goes back in by hand.
+Astro.csp.insertScriptResource("'self'");
+Astro.csp.insertScriptResource(TURNSTILE_ORIGIN);
+Astro.csp.insertDirective(`frame-src ${TURNSTILE_ORIGIN}`);
+
 const catalog = sortByFrom(await loadCatalog());
 const items = catalog.map(toSearchItem);
 const allowedHosts = allowedHostsFrom(catalog.map((project) => project.sourceUrl));

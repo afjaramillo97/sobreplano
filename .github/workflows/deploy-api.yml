@@ -1,0 +1,118 @@
+name: deploy-api
+
+# Builds the two targets of Dockerfile.api, pushes them to ECR and points the API and the
+# maintenance Lambdas at them (SPEC 12). Both functions always run the same commit: if
+# either image fails to build, check or push, neither function is updated, and if one update
+# fails both go back to the images they ran before. AWS access is through OIDC, as in
+# deploy-scraper.yml. Terraform is never applied from here.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "Dockerfile.api"
+      - "uv.lock"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # to request the OIDC token
+
+# One deploy at a time; a newer commit waits instead of racing the older one.
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: sobreplano-api
+  API_FUNCTION: sobreplano-api
+  MAINTENANCE_FUNCTION: sobreplano-maintenance
+
+jobs:
+  deploy:
+    # Native arm64 runner: the Lambdas are arm64, so no QEMU emulation.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing here pushes to git
+
+      - name: Build both images
+        run: |
+          # Without --provenance=false buildx writes an OCI index with attestations, which
+          # Lambda may reject. The second build reuses every layer of the shared base.
+          for target in api maintenance; do
+            docker buildx build --platform linux/arm64 --provenance=false --load \
+              --target "$target" -f Dockerfile.api -t "sobreplano-$target:ci" .
+          done
+
+      - name: Check that only the api image has Lambda Web Adapter
+        run: |
+          # An extension in /opt/extensions loads in every function that uses the image and
+          # cannot be turned off: in the maintenance image it would block the handler.
+          docker run --rm --entrypoint sh sobreplano-api:ci -c 'test -x /opt/extensions/lambda-adapter'
+          docker run --rm --entrypoint sh sobreplano-maintenance:ci -c 'test ! -e /opt/extensions'
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: Push both images
+        id: images
+        env:
+          REPOSITORY: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+        run: |
+          for target in api maintenance; do
+            tag="$target-$GITHUB_SHA"
+            # Tags are immutable: a re-run of the same commit reuses the image it pushed.
+            if digest="$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+                --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' \
+                --output text 2>/dev/null)"; then
+              echo "$tag already in ECR, reusing it"
+              uri="$REPOSITORY@$digest"
+            else
+              docker tag "sobreplano-$target:ci" "$REPOSITORY:$tag"
+              docker push "$REPOSITORY:$tag"
+              # Deploy by digest, so each Lambda runs exactly the image just pushed.
+              uri="$(docker inspect --format '{{index .RepoDigests 0}}' "$REPOSITORY:$tag")"
+            fi
+            echo "$target=$uri" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Update both Lambdas
+        env:
+          API_IMAGE: ${{ steps.images.outputs.api }}
+          MAINTENANCE_IMAGE: ${{ steps.images.outputs.maintenance }}
+        run: |
+          current() {
+            aws lambda get-function --function-name "$1" \
+              --query 'Code.ResolvedImageUri' --output text
+          }
+          update() {
+            aws lambda update-function-code --function-name "$1" --image-uri "$2" \
+              --query 'CodeSha256' --output text \
+              && aws lambda wait function-updated-v2 --function-name "$1"
+          }
+          previous_api="$(current "$API_FUNCTION")"
+          previous_maintenance="$(current "$MAINTENANCE_FUNCTION")"
+          if update "$API_FUNCTION" "$API_IMAGE" \
+              && update "$MAINTENANCE_FUNCTION" "$MAINTENANCE_IMAGE"; then
+            for function in "$API_FUNCTION" "$MAINTENANCE_FUNCTION"; do
+              aws lambda get-function --function-name "$function" \
+                --query '{function:Configuration.FunctionName,state:Configuration.State,status:Configuration.LastUpdateStatus,image:Code.ResolvedImageUri}'
+            done
+          else
+            echo "::error::An update failed; putting both functions back on their previous images"
+            update "$API_FUNCTION" "$previous_api" || echo "::error::$API_FUNCTION rollback failed"
+            update "$MAINTENANCE_FUNCTION" "$previous_maintenance" \
+              || echo "::error::$MAINTENANCE_FUNCTION rollback failed"
+            exit 1
+          fi

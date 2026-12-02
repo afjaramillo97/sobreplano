@@ -1,5 +1,5 @@
 # GitHub Actions deploys through OIDC: no AWS keys in GitHub. Only main of this repo, and
-# only pushing to this ECR repository and updating this function.
+# only pushing to the two ECR repositories and updating the three functions.
 
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
@@ -55,7 +55,7 @@ data "aws_iam_policy_document" "github_deploy" {
       "ecr:PutImage",
       "ecr:UploadLayerPart",
     ]
-    resources = [aws_ecr_repository.scraper.arn]
+    resources = [aws_ecr_repository.scraper.arn, aws_ecr_repository.api.arn]
   }
 
   statement {
@@ -65,7 +65,11 @@ data "aws_iam_policy_document" "github_deploy" {
       "lambda:GetFunctionConfiguration",
       "lambda:UpdateFunctionCode",
     ]
-    resources = [aws_lambda_function.scraper.arn]
+    resources = [
+      aws_lambda_function.scraper.arn,
+      aws_lambda_function.api.arn,
+      aws_lambda_function.maintenance.arn,
+    ]
   }
 }
 

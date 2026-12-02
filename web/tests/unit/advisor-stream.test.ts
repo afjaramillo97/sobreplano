@@ -255,3 +255,63 @@ describe("errorFor", () => {
     expect(errorFor(503, "advisor unavailable", null)).toEqual({ kind: "unavailable" });
   });
 });
+
+describe("Turnstile (SPEC 12)", () => {
+  function clientWithToken(token: string | null, response: Response) {
+    const requests: { url: string; init: RequestInit | undefined }[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      requests.push({ url: String(url), init });
+      return response;
+    });
+    const tokens: string[] = [];
+    const source = vi.fn(async () => {
+      if (token !== null) tokens.push(token);
+      return token;
+    });
+    const client = new AdvisorClient("/api", fetchImpl as typeof fetch, source);
+    return { client, requests, source };
+  }
+
+  it("sends a new token with every message, to a path on the site", async () => {
+    const { client, requests, source } = clientWithToken(
+      "token-1",
+      streamResponse([sse("answer", ANSWER)]),
+    );
+    const result = await client.send({ message: "hola", threadId: null });
+    expect(result.ok).toBe(true);
+    expect(source).toHaveBeenCalledTimes(1);
+    expect(requests[0]?.url).toBe("/api/advisor/chat/stream");
+    const headers = requests[0]?.init?.headers as Record<string, string>;
+    expect(headers["x-turnstile-token"]).toBe("token-1");
+    expect(headers["content-type"]).toBe("application/json");
+  });
+
+  it("does not send the message when there is no token", async () => {
+    const { client, requests } = clientWithToken(null, streamResponse([sse("answer", ANSWER)]));
+    expect(await client.send({ message: "hola", threadId: null })).toEqual({
+      ok: false,
+      error: { kind: "turnstile" },
+    });
+    expect(requests).toHaveLength(0);
+    expect(client.busy).toBe(false);
+  });
+
+  it("turns the Worker's 403 into the turnstile error", async () => {
+    const { client } = clientWithToken("token", jsonResponse(403, { detail: "turnstile failed" }));
+    expect(await client.send({ message: "hola", threadId: null })).toEqual({
+      ok: false,
+      error: { kind: "turnstile" },
+    });
+  });
+
+  it("sends no token header without a token source", async () => {
+    const { client, requests } = clientAnswering(streamResponse([sse("answer", ANSWER)]));
+    await client.send({ message: "hola", threadId: null });
+    const headers = requests[0]?.init?.headers as Record<string, string>;
+    expect(headers["x-turnstile-token"]).toBeUndefined();
+  });
+
+  it("keeps any other 403 as unavailable", () => {
+    expect(errorFor(403, "forbidden", null)).toEqual({ kind: "unavailable" });
+  });
+});

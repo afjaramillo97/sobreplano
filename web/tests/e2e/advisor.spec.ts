@@ -2,7 +2,7 @@
 // with fixed SSE bodies, so no test reaches the API or the model. The live steps need a body
 // that arrives in parts, which route.fulfill cannot send, so that test swaps fetch instead.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test, VIEWPORTS } from "./fixtures";
+import { expect, FAKE_TOKEN, type Page, TEST_KEY_TOKEN, test, VIEWPORTS } from "./fixtures";
 
 const ADVISOR = "/asesor/";
 const STREAM = "**/advisor/chat/stream";
@@ -43,12 +43,17 @@ function answerBody(answer: Answer = {}): string {
 
 type Reply = { status?: number; body: string; headers?: Record<string, string> };
 
-/** Answers each stream request with the next reply (the last one repeats); records the bodies. */
+/**
+ * Answers each stream request with the next reply (the last one repeats); records the bodies
+ * and the Turnstile token each one carried.
+ */
 async function routeStream(page: Page, replies: Reply[]) {
-  const requests: { message: string; thread_id: string | null }[] = [];
+  const requests: { message: string; thread_id: string | null; token: string | undefined }[] = [];
   await page.route(STREAM, async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    requests.push(route.request().postDataJSON());
+    // Recorded before any await, so a test that sees the question on screen finds it here.
+    const token = route.request().headers()["x-turnstile-token"];
+    requests.push({ ...route.request().postDataJSON(), token });
     const reply = replies[Math.min(requests.length - 1, replies.length - 1)] as Reply;
     const status = reply.status ?? 200;
     await route.fulfill({
@@ -196,6 +201,8 @@ test.describe("the advisor page", () => {
     await expect(log(page).getByRole("table")).toBeVisible();
     await ask(page, "¿Y la más barata?");
     await expect(log(page).getByText("¿Y la más barata?")).toBeVisible();
+    // The question shows at once; the request leaves after its Turnstile token.
+    await expect.poll(() => requests.length).toBe(2);
     expect(requests.at(-1)?.thread_id).toBe(THREAD);
   });
 
@@ -307,6 +314,27 @@ test.describe("the advisor page", () => {
     expect(count).toBe(1);
   });
 
+  test("every message carries a new Turnstile token (SPEC 12)", async ({ page }) => {
+    const requests = await routeStream(page, [ok()]);
+    await open(page, ADVISOR);
+    await ask(page, "Primera");
+    await expect(log(page).getByRole("table")).toBeVisible();
+    await ask(page, "Segunda");
+    await expect(log(page).getByRole("table")).toHaveCount(2);
+    expect(requests.map((r) => r.token)).toEqual([`${FAKE_TOKEN}-1`, `${FAKE_TOKEN}-2`]);
+  });
+
+  test("a 403 from Turnstile says the person could not be checked, and retries", async ({ page }) => {
+    const requests = await routeStream(page, [refused(403, "turnstile failed"), ok()]);
+    await open(page, ADVISOR);
+    await ask(page, "¿Qué hay en Itagüí?");
+    await expect(alert(page)).toContainText("No pudimos comprobar que eres una persona.");
+    await alert(page).getByRole("button", { name: "Reintentar" }).click();
+    await expect(log(page).getByRole("table")).toBeVisible();
+    expect(requests.map((r) => r.message)).toEqual(["¿Qué hay en Itagüí?", "¿Qué hay en Itagüí?"]);
+    expect(requests[1]?.token).toBe(`${FAKE_TOKEN}-2`);
+  });
+
   test("the remaining count shows only at 10 or fewer", async ({ page }) => {
     await routeStream(page, [ok({ remaining_today: 11 }), ok({ remaining_today: 4 })]);
     await open(page, ADVISOR);
@@ -346,6 +374,20 @@ const letterAnimations = (page: Page) =>
     .locator("[data-char]")
     .evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));
 
+test.describe("Cloudflare's real Turnstile script (SPEC 12)", () => {
+  // The only test that reaches Cloudflare: its script, its iframe and the test site key, inside
+  // the page's CSP (the cspErrors fixture fails on any violation).
+  test.use({ realTurnstile: true });
+
+  test("the test site key passes and its token goes with the message", async ({ page }) => {
+    const requests = await routeStream(page, [ok()]);
+    await open(page, ADVISOR);
+    await ask(page, "¿Qué hay en Itagüí?");
+    await expect(log(page).getByRole("table")).toBeVisible({ timeout: 15_000 });
+    expect(requests[0]?.token).toBe(TEST_KEY_TOKEN);
+  });
+});
+
 test.describe("the waiting animation (SPEC 11e)", () => {
   test("without reduced motion, the orbit moves and the letters shimmer", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -382,6 +424,8 @@ test.describe("the waiting animation (SPEC 11e)", () => {
     await open(page, ADVISOR);
     await ask(page, "Hola");
     await expect(shimmer(page)).toHaveCount(1);
+    // "Pensando…" shimmers first, while the Turnstile token is on its way; wait for the step.
+    await expect(shimmer(page)).toContainText("Buscando proyectos");
     const tree = await page.getByTestId("step-trace").ariaSnapshot();
     expect(tree).toContain("Buscando proyectos…");
     expect(tree).not.toMatch(/\bB\b/);
@@ -424,6 +468,8 @@ test.describe("the waiting animation (SPEC 11e)", () => {
     await open(page, ADVISOR);
     await ask(page, "¿Cuánto puedo comprar?");
     await expect(shimmer(page)).toHaveCount(1);
+    // "Pensando…" shimmers first, while the Turnstile token is on its way; measure the step.
+    await expect(shimmer(page)).toContainText("Calculando cuánto puedes comprar");
     const lines = await shimmer(page)
       .locator('[aria-hidden="true"]')
       .first()

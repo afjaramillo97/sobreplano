@@ -1,0 +1,105 @@
+name: deploy-web
+
+# Builds the site from the production API and deploys it with its Worker to Cloudflare
+# (SPEC 12). Three triggers: a change to the site on main, every day at 7:30 Bogotá (after the
+# 6:00 and 6:15 scraper runs and their retries), so the prices and the reference rate are
+# today's, and by hand. If the build fails (the API down, say), nothing is deployed and
+# yesterday's site stays up.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy-web.yml"
+  schedule:
+    - cron: "30 12 * * *" # 12:30 UTC = 7:30 in Bogotá, which has no daylight saving time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer one waits instead of racing the older one.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Repository variables, not secrets: both are public once the site is up.
+      SITE_URL: ${{ vars.SITE_URL }}
+      PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+    steps:
+      - name: check the configuration
+        run: |
+          missing=0
+          for name in SITE_URL PUBLIC_TURNSTILE_SITE_KEY; do
+            if [ -z "${!name}" ]; then echo "::error::repository variable $name is not set"; missing=1; fi
+          done
+          exit "$missing"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The kit's icons, from the private repository, at the commit the submodule points to
+      # (see web.yml). If the token is missing or has expired (it expires on 2027-02-22,
+      # docs/deploy.md), the site still builds with the fallback icons: today's prices matter
+      # more than the icons, and the warning says what to renew.
+      - name: kit commit
+        id: kit
+        run: echo "sha=$(git rev-parse HEAD:web/kit)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: kit-checkout
+        continue-on-error: true
+        with:
+          repository: afjaramillo97/sobreplano-kit
+          ref: ${{ steps.kit.outputs.sha }}
+          path: web/kit
+          token: ${{ secrets.KIT_REPO_TOKEN }}
+          persist-credentials: false
+      - name: warn about the fallback icons
+        if: steps.kit-checkout.outcome != 'success'
+        run: echo "::warning::The kit could not be checked out (KIT_REPO_TOKEN missing or expired); the site uses the fallback icons."
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+      # pnpm at the version pinned in web/package.json (packageManager).
+      - run: corepack enable pnpm
+      - name: pnpm install
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: build
+        working-directory: web
+        env:
+          # The build reads the catalog through the Worker, like any visitor; the browser asks
+          # the same origin.
+          SOBREPLANO_API_URL: ${{ vars.SITE_URL }}/api
+          PUBLIC_API_URL: /api
+          PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
+          # Today's bank rate from datos.gov.co (SPEC 11d).
+          REFERENCE_RATE: live
+        run: pnpm build
+
+      # The price history is served only by GET /projects/{slug}, under its rate limit; it must
+      # never end up in the static files.
+      - name: no price history in the site
+        working-directory: web
+        run: |
+          if grep -rl '"history"' dist; then
+            echo "::error::the files above contain a price history"
+            exit 1
+          fi
+
+      - name: wrangler deploy
+        working-directory: web
+        env:
+          # A token that can only edit Workers (docs/deploy.md).
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy

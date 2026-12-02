@@ -27,3 +27,7 @@ pnpm-debug.log*
 test-results/
 playwright-report/
 .lighthouseci/
+
+# wrangler dev: local state, and the Worker's secrets for local runs
+.wrangler/
+.dev.vars*

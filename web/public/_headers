@@ -1,0 +1,12 @@
+# Response headers of the static files, applied by Cloudflare (SPEC 12 §5). They do not reach
+# what the Worker answers under /api/.
+#
+# The CSP here carries only frame-ancestors, which a <meta> policy cannot: the rest of the
+# policy is in each page's <meta>, with the hashes Astro computes on every build (and
+# Turnstile on /asesor/). The browser enforces both. A Vitest test (tests/unit/headers.test.ts)
+# keeps this policy from ever restricting what the <meta> allows.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

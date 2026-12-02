@@ -1,4 +1,4 @@
-# Names the deploy needs: the image repository, the function and the GitHub role.
+# Names the deploy needs: the image repositories, the functions and the GitHub role.
 
 output "raw_html_bucket" {
   description = "Bucket with the raw HTML."
@@ -13,6 +13,26 @@ output "ecr_repository_url" {
 output "lambda_function_name" {
   description = "The scraper function."
   value       = aws_lambda_function.scraper.function_name
+}
+
+output "api_ecr_repository_url" {
+  description = "Where to push the api-* and maintenance-* images (Dockerfile.api)."
+  value       = aws_ecr_repository.api.repository_url
+}
+
+output "api_function_name" {
+  description = "The API function."
+  value       = aws_lambda_function.api.function_name
+}
+
+output "maintenance_function_name" {
+  description = "The daily cleanups function."
+  value       = aws_lambda_function.maintenance.function_name
+}
+
+output "api_function_url" {
+  description = "The API's function URL: the Worker's API_ORIGIN (without the final slash). Kept out of the repo."
+  value       = aws_lambda_function_url.api.function_url
 }
 
 output "schedule_names" {

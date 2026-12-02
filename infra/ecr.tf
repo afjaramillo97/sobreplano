@@ -1,4 +1,5 @@
-# Container registry for the scraper image; keeps the last 5 images.
+# Container registries: the scraper image (last 5 kept) and the API and maintenance images
+# (SPEC 12), two targets of Dockerfile.api in one repository, last 5 of each kept.
 
 resource "aws_ecr_repository" "scraper" {
   name = local.name
@@ -50,5 +51,46 @@ data "aws_iam_policy_document" "ecr_lambda_pull" {
 
 resource "aws_ecr_repository_policy" "scraper" {
   repository = aws_ecr_repository.scraper.name
+  policy     = data.aws_iam_policy_document.ecr_lambda_pull.json
+}
+
+resource "aws_ecr_repository" "api" {
+  name = "sobreplano-api"
+  # Tags are "api-<git sha>" and "maintenance-<git sha>" (plus "api-bootstrap" and
+  # "maintenance-bootstrap" for the first images): never overwritten.
+  image_tag_mutability = "IMMUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  encryption_configuration {
+    encryption_type = "AES256"
+  }
+}
+
+resource "aws_ecr_lifecycle_policy" "api" {
+  repository = aws_ecr_repository.api.name
+  # One rule per prefix: a single "keep the last N" over the whole repository could expire
+  # the image one function still runs while the other deploys.
+  policy = jsonencode({
+    rules = [
+      for index, prefix in ["api-", "maintenance-"] : {
+        rulePriority = index + 1
+        description  = "Keep the last 5 ${trimsuffix(prefix, "-")} images"
+        selection = {
+          tagStatus     = "tagged"
+          tagPrefixList = [prefix]
+          countType     = "imageCountMoreThan"
+          countNumber   = 5
+        }
+        action = { type = "expire" }
+      }
+    ]
+  })
+}
+
+resource "aws_ecr_repository_policy" "api" {
+  repository = aws_ecr_repository.api.name
   policy     = data.aws_iam_policy_document.ecr_lambda_pull.json
 }

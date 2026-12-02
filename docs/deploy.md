@@ -1,8 +1,8 @@
 # Deploy
 
-How the daily scraper reaches production (SPEC 05): the one-time prerequisites, the cloud database, and how a run is deployed and checked. AWS accounts and access are in `docs/aws-accounts.md`.
+How Sobreplano reaches production: the daily scraper (SPEC 05) and, since SPEC 12, the API and the site at https://viviendasobreplano.com ([The site and the API](#the-site-and-the-api-spec-12)). The one-time prerequisites, the cloud database, and how each piece is deployed and checked. AWS accounts and access are in `docs/aws-accounts.md`.
 
-This repo is public: account IDs, project refs, passwords and keys are **not** written here. Where a name contains the account ID it appears as `<account-id>`.
+This repo is public: account IDs (AWS and Cloudflare), project refs, function URLs, passwords and keys are **not** written here. Where a name contains the account ID it appears as `<account-id>`.
 
 ## How it runs
 
@@ -35,10 +35,14 @@ All AWS resources live in the `sobreplano-prod` account, region `us-east-1`. Sig
 | Terraform state bucket | `sobreplano-tfstate-<account-id>-us-east-1-an` | Versioned, all public access blocked; locking with `use_lockfile` |
 | SSM parameter | `/sobreplano/prod/database_url` | `SecureString`. Supabase shared pooler, transaction mode (port 6543) |
 | SSM parameter | `/sobreplano/prod/openai_api_key` | `SecureString` |
+| SSM parameter | `/sobreplano/prod/rate_limit_key` | `SecureString`, `RATE_LIMIT_KEY` in `.env.cloud` (SPEC 12) |
+| SSM parameter | `/sobreplano/prod/origin_secret` | `SecureString`, `ORIGIN_SECRET` in `.env.cloud`; the same value as the Worker's secret (SPEC 12) |
 
 | GitHub secret | `AWS_DEPLOY_ROLE_ARN` | The `github_deploy_role_arn` Terraform output; there are no AWS keys in GitHub |
 | GitHub secret | `KIT_REPO_TOKEN` | Read-only token for the private kit repository (SPEC 11a); see [The site's private kit](#the-sites-private-kit-spec-11a) |
 | `.env` (local) | `TF_STATE_BUCKET`, `TF_VAR_alert_email` | Terraform's backend bucket and the alert email, kept out of the public repo |
+| GitHub secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `deploy-web.yml` (SPEC 12); see [Secrets and settings](#secrets-and-settings) |
+| GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY` | `deploy-web.yml`; public values |
 
 Upload or rotate the SSM parameters with `scripts/sync-ssm-secrets.sh` (`--dry-run` to preview). Terraform only knows the parameter names, so the values never enter its state. The Lambda reads them once per container, so a rotated value takes effect at the next cold start. To force one, run `deploy-scraper.yml` by hand (`workflow_dispatch`): a new deploy starts fresh containers. Do not edit the function's settings in the console or the CLI; Terraform would show the change as drift.
 
@@ -321,3 +325,145 @@ $ curl -s "localhost:8000/projects?limit=100" | jq '.total'
 ```
 
 Ezzenti comes back with `"location": null`.
+
+## The site and the API (SPEC 12)
+
+```text
+browser ── https://viviendasobreplano.com/      → Worker "sobreplano" → static files (Cloudflare, free)
+        └─ https://viviendasobreplano.com/api/  → Worker (run_worker_first: /api/*)
+                                                ├─ POST /api/advisor/chat/stream: Turnstile siteverify
+                                                ├─ drops /api, adds X-Origin-Secret and X-Client-IP
+                                                └─ fetch → Lambda function URL (RESPONSE_STREAM)
+                                                           → sobreplano-api: Lambda Web Adapter → uvicorn → FastAPI
+                                                           → Supabase (pooler 6543) and OpenAI
+
+EventBridge Scheduler 03:00 Bogotá → Lambda sobreplano-maintenance (prune_rate_limits, advisor_cleanup)
+GitHub Actions 12:30 UTC (7:30 Bogotá) → build from GET /api/projects → wrangler deploy
+```
+
+| Piece | Where |
+| --- | --- |
+| API and maintenance images | `Dockerfile.api`, targets `api` (with Lambda Web Adapter) and `maintenance` (without it) |
+| API process in Lambda | `src/sobreplano/interface/run_api.py` (SSM, then uvicorn on 127.0.0.1:8000) |
+| Maintenance handler | `src/sobreplano/interface/maintenance_handler.py` |
+| Secrets from SSM | `src/sobreplano/interface/ssm_settings.py` (`SSM_PARAMETERS="VARIABLE=/path,…"`) |
+| Infrastructure | `infra/api.tf`, `infra/ecr.tf` (`sobreplano-api`), `infra/alerts.tf` |
+| Worker | `web/worker/`, `web/wrangler.jsonc` |
+| Deploys | `.github/workflows/deploy-api.yml`, `.github/workflows/deploy-web.yml` |
+
+Why one image per target: Lambda Web Adapter is an extension in `/opt/extensions`, which loads in every function that uses the image and cannot be turned off. In the maintenance function it would wait for a web app that never starts. `deploy-api.yml` checks that only the `api` image has it.
+
+### Secrets and settings
+
+| Where | Name | Value |
+| --- | --- | --- |
+| SSM | `/sobreplano/prod/rate_limit_key`, `/sobreplano/prod/origin_secret` | `openssl rand -base64 32`, kept in `.env.cloud` and uploaded with `scripts/sync-ssm-secrets.sh` |
+| Worker secret | `API_ORIGIN` | `terraform -chdir=infra output -raw api_function_url`, without the final slash |
+| Worker secret | `ORIGIN_SECRET` | the same value as the SSM parameter |
+| Worker secret | `TURNSTILE_SECRET_KEY` | Turnstile → `sobreplano-asesor` → secret key, kept in `.env.cloud` |
+| GitHub secret | `CLOUDFLARE_API_TOKEN` | API token `github-deploy-web`: template *Edit Cloudflare Workers*, limited to the account and the zone `viviendasobreplano.com`. **Expires about 2 Dec 2027** |
+| GitHub secret | `CLOUDFLARE_ACCOUNT_ID` | from the dashboard URL |
+| GitHub variable | `SITE_URL` | `https://viviendasobreplano.com` |
+| GitHub variable | `PUBLIC_TURNSTILE_SITE_KEY` | Turnstile → `sobreplano-asesor` → site key (public) |
+| GitHub secret | `KIT_REPO_TOKEN` | see [The site's private kit](#the-sites-private-kit-spec-11a). **Expires 22 Feb 2027.** If it lapses, `deploy-web.yml` still publishes with the fallback icons and warns |
+
+The Worker's secrets go up from a private temporary file, never on the command line:
+
+```bash
+F="$(umask 077 && mktemp)"; trap 'rm -f "$F"' EXIT
+# write {"API_ORIGIN": "...", "ORIGIN_SECRET": "...", "TURNSTILE_SECRET_KEY": "..."} to "$F"
+pnpm --dir web exec wrangler secret bulk "$F"
+```
+
+Each `wrangler secret` call deploys a new version of the Worker. For a minute or two old and new versions answer side by side: right after the secrets of 2026-12-01, `/api/health` answered `500` with Cloudflare's `error code: 1104` once, then `200`. Wait before testing.
+
+### The Cloudflare zone (by hand, once)
+
+The zone `viviendasobreplano.com` was bought in Cloudflare Registrar on 2026-11-30 (DNSSEC, Always Use HTTPS, minimum TLS 1.2, SPF `v=spf1 -all`, DMARC `p=reject`). On 2026-12-01, in the dashboard:
+
+| What | Setting |
+| --- | --- |
+| Turnstile widget `sobreplano-asesor` | Hostname `viviendasobreplano.com`, mode **Invisible**, no pre-clearance. Invisible mode requires the privacy policy to link Cloudflare's Turnstile Privacy Addendum (`docs/terms-of-use.md`, item 9) |
+| Rate limiting rule `api-coarse` | `starts_with(http.request.uri.path, "/api/")`, per IP, 20 requests in 10 s, block for 10 s (the free plan allows one rule) |
+| DNS `www` | `AAAA 100::`, proxied: an address that exists only to be redirected |
+| Redirect rule | Template *Redirect from WWW to root*: `https://www.*` → `https://${1}`, 301, **Preserve query string** turned on (the template leaves it off) |
+| Apex | Created by `wrangler deploy` from `routes` in `wrangler.jsonc` (custom domain) |
+| HSTS | On 2026-12-01 with `max-age` of **1 month** (the dashboard offers no shorter value), no `includeSubDomains`, no preload. **From 2026-12-08, raise it to 6 months** (SSL/TLS → Edge Certificates) |
+
+### First rollout (2026-12-01)
+
+Order, because each step needs the one before. The site's daily build reads `https://viviendasobreplano.com/api`, which only exists once the Worker is up, so the first Worker deploy is done from a laptop.
+
+1. Secrets: `RATE_LIMIT_KEY` and `ORIGIN_SECRET` into `.env.cloud`, `scripts/sync-ssm-secrets.sh --dry-run`, then without `--dry-run`.
+2. `terraform apply -target=aws_ecr_repository.api -target=aws_ecr_lifecycle_policy.api -target=aws_ecr_repository_policy.api`.
+3. The bootstrap images (Terraform ignores `image_uri` afterwards):
+   ```bash
+   REPO="$(terraform -chdir=infra output -raw api_ecr_repository_url)"
+   aws ecr get-login-password | docker login --username AWS --password-stdin "${REPO%%/*}"
+   for target in api maintenance; do
+     docker buildx build --platform linux/arm64 --provenance=false --load \
+       --target "$target" -f Dockerfile.api -t "$REPO:$target-bootstrap" .
+     docker push "$REPO:$target-bootstrap"
+   done
+   ```
+   Without `--provenance=false`, buildx pushes an OCI index with attestations, which Lambda may reject.
+4. `terraform apply` of the rest: 21 added, 1 changed (the GitHub deploy role), 0 destroyed.
+5. The zone settings above, the Turnstile widget and the API token.
+6. The first build, from a local API that reads the cloud database (only `DATABASE_URL` from `.env.cloud`, limits off), with `PUBLIC_API_URL=/api`, `PUBLIC_SITE_URL=https://viviendasobreplano.com`, `REFERENCE_RATE=live` and the real site key; then `pnpm --dir web exec wrangler deploy` and the Worker's secrets.
+7. The GitHub secrets and variables, then the merge to `main`: `deploy-api.yml` replaces the bootstrap images, and the daily `deploy-web.yml` starts.
+
+### Deploying code
+
+- **API and maintenance:** merging a change under `src/`, `Dockerfile.api` or `uv.lock` runs `deploy-api.yml`. It builds both targets, checks that only `api` has the adapter, pushes `api-<sha>` and `maintenance-<sha>`, and updates both functions. If either image fails, neither function changes; if one update fails, both go back to their previous images. A re-run of the same commit reuses the images it pushed (tags are immutable).
+- **Site:** a change under `web/` on `main`, every day at 12:30 UTC, or by hand, runs `deploy-web.yml`. If the build fails (the API down, say), nothing is deployed and yesterday's site stays up. Before deploying it fails if any file in `web/dist` contains `"history"`.
+- **GitHub turns scheduled workflows off after 60 days without activity in a public repository.** The scraper commits nothing, so two months without pushes stop the daily rebuild; GitHub emails before, and one click turns it back on (Actions → deploy-web → Enable workflow).
+
+### Rotating the origin secret
+
+The secret is in two places that must agree: the Worker and SSM. In this order:
+
+1. `openssl rand -base64 32` into `ORIGIN_SECRET` in `.env.cloud`.
+2. `scripts/sync-ssm-secrets.sh` (SSM), then the Worker's secret (`wrangler secret bulk` as above, with the new value only).
+3. Restart the API so it reads SSM again: run `deploy-api.yml` by hand. Until it finishes, warm Lambda instances still expect the old secret and answer `403` to the Worker: a few minutes of errors on `/api`, the site itself keeps working.
+
+If the function URL leaks, nothing needs to change: without the secret it answers `403` to everything. If the secret leaks, rotate it: meanwhile whoever has it can choose their own IP, and the daily limits and the advisor's budget are the ceiling.
+
+### Rolling back
+
+- **Site:** `pnpm --dir web exec wrangler rollback` (choose the previous version), or re-run an older green `deploy-web.yml`.
+- **API:** point the function at the previous image, which ECR keeps (last 5 per prefix):
+  ```bash
+  aws ecr describe-images --repository-name sobreplano-api \
+    --query 'reverse(sort_by(imageDetails,&imagePushedAt))[].[imageTags[0],imageDigest]' --output text
+  aws lambda update-function-code --function-name sobreplano-api --image-uri "<repo>@<digest>"
+  ```
+  The same for `sobreplano-maintenance` with a `maintenance-` image.
+
+### Checks
+
+```bash
+curl -s https://viviendasobreplano.com/api/health                      # {"status":"ok","database":"ok"}
+curl -sI https://viviendasobreplano.com/ | grep -iE 'content-security|nosniff|referrer|permissions|strict-transport'
+aws logs tail /aws/lambda/sobreplano-api --since 1h
+aws logs tail /aws/lambda/sobreplano-maintenance --since 1d             # "maintenance rate_limit_windows_deleted=… conversations_deleted=…"
+pnpm --dir web exec wrangler tail sobreplano                            # live Worker logs
+```
+
+Measured on 2026-12-01: `/api/health` warm in 0.3 to 0.9 s (a new connection to the pooler per request, `NullPool`). The **first cold start took 15.8 s**: the process was not ready within Lambda's 10 s init phase (`Init Duration: 9999.77 ms`), so Lambda restarted it inside the invocation. It included pulling the image: the next cold starts (2026-12-02) took about 4 s. Advisor turns took 3.7 to 31 s, mostly the model. Notes and options in `docs/backlog.md`.
+
+A turn slower than 60 s ends with an `error` event, not a cut: tested on 2026-12-01 through `wrangler dev` with a fake agent that never answers, the client got the `step`, a `: ping` every 15 s, and at 60 s `event: error` with `{"status":503,"detail":"advisor could not answer"}`.
+
+### Alarms
+
+| Alarm | When |
+| --- | --- |
+| `sobreplano-api-rate-limited` | More than 100 `rate_limited` log lines in 15 minutes |
+| `sobreplano-api-errors`, `sobreplano-maintenance-errors` | Any Lambda error in an hour (a crash, a timeout, a failed cleanup). A `500` from FastAPI is a response, not a Lambda error |
+| `sobreplano-api-throttles`, `sobreplano-maintenance-throttles` | Any invocation refused because the reserved concurrency (10 and 1) was full |
+
+To test the `429` alarm, lower its threshold and put it back:
+
+```bash
+terraform -chdir=infra apply -var rate_limited_alarm_threshold=1   # then 12 quick requests to one project
+terraform -chdir=infra apply                                       # back to 100
+```

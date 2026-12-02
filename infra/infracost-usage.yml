@@ -1,7 +1,7 @@
 # Approximate real usage of the production infrastructure, for Infracost (SPEC 10). Resources
 # priced by use (Lambda, S3 requests and storage, CloudWatch Logs) would show 0 USD without it.
 # Measured on 2026-11-15 in the sobreplano-prod account; update it when usage changes a lot
-# (a new developer adds a schedule, SPEC 12 adds traffic).
+# (a new developer adds a schedule, SPEC 12 adds traffic). The SPEC 12 entries at the end are estimates.
 version: 0.1
 resource_usage:
   aws_lambda_function.scraper:
@@ -33,4 +33,33 @@ resource_usage:
     # = 0.00027 GB a month.
     monthly_data_ingested_gb: 0.0003
     # Nobody queries the logs in Logs Insights on a schedule.
+    monthly_data_scanned_gb: 0
+
+  # SPEC 12: estimates before launch, not measurements. Replace them with CloudWatch's numbers
+  # after a month of traffic.
+  aws_lambda_function.api:
+    # A portfolio's traffic: about 100 API requests a day (the static site already holds the
+    # list, so most are project details and advisor messages): 100 * 30 = 3,000 a month.
+    monthly_requests: 3000
+    # 90 % reads at about 0.3 s and 10 % advisor messages at about 10 s (SPEC 12's cost table):
+    # 0.9 * 0.3 + 0.1 * 10 = 1.27 s, rounded to 1.3 s. The memory (512 MB) and the
+    # architecture (arm64) are read from infra/api.tf.
+    request_duration_ms: 1300
+
+  aws_lambda_function.maintenance:
+    # One run a day at 3:00 Bogotá: 30 a month, a few seconds each (two DELETEs).
+    monthly_requests: 30
+    request_duration_ms: 5000
+
+  aws_cloudwatch_log_group.api:
+    # About 3 lines of 150 bytes per request (access log, app log, Lambda's REPORT) plus the
+    # START/END lines: 3,000 * 750 bytes = 2.3 MB a month, kept 14 days.
+    storage_gb: 0.001
+    monthly_data_ingested_gb: 0.0023
+    monthly_data_scanned_gb: 0
+
+  aws_cloudwatch_log_group.maintenance:
+    # 30 runs of a few lines each: well under 1 MB.
+    storage_gb: 0.0001
+    monthly_data_ingested_gb: 0.0001
     monthly_data_scanned_gb: 0

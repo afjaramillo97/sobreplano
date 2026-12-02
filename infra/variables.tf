@@ -45,6 +45,31 @@ variable "ssm_openai_api_key_name" {
   default     = "/sobreplano/prod/openai_api_key"
 }
 
+variable "ssm_rate_limit_key_name" {
+  description = "SSM SecureString with RATE_LIMIT_KEY, the HMAC key of the client IPs (SPEC 10, 12)."
+  type        = string
+  default     = "/sobreplano/prod/rate_limit_key"
+}
+
+variable "ssm_origin_secret_name" {
+  description = "SSM SecureString with ORIGIN_SECRET, the same value as the Cloudflare Worker's secret (SPEC 12)."
+  type        = string
+  default     = "/sobreplano/prod/origin_secret"
+}
+
+variable "maintenance_schedule" {
+  description = "EventBridge Scheduler expression of the daily cleanups, in America/Bogota time."
+  type        = string
+  # Far from the scraper runs (6:00 and 6:15) and from the site's rebuild (7:30).
+  default = "cron(0 3 * * ? *)"
+}
+
+variable "rate_limited_alarm_threshold" {
+  description = "429s in 15 minutes above which the rate limit alarm emails. Lower it only to test the alarm (docs/deploy.md)."
+  type        = number
+  default     = 100
+}
+
 variable "github_repository_subject" {
   description = "Repository as it appears in the GitHub OIDC sub claim (owner@owner_id/repo@repo_id); only its main branch may deploy."
   type        = string

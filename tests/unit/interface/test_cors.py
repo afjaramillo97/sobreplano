@@ -135,6 +135,18 @@ def test_preflight_of_other_methods_is_refused(client: TestClient, method: str) 
     assert preflight(client, "/advisor/chat", SITE, method).status_code == 400
 
 
+def test_preflight_allows_the_turnstile_token_header(client: TestClient) -> None:
+    response = preflight(
+        client,
+        "/advisor/chat/stream",
+        SITE,
+        "POST",
+        **{"Access-Control-Request-Headers": "content-type,x-turnstile-token"},
+    )
+    assert response.status_code == 200
+    assert "x-turnstile-token" in response.headers["access-control-allow-headers"].lower()
+
+
 def test_preflight_with_an_unlisted_header_is_refused(client: TestClient) -> None:
     response = preflight(
         client,

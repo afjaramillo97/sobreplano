@@ -35,7 +35,8 @@ describe("icons", () => {
     });
     expect(attributes).not.toHaveProperty("class");
     expect(inner).not.toMatch(/<svg\b/);
-    expect(inner).toContain("currentColor");
+    // The kit draws currentColor on each path; our fallbacks set it on the root element.
+    expect(`${JSON.stringify(attributes)} ${inner}`).toContain("currentColor");
   });
 
   it("names an icon that carries meaning", () => {

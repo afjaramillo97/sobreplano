@@ -6,7 +6,7 @@ Search for new off-plan housing projects in the Aburrá Valley (Medellín area),
 
 Colombian listing portals (Fincaraíz, Metrocuadrado, La Haus) show a project's current price. Sobreplano shows how much each project has risen since its first observed price, so buyers can see the real cost of waiting and compare projects on price per m² by zone.
 
-**Status:** Under construction · week 3 of 8
+**Live:** [viviendasobreplano.com](https://viviendasobreplano.com) · the advisor is at [/asesor/](https://viviendasobreplano.com/asesor/)
 
 ## What this demonstrates
 
@@ -18,7 +18,7 @@ Colombian listing portals (Fincaraíz, Metrocuadrado, La Haus) show a project's 
 
 ## Architecture
 
-Running today: a daily scraper in AWS writing the price history to Supabase, and a website (SPEC 11a) built from the API.
+Running today: a daily scraper in AWS writing the price history to Supabase, the read API and the advisor on AWS Lambda, and a static site on Cloudflare rebuilt every morning.
 
 ```text
 EventBridge Scheduler, 06:00 Bogotá
@@ -28,9 +28,14 @@ EventBridge Scheduler, 06:00 Bogotá
        -> LLM extraction into Pydantic models
        -> Supabase Postgres (one price per unit type per day, append-only)
   -> errors: CloudWatch alarm -> email
+
+viviendasobreplano.com
+  -> Cloudflare: static Astro site (rebuilt daily at 07:30 by GitHub Actions)
+  -> /api/* -> Cloudflare Worker (Turnstile on the advisor, origin secret, client IP)
+       -> Lambda function URL, response streaming -> FastAPI + LangGraph advisor -> Supabase
 ```
 
-All of it is Terraform (`infra/`). GitHub Actions deploys the image through OIDC, with no AWS keys stored in GitHub. The database allows one run per developer per day, so a retry or a manual run never visits a site twice. It costs well under 1 USD a month.
+The AWS side is Terraform (`infra/`); GitHub Actions deploys the images through OIDC, with no AWS keys stored in GitHub. The database allows one run per developer per day, so a retry or a manual run never visits a site twice. Infrastructure costs about 1.50 USD a month, plus the advisor's model, capped at 0.20 USD a day.
 
 The full picture, as planned:
 

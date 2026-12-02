@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
@@ -11,22 +11,28 @@ from sobreplano.infrastructure.advisor.tracing import shutdown_tracing
 from sobreplano.infrastructure.db.engine import create_db_engine, create_session_factory
 from sobreplano.infrastructure.db.rate_limit_repository import SqlRateLimitRepository
 from sobreplano.infrastructure.settings import Settings, load_settings
+from sobreplano.interface.api.origin import check_startup, require_origin
 from sobreplano.interface.api.rate_limit import RateLimiter
 from sobreplano.interface.api.routes import advisor, developers, health, projects, robots
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> FastAPI:
     """Build the app; settings default to the environment, read when the app starts.
 
     The engine is created once per app, in the lifespan. Requests only open sessions from the
-    sessionmaker stored in app.state.
+    sessionmaker stored in app.state. Every route checks the origin secret first. null_pool
+    is for Lambda, where a pooled connection would outlive a frozen instance.
+
+    Raises:
+        RuntimeError: when the app starts with an origin secret and no RATE_LIMIT_KEY.
     """
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         # create_engine opens no connection, so nothing here blocks the event loop.
         resolved = settings or load_settings()
-        engine = create_db_engine(resolved.database_url)
+        check_startup(resolved)
+        engine = create_db_engine(resolved.database_url, null_pool=null_pool)
         app.state.settings = resolved
         app.state.session_factory = create_session_factory(engine)
         # Its own sessions from the same factory: counters commit apart from the request.
@@ -46,6 +52,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
+        # App dependencies run before each route's own, so a refused request costs nothing.
+        dependencies=[Depends(require_origin)],
     )
     app.include_router(health.router)
     app.include_router(projects.router)
@@ -55,12 +63,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if startup is not None and startup.cors_allowed_origins:
         # GET for the reads and POST with a JSON body for the advisor (SPEC 11c). The
         # middleware answers the preflight itself, so it never counts against a limit.
-        # Without expose_headers a browser cannot read Retry-After on a 429.
+        # Without expose_headers a browser cannot read Retry-After on a 429. Production has
+        # no CORS (SPEC 12, same origin); a site built with a Turnstile key still sends its
+        # token header to a local API, which ignores it.
         app.add_middleware(
             CORSMiddleware,
             allow_origins=startup.cors_allowed_origins,
             allow_methods=["GET", "POST"],
-            allow_headers=["Content-Type"],
+            allow_headers=["Content-Type", "X-Turnstile-Token"],
             allow_credentials=False,
             expose_headers=["Retry-After"],
         )

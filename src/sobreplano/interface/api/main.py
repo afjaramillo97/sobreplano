@@ -16,11 +16,12 @@ from sobreplano.interface.api.rate_limit import RateLimiter
 from sobreplano.interface.api.routes import advisor, developers, health, projects, robots
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> FastAPI:
     """Build the app; settings default to the environment, read when the app starts.
 
     The engine is created once per app, in the lifespan. Requests only open sessions from the
-    sessionmaker stored in app.state. Every route checks the origin secret first.
+    sessionmaker stored in app.state. Every route checks the origin secret first. null_pool
+    is for Lambda, where a pooled connection would outlive a frozen instance.
 
     Raises:
         RuntimeError: when the app starts with an origin secret and no RATE_LIMIT_KEY.
@@ -31,7 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # create_engine opens no connection, so nothing here blocks the event loop.
         resolved = settings or load_settings()
         check_startup(resolved)
-        engine = create_db_engine(resolved.database_url)
+        engine = create_db_engine(resolved.database_url, null_pool=null_pool)
         app.state.settings = resolved
         app.state.session_factory = create_session_factory(engine)
         # Its own sessions from the same factory: counters commit apart from the request.

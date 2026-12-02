@@ -3,8 +3,8 @@
 import functools
 import logging
 import os
-from collections.abc import Callable, Mapping, Sequence
-from typing import Any, Protocol
+from collections.abc import Callable, Mapping
+from typing import Any
 
 import boto3
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
@@ -13,10 +13,7 @@ from sobreplano.application.scrape_developer import ScrapeReport
 from sobreplano.domain.scraping import ScrapeRunStatus
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface.composition import format_summary, run_scrape
-
-# Environment variables holding the SSM parameter names (set by Terraform), never the values.
-SSM_DATABASE_URL = "SSM_DATABASE_URL"
-SSM_OPENAI_API_KEY = "SSM_OPENAI_API_KEY"
+from sobreplano.interface.ssm_settings import SsmClient, settings_from_ssm
 
 logger = logging.getLogger(__name__)
 
@@ -35,39 +32,9 @@ class ScrapeFailedError(RuntimeError):
     scheduler retries (safe: a run is idempotent within the day)."""
 
 
-class SsmClient(Protocol):
-    """The one boto3 SSM client method the handler needs, so tests can pass a fake."""
-
-    def get_parameters(
-        self, *, Names: Sequence[str], WithDecryption: bool
-    ) -> Mapping[str, Any]: ...
-
-
 ScrapeRunner = Callable[[Settings, ScrapeEvent], ScrapeReport]
 
 _REPORT = TypeAdapter(ScrapeReport)
-
-
-def settings_from_ssm(client: SsmClient, environ: Mapping[str, str]) -> Settings:
-    """Read DATABASE_URL and OPENAI_API_KEY from SSM in one decrypted call.
-
-    The other settings (EXTRACTION_MODEL, RAW_STORE) still come from the environment.
-
-    Raises:
-        KeyError: if SSM_DATABASE_URL or SSM_OPENAI_API_KEY is not set.
-        RuntimeError: if SSM does not know one of the parameter names.
-    """
-    database_url_name = environ[SSM_DATABASE_URL]
-    openai_api_key_name = environ[SSM_OPENAI_API_KEY]
-    response = client.get_parameters(
-        Names=[database_url_name, openai_api_key_name], WithDecryption=True
-    )
-    if response.get("InvalidParameters"):
-        raise RuntimeError(f"unknown SSM parameters: {response['InvalidParameters']}")
-    values = {parameter["Name"]: parameter["Value"] for parameter in response["Parameters"]}
-    return Settings(
-        database_url=values[database_url_name], openai_api_key=values[openai_api_key_name]
-    )
 
 
 def handle(

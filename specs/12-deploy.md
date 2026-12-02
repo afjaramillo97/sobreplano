@@ -1,6 +1,6 @@
 # SPEC 12 — Despliegue de la API y del sitio
 
-> **Estado:** borrador
+> **Estado:** aprobado
 > **Depende de:** SPEC 05, SPEC 10, SPEC 11a a 11e
 > **Fecha:** 2026-11-26 (dominio: 2026-11-30)
 > **Objetivo:** Poner Sobreplano en internet con datos reales: la API en AWS Lambda con streaming, el sitio en Cloudflare con la API bajo el mismo dominio en `/api/`, Turnstile en el asesor, reconstrucción diaria del sitio después del scraper, alarmas y limpieza programada, por menos de 2 USD al mes de infraestructura.
@@ -38,12 +38,12 @@ Estado actual del repo (`main` en `8458bb2`):
 
 **Dentro:**
 
-- **Imagen de la API** (`Dockerfile.api`): Python 3.13 sobre la imagen base de Lambda, con el grupo `advisor` y Lambda Web Adapter; un repositorio ECR nuevo.
+- **Imágenes de la API y del mantenimiento**: dos targets del mismo `Dockerfile.api`, Python 3.13 sobre la imagen base de Lambda con el grupo `advisor`. Solo el target `api` lleva Lambda Web Adapter. Las dos van a un repositorio ECR nuevo, con tags `api-<sha>` y `maintenance-<sha>`.
 - **Lambda `sobreplano-api`**:
   - function URL en modo `RESPONSE_STREAM`, sin autenticación de AWS pero cerrada por un secreto de origen;
   - concurrencia reservada de 10;
   - secretos desde SSM.
-- **Lambda `sobreplano-maintenance`** (la misma imagen, otro comando): `prune_rate_limits` y `advisor_cleanup` cada día a las 3:00 de Bogotá, con EventBridge Scheduler.
+- **Lambda `sobreplano-maintenance`** (target `maintenance` del mismo `Dockerfile.api`, sin LWA): `prune_rate_limits` y `advisor_cleanup` cada día a las 3:00 de Bogotá, con EventBridge Scheduler.
 - **Worker de Cloudflare `sobreplano`** (en `web/`):
   - sirve el sitio estático;
   - pasa `/api/*` a la function URL, con el secreto de origen y la IP del cliente;
@@ -167,12 +167,11 @@ Reglas:
 
    Commit `feat:`.
 2. **Imagen y Lambdas.**
-   - `Dockerfile.api`: la base `public.ecr.aws/lambda/python:3.13`, `uv export` con el grupo `advisor`, y Lambda Web Adapter copiado de su imagen oficial fijada por digest a `/opt/extensions/`.
-   - `AWS_LWA_INVOKE_MODE=response_stream`, `AWS_LWA_READINESS_CHECK_PATH=/health`, `PORT=8000`.
-   - El comando arranca un `run_api.py` que carga SSM y lanza uvicorn con un solo worker.
-   - `sobreplano-maintenance` usa la misma imagen con `image_config.command` apuntando a `interface/maintenance_handler.handler`, que corre las dos limpiezas.
+   - `Dockerfile.api` con dos targets del mismo Dockerfile sobre una base común: `public.ecr.aws/lambda/python:3.13` y `uv export` con el grupo `advisor`. Se construyen con `docker buildx build --platform linux/arm64 --provenance=false --target api|maintenance`; sin `--provenance=false`, buildx sube un índice OCI con atestaciones que Lambda puede rechazar.
+   - Target `api`: Lambda Web Adapter copiado de su imagen oficial, fijada por digest, a `/opt/extensions/`. `AWS_LWA_INVOKE_MODE=response_stream`, `AWS_LWA_READINESS_CHECK_PATH=/health` y `PORT=8000` van en la imagen, no solo en Terraform, para que funcione por sí sola. El `ENTRYPOINT` arranca `run_api.py`, que carga SSM y lanza uvicorn con un solo worker.
+   - Target `maintenance`: sin LWA, con `CMD` en `interface/maintenance_handler.handler`, que corre las dos limpiezas.
    - Terraform:
-     - ECR `sobreplano-api`;
+     - ECR `sobreplano-api` para las dos imágenes, con una regla de ciclo de vida por prefijo (`tagPrefixList`). Una regla global de "conservar las últimas N" podría borrar la imagen que usa la otra función;
      - Lambda `sobreplano-api` (arm64, 512 MB, 90 s, concurrencia reservada 10, function URL `RESPONSE_STREAM` con `authorization_type = "NONE"`);
      - Lambda `sobreplano-maintenance` (512 MB, 300 s, concurrencia 1);
      - grupos de logs de 14 días;
@@ -267,8 +266,8 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** validar Turnstile en el Worker. Una petición sin token nunca despierta la Lambda ni gasta el límite de la persona. **No:** validarlo en FastAPI. Funcionaría, pero cada bot costaría una invocación.
 - **Sí:** cerrar `POST /advisor/chat` en producción. La web solo usa el flujo, y un endpoint sin Turnstile sería la puerta lateral.
 - **Sí:** caché de 5 minutos en el borde para el listado y las constructoras. Son públicos y ya están en el sitio estático. **No:** caché del detalle, que saltaría el límite de 40 fichas al día.
-- **Sí:** concurrencia reservada de 10 para la API. Es un tope de costo y de conexiones a Supabase, y deja 28 sin reservar en la cuenta (límite de 40, scraper con 2). **No:** concurrencia aprovisionada contra el arranque en frío (cuesta las 24 horas).
-- **Sí:** limpiezas en una Lambda aparte con la misma imagen. **No:** una ruta interna en la API, que habría que proteger, ni sumarlas al scraper, cuya imagen no trae LangGraph (`advisor_cleanup` usa el checkpointer).
+- **Sí:** concurrencia reservada de 10 para la API. Es un tope de costo y de conexiones a Supabase, y deja 27 sin reservar en la cuenta (límite de 40, scraper con 2, mantenimiento con 1). **No:** concurrencia aprovisionada contra el arranque en frío (cuesta las 24 horas).
+- **Sí:** limpiezas en una Lambda aparte, target `maintenance` del mismo `Dockerfile.api`, sin LWA. **No:** la misma imagen con otro comando, porque LWA se carga como extensión en toda función que use la imagen y no se puede apagar. **No:** el mantenimiento como app web detrás de LWA, porque sería una ruta interna. **No:** una ruta interna en la API, que habría que proteger, ni sumarlas al scraper, cuya imagen no trae LangGraph (`advisor_cleanup` usa el checkpointer).
 - **Sí:** reconstrucción diaria desde GitHub Actions a las 7:30 de Bogotá, después de los scrapers de las 6:00 y 6:15 y sus reintentos. **No:** un cron del Worker. Necesitaría el build de Astro en Cloudflare, el kit privado y el token de la API.
 - **Sí:** wrangler para el Worker y la configuración manual de la zona, escrita en `docs/deploy.md`. **No:** el proveedor de Cloudflare en Terraform. Es otra credencial más para unos pocos ajustes que no cambian.
 - **Sí:** analítica del borde de Cloudflare, sin script ni cookies. **No:** Cloudflare Web Analytics con su script (cambia la CSP) ni otra herramienta que pida aviso de cookies.
@@ -313,3 +312,4 @@ Cada uno, si llega, va en su propio spec.
 - [Workers: `run_worker_first`](https://developers.cloudflare.com/workers/static-assets/binding) y [`_headers`](https://developers.cloudflare.com/workers/static-assets/headers/)
 - [WAF de Cloudflare por plan](https://developers.cloudflare.com/waf/)
 - [Turnstile: validación en el servidor](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) y [planes](https://developers.cloudflare.com/turnstile/plans)
+- Lambda Web Adapter, verificado el 1 dic 2026 (v1.1.0): [README y variables `AWS_LWA_*`](https://github.com/awslabs/aws-lambda-web-adapter), [imágenes de Docker](https://aws.github.io/aws-lambda-web-adapter/getting-started/docker-images.html) (con una imagen base de AWS hay que reemplazar el `ENTRYPOINT`) y [código del adapter](https://github.com/awslabs/aws-lambda-web-adapter/blob/main/src/main.rs) (siempre se registra como extensión, sin variable para apagarlo)

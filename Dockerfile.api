@@ -1,0 +1,43 @@
+# Lambda images for the API and the daily cleanups (SPEC 12), two targets of one file:
+#   docker buildx build --platform linux/arm64 --provenance=false --target api .
+#   docker buildx build --platform linux/arm64 --provenance=false --target maintenance .
+# Without --provenance=false buildx pushes an OCI index with attestations, which Lambda
+# may reject. Both targets share every layer up to the code; only api adds the adapter.
+
+# Stage 1: turn uv.lock into a hashed requirements file: runtime plus the advisor group
+# (advisor_cleanup uses the LangGraph checkpointer too), without dev.
+FROM ghcr.io/astral-sh/uv:0.13.4 AS uv
+FROM public.ecr.aws/lambda/python:3.13 AS requirements
+COPY --from=uv /uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock /build/
+# --no-emit-project: the package itself is copied as source below, not installed.
+RUN cd /build && uv export --frozen --no-default-groups --group advisor --no-emit-project \
+    -o requirements.txt
+
+# Stage 2: the shared base, without uv.
+FROM public.ecr.aws/lambda/python:3.13 AS base
+COPY --from=requirements /build/requirements.txt /tmp/requirements.txt
+# --require-hashes is implied by the hashes uv writes: every wheel must match the lock.
+RUN pip install --no-cache-dir -r /tmp/requirements.txt --target "${LAMBDA_TASK_ROOT}" \
+    && rm /tmp/requirements.txt
+COPY src/sobreplano "${LAMBDA_TASK_ROOT}/sobreplano"
+
+# The cleanups: a plain Python handler. No Lambda Web Adapter here: an extension in
+# /opt/extensions loads in every function that uses the image and cannot be turned off.
+FROM base AS maintenance
+CMD ["sobreplano.interface.maintenance_handler.handler"]
+
+# The API: uvicorn behind Lambda Web Adapter, which streams the response to the function URL.
+# Last stage, so it is also what a build without --target gives.
+FROM base AS api
+# 1.1.0, pinned by the digest of its multi-arch index.
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0@sha256:17cfd08eff1dfea3f6a9a1e9c65fdac80aa4919b6085e746615530f43f57d2f1 \
+    /lambda-adapter /opt/extensions/lambda-adapter
+# Set in the image, not only in Terraform, so the image works on its own. /health answers
+# 403 without the origin secret, which the adapter's default healthy range (100-499) accepts:
+# readiness only means uvicorn is up, and it never touches the database.
+ENV AWS_LWA_INVOKE_MODE=response_stream \
+    AWS_LWA_READINESS_CHECK_PATH=/health \
+    PORT=8000
+# AWS base images must override the entrypoint to start the web app (adapter docs).
+ENTRYPOINT ["python", "-m", "sobreplano.interface.run_api"]

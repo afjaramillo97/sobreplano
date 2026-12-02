@@ -242,6 +242,34 @@ def test_without_a_trusted_proxy_a_forged_header_does_not_reset_the_count(
     assert detail(client, {"X-Forwarded-For": "10.0.0.99"}) == 429
 
 
+def test_behind_the_worker_its_client_ip_wins_over_a_forged_forwarded_for() -> None:
+    world = World(
+        origin_secret=SecretStr("origin"),
+        client_ip_header="x-client-ip",
+        rate_limit_key=SecretStr("hmac-key"),
+        trusted_proxy_hops=1,  # ignored once the Worker names the client
+    )
+    worker = {"X-Origin-Secret": "origin", "X-Client-IP": "203.0.113.7"}
+    with world.client() as client:
+        for i in range(10):
+            assert detail(client, {**worker, "X-Forwarded-For": f"10.0.0.{i}"}) == 404
+        assert detail(client, {**worker, "X-Forwarded-For": "10.0.0.99"}) == 429
+        assert detail(client, {**worker, "X-Client-IP": "198.51.100.2"}) == 404
+    keys = {stored for _, _, stored, _ in world.counters.hits}
+    assert keys == {
+        world.limiter.client_key("203.0.113.7"),
+        world.limiter.client_key("198.51.100.2"),
+    }
+
+
+def test_without_the_origin_secret_the_client_ip_header_is_never_read() -> None:
+    world = World(client_ip_header="x-client-ip")
+    with world.client() as client:
+        for i in range(10):
+            detail(client, {"X-Client-IP": f"203.0.113.{i}"})
+        assert detail(client, {"X-Client-IP": "203.0.113.99"}) == 429
+
+
 @pytest.mark.parametrize(
     ("host", "forwarded", "hops", "expected"),
     [

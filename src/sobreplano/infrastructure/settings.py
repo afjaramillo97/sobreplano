@@ -34,7 +34,14 @@ class Settings(BaseSettings):
     # never stored; without it a fixed development key is used and a warning is logged.
     rate_limit_key: SecretStr | None = None
     # Proxies in front of the API that append to X-Forwarded-For; 0 trusts no header.
+    # Ignored when client_ip_header is set.
     trusted_proxy_hops: int = Field(default=0, ge=0)
+    # Shared with the Cloudflare Worker (SPEC 12): every request without it in X-Origin-Secret
+    # gets 403, so the public function URL is useless on its own. None checks nothing.
+    origin_secret: SecretStr | None = None
+    # Header with the client's IP, written by the Worker ("x-client-ip"). Read only from a
+    # request that carries the right origin secret.
+    client_ip_header: str | None = None
     rate_limits_enabled: bool = True
     # /docs, /redoc and /openapi.json; the deployment turns them off (SPEC 12).
     api_docs_enabled: bool = True

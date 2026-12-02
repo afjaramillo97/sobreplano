@@ -14,6 +14,7 @@ from sobreplano.domain.errors import RateLimitStoreError
 from sobreplano.domain.ports import RateLimitRepository
 from sobreplano.domain.rate_limit import Limit, Remaining, check_limit, remaining, windows_at
 from sobreplano.infrastructure.settings import Settings
+from sobreplano.interface.api.origin import verified_client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +107,8 @@ class RateLimiter:
         """
         if not self._enabled:
             return None
-        ip = client_ip(
+        # Behind the Worker its header wins; X-Forwarded-For could be forged by the client.
+        ip = verified_client_ip(request) or client_ip(
             request.client.host if request.client else None,
             request.headers.get("x-forwarded-for"),
             self._trusted_hops,

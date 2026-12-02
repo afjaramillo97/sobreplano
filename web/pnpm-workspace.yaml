@@ -1,2 +1,7 @@
 # Supply chain (SPEC 10 posture): a version must be a day old before pnpm installs it.
 minimumReleaseAge: 1440
+# Install scripts stay off. wrangler's esbuild and workerd only check their platform binary
+# there, and pnpm already installs it as an optional dependency.
+allowBuilds:
+  esbuild: false
+  workerd: false

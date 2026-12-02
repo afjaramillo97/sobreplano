@@ -1,0 +1,290 @@
+import { describe, expect, it } from "vitest";
+import {
+  apiPath,
+  cacheControl,
+  type Env,
+  forwardHeaders,
+  handleApi,
+  isAllowed,
+  SITEVERIFY_URL,
+  verifyTurnstile,
+} from "../../worker/bridge";
+
+const ENV: Env = {
+  ASSETS: { fetch: async () => new Response("asset") },
+  API_ORIGIN: "https://api.example",
+  ORIGIN_SECRET: "origin-secret",
+  TURNSTILE_SECRET_KEY: "turnstile-secret",
+};
+const SITE = "https://viviendasobreplano.com";
+
+interface Call {
+  url: string;
+  init: RequestInit | undefined;
+}
+
+/** A fetch that answers Turnstile with `turnstile` and the API with `api`, and records calls. */
+function fakeFetch(
+  turnstile: unknown = { success: true },
+  api: () => Response = () => new Response("{}", { status: 200 }),
+) {
+  const calls: Call[] = [];
+  const fetchFn = async (input: Request | string, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input.url;
+    calls.push({ url, init });
+    if (url === SITEVERIFY_URL) return Response.json(turnstile);
+    return api();
+  };
+  return { calls, fetchFn, apiCalls: () => calls.filter((call) => call.url !== SITEVERIFY_URL) };
+}
+
+function request(path: string, init: RequestInit & { headers?: Record<string, string> } = {}) {
+  return new Request(`${SITE}${path}`, {
+    ...init,
+    headers: { "cf-connecting-ip": "203.0.113.7", ...init.headers },
+  });
+}
+
+function sent(call: Call | undefined): Headers {
+  return new Headers(call?.init?.headers);
+}
+
+describe("apiPath", () => {
+  it.each([
+    ["/api/projects", "/projects"],
+    ["/api/projects/alpha", "/projects/alpha"],
+    ["/api/advisor/chat/stream", "/advisor/chat/stream"],
+    ["/api/", null],
+    ["/api", null],
+    ["/apix/projects", null],
+    ["/projects", null],
+  ])("%s -> %s", (pathname, expected) => {
+    expect(apiPath(pathname)).toBe(expected);
+  });
+});
+
+describe("isAllowed", () => {
+  it.each([
+    ["GET", "/projects", true],
+    ["HEAD", "/projects/alpha", true],
+    ["POST", "/advisor/chat/stream", true],
+    ["POST", "/advisor/chat", true],
+    ["POST", "/projects", false],
+    ["PUT", "/advisor/chat/stream", false],
+    ["DELETE", "/projects/alpha", false],
+    ["OPTIONS", "/projects", false],
+  ])("%s %s -> %s", (method, path, expected) => {
+    expect(isAllowed(method, path)).toBe(expected);
+  });
+});
+
+describe("forwardHeaders", () => {
+  it("passes content-type and accept, adds the secret and the IP, and drops the rest", () => {
+    const client = new Headers({
+      "content-type": "application/json",
+      accept: "text/event-stream",
+      cookie: "session=1",
+      authorization: "Bearer x",
+      "x-forwarded-for": "10.0.0.1",
+      "x-client-ip": "10.0.0.2",
+      "x-origin-secret": "forged",
+      "x-turnstile-token": "token",
+      "user-agent": "curl",
+    });
+    const headers = forwardHeaders(client, "origin-secret", "203.0.113.7");
+    expect([...headers.entries()].sort()).toEqual([
+      ["accept", "text/event-stream"],
+      ["content-type", "application/json"],
+      ["x-client-ip", "203.0.113.7"],
+      ["x-origin-secret", "origin-secret"],
+    ]);
+  });
+});
+
+describe("cacheControl", () => {
+  it.each([
+    ["GET", "/projects", 200, "public, max-age=300"],
+    ["HEAD", "/developers", 200, "public, max-age=300"],
+    ["GET", "/projects", 429, "no-store"],
+    ["GET", "/projects", 500, "no-store"],
+    ["GET", "/projects/alpha", 200, "no-store"],
+    ["GET", "/health", 200, "no-store"],
+    ["POST", "/advisor/chat/stream", 200, "no-store"],
+  ])("%s %s %i -> %s", (method, path, status, expected) => {
+    expect(cacheControl(method, path, status)).toBe(expected);
+  });
+});
+
+describe("verifyTurnstile", () => {
+  it("sends the secret, the token and the client IP to siteverify", async () => {
+    const { calls, fetchFn } = fakeFetch({ success: true });
+    expect(await verifyTurnstile("token", "203.0.113.7", "turnstile-secret", fetchFn)).toBe(true);
+    expect(calls).toHaveLength(1);
+    const body = calls[0]?.init?.body as FormData;
+    expect(calls[0]?.url).toBe(SITEVERIFY_URL);
+    expect(calls[0]?.init?.method).toBe("POST");
+    expect(body.get("secret")).toBe("turnstile-secret");
+    expect(body.get("response")).toBe("token");
+    expect(body.get("remoteip")).toBe("203.0.113.7");
+  });
+
+  it.each([
+    ["an invalid token", { success: false, "error-codes": ["invalid-input-response"] }],
+    ["a malformed answer", { ok: true }],
+    ["a non-object answer", "success"],
+  ])("refuses %s", async (_, answer) => {
+    const { fetchFn } = fakeFetch(answer);
+    expect(await verifyTurnstile("token", "203.0.113.7", "s", fetchFn)).toBe(false);
+  });
+
+  it("refuses without asking when the token is missing or too long", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    expect(await verifyTurnstile(null, "203.0.113.7", "s", fetchFn)).toBe(false);
+    expect(await verifyTurnstile("", "203.0.113.7", "s", fetchFn)).toBe(false);
+    expect(await verifyTurnstile("x".repeat(2049), "203.0.113.7", "s", fetchFn)).toBe(false);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses when siteverify is down or unreachable", async () => {
+    const down = async () => new Response("error", { status: 500 });
+    const unreachable = async () => {
+      throw new TypeError("network");
+    };
+    expect(await verifyTurnstile("token", "203.0.113.7", "s", down)).toBe(false);
+    expect(await verifyTurnstile("token", "203.0.113.7", "s", unreachable)).toBe(false);
+  });
+});
+
+describe("handleApi", () => {
+  it("bridges a read to the function URL, with the query, the secret and the IP", async () => {
+    const { apiCalls, fetchFn } = fakeFetch();
+    const response = await handleApi(
+      request("/api/projects?limit=1", { headers: { cookie: "a=1", "x-forwarded-for": "1.1.1.1" } }),
+      ENV,
+      fetchFn,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+    const [call] = apiCalls();
+    expect(call?.url).toBe("https://api.example/projects?limit=1");
+    expect(call?.init?.method).toBe("GET");
+    expect(call?.init?.redirect).toBe("manual");
+    const headers = sent(call);
+    expect(headers.get("x-origin-secret")).toBe("origin-secret");
+    expect(headers.get("x-client-ip")).toBe("203.0.113.7");
+    expect(headers.get("cookie")).toBeNull();
+    expect(headers.get("x-forwarded-for")).toBeNull();
+  });
+
+  it("never caches the detail, and passes its status and Retry-After on", async () => {
+    const limited = () =>
+      new Response('{"detail":"too many requests"}', { status: 429, headers: { "retry-after": "40" } });
+    const { fetchFn } = fakeFetch(undefined, limited);
+    const response = await handleApi(request("/api/projects/alpha"), ENV, fetchFn);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("40");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ detail: "too many requests" });
+  });
+
+  it("overrides whatever Cache-Control the API sent", async () => {
+    const cached = () => new Response("{}", { headers: { "cache-control": "public, max-age=86400" } });
+    const { fetchFn } = fakeFetch(undefined, cached);
+    const response = await handleApi(request("/api/projects/alpha"), ENV, fetchFn);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("answers 404 for /api/ alone without calling the API", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    const response = await handleApi(request("/api/"), ENV, fetchFn);
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["PUT", "/api/projects"],
+    ["DELETE", "/api/projects/alpha"],
+    ["POST", "/api/projects"],
+  ])("answers 405 to %s %s without calling the API", async (method, path) => {
+    const { calls, fetchFn } = fakeFetch();
+    const response = await handleApi(request(path, { method }), ENV, fetchFn);
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("GET, HEAD, POST");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("always refuses POST /advisor/chat: the web only uses the stream", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    const response = await handleApi(
+      request("/api/advisor/chat", {
+        method: "POST",
+        body: '{"message":"hola"}',
+        headers: { "x-turnstile-token": "token" },
+      }),
+      ENV,
+      fetchFn,
+    );
+    expect(response.status).toBe(403);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses an advisor message without a token, and never wakes the Lambda", async () => {
+    const { apiCalls, fetchFn } = fakeFetch();
+    const response = await handleApi(
+      request("/api/advisor/chat/stream", { method: "POST", body: '{"message":"hola"}' }),
+      ENV,
+      fetchFn,
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ detail: "turnstile failed" });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(apiCalls()).toHaveLength(0);
+  });
+
+  it("refuses an advisor message with a token Cloudflare rejects", async () => {
+    const { apiCalls, fetchFn } = fakeFetch({ success: false });
+    const response = await handleApi(
+      request("/api/advisor/chat/stream", {
+        method: "POST",
+        body: '{"message":"hola"}',
+        headers: { "x-turnstile-token": "bad" },
+      }),
+      ENV,
+      fetchFn,
+    );
+    expect(response.status).toBe(403);
+    expect(apiCalls()).toHaveLength(0);
+  });
+
+  it("streams an advisor answer through without reading it", async () => {
+    const events = "event: step\ndata: {}\n\nevent: answer\ndata: {}\n\n";
+    const stream = () =>
+      new Response(events, { headers: { "content-type": "text/event-stream" } });
+    const { apiCalls, fetchFn } = fakeFetch({ success: true }, stream);
+    const response = await handleApi(
+      request("/api/advisor/chat/stream", {
+        method: "POST",
+        body: '{"message":"hola"}',
+        headers: {
+          "content-type": "application/json",
+          accept: "text/event-stream",
+          "x-turnstile-token": "good",
+        },
+      }),
+      ENV,
+      fetchFn,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).toBe(events);
+    const [call] = apiCalls();
+    expect(call?.url).toBe("https://api.example/advisor/chat/stream");
+    expect(call?.init?.method).toBe("POST");
+    expect(call?.init?.body).toBeInstanceOf(ReadableStream);
+    const headers = sent(call);
+    expect(headers.get("content-type")).toBe("application/json");
+    expect(headers.get("accept")).toBe("text/event-stream");
+    expect(headers.get("x-turnstile-token")).toBeNull();
+  });
+});

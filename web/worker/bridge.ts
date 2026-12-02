@@ -1,0 +1,135 @@
+/**
+ * The bridge from /api/* to the API's Lambda function URL (SPEC 12), as pure functions.
+ *
+ * Kept apart from worker/index.ts because workerd treats every named export of the main
+ * module as an entrypoint.
+ */
+
+/** What the Worker is bound to: the static files and the settings in wrangler.jsonc. */
+export interface Env {
+  ASSETS: { fetch(request: Request): Promise<Response> };
+  /** The function URL, without the final slash. A secret, so it stays out of the repo. */
+  API_ORIGIN: string;
+  ORIGIN_SECRET: string;
+  TURNSTILE_SECRET_KEY: string;
+}
+
+type Fetch = (input: Request | string, init?: RequestInit) => Promise<Response>;
+
+export const API_PREFIX = "/api";
+export const STREAM_PATH = "/advisor/chat/stream";
+export const CHAT_PATH = "/advisor/chat";
+export const TURNSTILE_HEADER = "x-turnstile-token";
+export const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+// Turnstile's documented maximum; a longer one is refused without asking Cloudflare.
+const MAX_TOKEN_LENGTH = 2048;
+// The only client headers the API needs; cookies and the rest never leave the edge.
+const FORWARDED_HEADERS = ["content-type", "accept"] as const;
+// Public and already in the static site; the detail is not here, see cacheControl.
+const CACHED_PATHS = new Set(["/projects", "/developers"]);
+const ALLOWED_METHODS = "GET, HEAD, POST";
+
+/** The API path of a request path: "/api/projects" -> "/projects". Null when there is none. */
+export function apiPath(pathname: string): string | null {
+  if (!pathname.startsWith(`${API_PREFIX}/`)) return null;
+  const path = pathname.slice(API_PREFIX.length);
+  return path === "/" ? null : path;
+}
+
+/** Whether the bridge lets this method through to this API path. */
+export function isAllowed(method: string, path: string): boolean {
+  if (method === "GET" || method === "HEAD") return true;
+  return method === "POST" && (path === STREAM_PATH || path === CHAT_PATH);
+}
+
+/** The headers sent to the API: two of the client's, plus the origin secret and its IP. */
+export function forwardHeaders(client: Headers, originSecret: string, clientIp: string): Headers {
+  const headers = new Headers();
+  for (const name of FORWARDED_HEADERS) {
+    const value = client.get(name);
+    if (value !== null) headers.set(name, value);
+  }
+  headers.set("x-origin-secret", originSecret);
+  headers.set("x-client-ip", clientIp);
+  return headers;
+}
+
+/**
+ * Cache-Control of an API response: five minutes for a 200 of the list and the developers,
+ * no-store for everything else. Never the detail: a cached /projects/{slug} would skip
+ * its rate limit per IP, the one that protects the price history.
+ */
+export function cacheControl(method: string, path: string, status: number): string {
+  const read = method === "GET" || method === "HEAD";
+  return read && status === 200 && CACHED_PATHS.has(path) ? "public, max-age=300" : "no-store";
+}
+
+/**
+ * Ask Cloudflare whether a Turnstile token is valid for this client. Tokens are single use
+ * and expire after 300 s. False when there is no token, it is too long or the check fails.
+ */
+export async function verifyTurnstile(
+  token: string | null,
+  clientIp: string,
+  secret: string,
+  fetchFn: Fetch,
+): Promise<boolean> {
+  if (!token || token.length > MAX_TOKEN_LENGTH) return false;
+  const body = new FormData();
+  body.set("secret", secret);
+  body.set("response", token);
+  body.set("remoteip", clientIp);
+  try {
+    const response = await fetchFn(SITEVERIFY_URL, { method: "POST", body });
+    if (!response.ok) return false;
+    const outcome: unknown = await response.json();
+    return typeof outcome === "object" && outcome !== null && "success" in outcome
+      ? outcome.success === true
+      : false;
+  } catch {
+    // Cloudflare unreachable: refuse, as with a bad token. The person can retry.
+    return false;
+  }
+}
+
+function json(status: number, detail: string, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify({ detail }), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store", ...headers },
+  });
+}
+
+/** Bridge one /api/* request to the API, or refuse it at the edge. */
+export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Promise<Response> {
+  const url = new URL(request.url);
+  const path = apiPath(url.pathname);
+  if (path === null) return json(404, "Not Found");
+  if (!isAllowed(request.method, path)) {
+    return json(405, "Method Not Allowed", { allow: ALLOWED_METHODS });
+  }
+  // The JSON endpoint has no Turnstile; the site only uses the stream.
+  if (request.method === "POST" && path === CHAT_PATH) return json(403, "forbidden");
+
+  const clientIp = request.headers.get("cf-connecting-ip") ?? "";
+  if (request.method === "POST") {
+    const token = request.headers.get(TURNSTILE_HEADER);
+    if (!(await verifyTurnstile(token, clientIp, env.TURNSTILE_SECRET_KEY, fetchFn))) {
+      return json(403, "turnstile failed");
+    }
+  }
+
+  const upstream = await fetchFn(`${env.API_ORIGIN}${path}${url.search}`, {
+    method: request.method,
+    headers: forwardHeaders(request.headers, env.ORIGIN_SECRET, clientIp),
+    body: request.method === "POST" ? request.body : null,
+    redirect: "manual",
+  });
+  // The body is passed on as a stream, never read: the advisor's steps arrive as they happen.
+  const headers = new Headers(upstream.headers);
+  headers.set("cache-control", cacheControl(request.method, path, upstream.status));
+  return new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers,
+  });
+}

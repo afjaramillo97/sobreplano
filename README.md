@@ -30,7 +30,7 @@ EventBridge Scheduler, 06:00 Bogotá
   -> errors: CloudWatch alarm -> email
 
 viviendasobreplano.com
-  -> Cloudflare: static Astro site (rebuilt daily at 07:30 by GitHub Actions)
+  -> Cloudflare: static Astro site (rebuilt daily at 07:37 by GitHub Actions)
   -> /api/* -> Cloudflare Worker (Turnstile on the advisor, origin secret, client IP)
        -> Lambda function URL, response streaming -> FastAPI + LangGraph advisor -> Supabase
 ```

@@ -28,7 +28,7 @@ The price history is never written into the HTML. Only the browser asks for it, 
 | `E2E_PORT` | Playwright's preview, when 4321 is taken | `4401` |
 | `CORS_ALLOWED_ORIGINS` (API) | Lets the site's origin read the API. A JSON list, in single quotes in `.env`, because uv drops bare inner quotes | `'["http://localhost:4321"]'` |
 
-In production (`deploy-web.yml`, SPEC 12) the build runs with `SOBREPLANO_API_URL=https://viviendasobreplano.com/api`, `PUBLIC_API_URL=/api`, `PUBLIC_SITE_URL=https://viviendasobreplano.com`, `REFERENCE_RATE=live` and the real Turnstile site key. If the live rate query fails, the build logs it and uses the versioned file.
+In production (`deploy-web.yml`, SPEC 12) the build runs with `SOBREPLANO_API_URL=https://viviendasobreplano.com/api`, `PUBLIC_API_URL=/api`, `PUBLIC_SITE_URL=https://viviendasobreplano.com`, `REFERENCE_RATE=live` and the real Turnstile site key. The live rate query waits up to 30 s and is tried twice (datos.gov.co took over 15 s on uncached queries in the first daily builds); if both fail, the build logs it and uses the versioned file.
 
 ## In production (SPEC 12)
 
@@ -200,7 +200,7 @@ Then look at every changed image before committing it, and put the matching kit 
 
 The kit is checked out with `KIT_REPO_TOKEN` (see [deploy.md](deploy.md#the-sites-private-kit-spec-11a)). The build uses Cloudflare's invisible Turnstile test key; the e2e tests answer Turnstile's script with a fake (`tests/e2e/fixtures.ts`), except one that loads the real one.
 
-`.github/workflows/deploy-web.yml` publishes the site: on `main` when `web/` changes, every day at 7:30 Bogotá, and by hand (`docs/deploy.md`).
+`.github/workflows/deploy-web.yml` publishes the site: on `main` when `web/` changes, every day at 7:37 Bogotá, and by hand (`docs/deploy.md`).
 
 ## The kit
 

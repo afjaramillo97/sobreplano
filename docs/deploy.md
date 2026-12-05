@@ -338,7 +338,7 @@ browser ── https://viviendasobreplano.com/      → Worker "sobreplano" → 
                                                            → Supabase (pooler 6543) and OpenAI
 
 EventBridge Scheduler 03:00 Bogotá → Lambda sobreplano-maintenance (prune_rate_limits, advisor_cleanup)
-GitHub Actions 12:30 UTC (7:30 Bogotá) → build from GET /api/projects → wrangler deploy
+GitHub Actions 12:37 UTC (7:37 Bogotá) → build from GET /api/projects → wrangler deploy
 ```
 
 | Piece | Where |
@@ -388,6 +388,7 @@ The zone `viviendasobreplano.com` was bought in Cloudflare Registrar on 2026-11-
 | DNS `www` | `AAAA 100::`, proxied: an address that exists only to be redirected |
 | Redirect rule | Template *Redirect from WWW to root*: `https://www.*` → `https://${1}`, 301, **Preserve query string** turned on (the template leaves it off) |
 | Apex | Created by `wrangler deploy` from `routes` in `wrangler.jsonc` (custom domain) |
+| Real User Monitoring (Web Analytics) | **Turned off** (Speed → Real User Monitoring → *Desactivar completamente*). New zones come with it on, and it injects `static.cloudflareinsights.com/beacon.min.js` into every HTML page served to a browser (not to `curl`): the CSP blocked it, leaving one violation per page. The change took about 2.5 minutes to reach the edge. SPEC 12 keeps to the edge analytics, without a script |
 | HSTS | On 2026-12-01 with `max-age` of **1 month** (the dashboard offers no shorter value), no `includeSubDomains`, no preload. **From 2026-12-08, raise it to 6 months** (SSL/TLS → Edge Certificates) |
 
 ### First rollout (2026-12-01)
@@ -415,7 +416,7 @@ Order, because each step needs the one before. The site's daily build reads `htt
 ### Deploying code
 
 - **API and maintenance:** merging a change under `src/`, `Dockerfile.api` or `uv.lock` runs `deploy-api.yml`. It builds both targets, checks that only `api` has the adapter, pushes `api-<sha>` and `maintenance-<sha>`, and updates both functions. If either image fails, neither function changes; if one update fails, both go back to their previous images. A re-run of the same commit reuses the images it pushed (tags are immutable).
-- **Site:** a change under `web/` on `main`, every day at 12:30 UTC, or by hand, runs `deploy-web.yml`. If the build fails (the API down, say), nothing is deployed and yesterday's site stays up. Before deploying it fails if any file in `web/dist` contains `"history"`.
+- **Site:** a change under `web/` on `main`, every day at 12:37 UTC, or by hand, runs `deploy-web.yml`. GitHub does not run schedules on time: at 12:30 the first runs started 2 h 44 min and 8 h 36 min late, hence the odd minute; a late build still comes after the scrapers. If the build fails (the API down, say), nothing is deployed and yesterday's site stays up. Before deploying it fails if any file in `web/dist` contains `"history"`.
 - **GitHub turns scheduled workflows off after 60 days without activity in a public repository.** The scraper commits nothing, so two months without pushes stop the daily rebuild; GitHub emails before, and one click turns it back on (Actions → deploy-web → Enable workflow).
 
 ### Rotating the origin secret

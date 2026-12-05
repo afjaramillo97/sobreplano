@@ -254,6 +254,8 @@ test.describe("the advisor page", () => {
   });
 
   test("a 409 offers a new conversation with the question already written", async ({ page }) => {
+    // The page deletes conversations idle for 7 days: the clock must be NOW, not today.
+    await page.clock.setFixedTime(NOW);
     await seedConversation(page, NOW.toISOString());
     await routeStream(page, [refused(409, "conversation limit reached")]);
     await open(page, `${ADVISOR}?c=${THREAD}`);
@@ -265,6 +267,8 @@ test.describe("the advisor page", () => {
   });
 
   test("a 404 goes on by itself in a new conversation", async ({ page }) => {
+    // The page deletes conversations idle for 7 days: the clock must be NOW, not today.
+    await page.clock.setFixedTime(NOW);
     await seedConversation(page, NOW.toISOString());
     const requests = await routeStream(page, [
       refused(404, "conversation not found"),
@@ -507,6 +511,8 @@ test.describe("the conversations in the browser", () => {
   });
 
   test("the switch turns the deletion off, and 'Borrar mis conversaciones' empties the list", async ({ page }) => {
+    // The page deletes conversations idle for 7 days: the clock must be NOW, not today.
+    await page.clock.setFixedTime(NOW);
     await seedConversation(page, NOW.toISOString());
     await open(page, ADVISOR);
     await page.setViewportSize(VIEWPORTS.desktop);
@@ -527,6 +533,8 @@ test.describe("on a phone", () => {
   test.use({ viewport: VIEWPORTS.mobile });
 
   test("the conversations and the project open as sheets", async ({ page }) => {
+    // The page deletes conversations idle for 7 days: the clock must be NOW, not today.
+    await page.clock.setFixedTime(NOW);
     await seedConversation(page, NOW.toISOString());
     await open(page, `${ADVISOR}?c=${THREAD}`);
     await page.getByRole("button", { name: "Tus conversaciones" }).click();
@@ -568,6 +576,8 @@ test.describe("accessibility", () => {
 
       if (viewport.width < 1024) {
         test("each sheet open, axe finds nothing", async ({ page }) => {
+          // The page deletes conversations idle for 7 days: the clock must be NOW, not today.
+          await page.clock.setFixedTime(NOW);
           await seedConversation(page, NOW.toISOString());
           await open(page, `${ADVISOR}?c=${THREAD}`);
           await page.getByRole("button", { name: "Tus conversaciones" }).click();

@@ -56,7 +56,7 @@ Estado actual del repo (`main` en `8458bb2`):
   - el widget de Turnstile en `/asesor/`;
   - `_headers` con `frame-ancestors 'none'` en una CSP de cabecera, `Referrer-Policy`, `X-Content-Type-Options` y `Permissions-Policy`;
   - `robots.txt` que excluye `/api/`.
-- **Despliegue continuo:** `deploy-api.yml` (imagen de la API) y `deploy-web.yml` (build y `wrangler deploy` al cambiar `web/`, y cada día a las 7:30 de Bogotá con `REFERENCE_RATE=live`).
+- **Despliegue continuo:** `deploy-api.yml` (imagen de la API) y `deploy-web.yml` (build y `wrangler deploy` al cambiar `web/`, y cada día a las 7:37 de Bogotá con `REFERENCE_RATE=live`).
 - **Alarmas:** `429` por encima de lo normal, errores de la API y de mantenimiento.
 - **Dominio:** `viviendasobreplano.com`, ya comprado en Cloudflare Registrar (30 nov 2026). El Worker se conecta como *custom domain* del apex; `www` redirige al apex con una regla de redirección de la zona. `SITE_URL=https://viviendasobreplano.com`.
 - **Documentación:** `docs/deploy.md`, `docs/security.md`, `docs/frontend.md`, `docs/terms-of-use.md` (la dirección del sitio), `README.md` con el enlace y `CLAUDE.md`.
@@ -83,7 +83,7 @@ navegador ── https://viviendasobreplano.com/     → Worker "sobreplano" →
                                                               → Supabase (pooler 6543) y OpenAI
 
 EventBridge Scheduler 03:00 → Lambda sobreplano-maintenance (prune_rate_limits, advisor_cleanup)
-GitHub Actions 12:30 UTC (7:30 Bogotá) → build con GET /api/projects → wrangler deploy
+GitHub Actions 12:37 UTC (7:37 Bogotá) → build con GET /api/projects → wrangler deploy
 ```
 
 La API queda en el mismo origen que el sitio. No hace falta CORS en producción y la CSP usa `connect-src 'self'`.
@@ -195,7 +195,7 @@ Reglas:
    - Un `403` de Turnstile muestra su mensaje.
 
    Commit `feat:`.
-7. **Despliegue del sitio.** `deploy-web.yml` con tres disparadores: push a `main` que toque `web/`, horario diario `30 12 * * *` y `workflow_dispatch`.
+7. **Despliegue del sitio.** `deploy-web.yml` con tres disparadores: push a `main` que toque `web/`, horario diario `37 12 * * *` (era `30 12`: GitHub atrasó 2 h 44 min y 8 h 36 min las dos primeras ejecuciones en ese minuto redondo) y `workflow_dispatch`.
    - Hace checkout con el kit (`KIT_REPO_TOKEN`) y corre `pnpm install --frozen-lockfile`.
    - Construye con `SOBREPLANO_API_URL=${SITE_URL}/api`, `PUBLIC_API_URL=/api`, `PUBLIC_SITE_URL=${SITE_URL}` y `REFERENCE_RATE=live`.
    - Termina con `wrangler deploy`.
@@ -239,7 +239,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 
 - [x] `uv run pytest -m "not integration"`, `ruff check`, `ruff format --check`, `pyright` y `lint-imports` pasan, incluidos los tests del paso 1.
 - [x] `pnpm --dir web test`, `check`, `rules` y `tokens` pasan, incluidos los tests del Worker y el de `_headers`, cuya CSP no contradice la del `<meta>`.
-- [ ] `terraform plan` muestra solo recursos nuevos y el rol de despliegue ampliado, sin cambios en el scraper. El comentario de Infracost queda en el PR.
+- [x] `terraform plan` muestra solo recursos nuevos y el rol de despliegue ampliado, sin cambios en el scraper. El comentario de Infracost queda en el PR.
 - [x] `curl -s https://<function-url>/projects?limit=1` sin el secreto responde `403`.
 - [x] `curl -s https://<sitio>/api/health` responde `{"status":"ok","database":"ok"}`.
 - [x] `curl -sN -X POST https://<sitio>/api/advisor/chat/stream -H 'content-type: application/json' -d '{"message":"hola"}'` sin token responde `403` con `turnstile failed`, y el log de la Lambda no muestra esa petición.
@@ -247,15 +247,15 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [x] Un flujo de más de 60 s sin respuesta del modelo termina con el evento `error` y no con un corte de Cloudflare (el ping de 15 s mantiene viva la conexión). Se prueba en local con un agente falso lento a través de `wrangler dev`.
 - [x] Once peticiones seguidas a `/api/projects/{slug}` desde la misma IP: la undécima recibe `429` con `Retry-After`, aunque la petición traiga un `X-Forwarded-For` inventado.
 - [x] `curl -sI https://<sitio>/api/projects/{slug}` trae `cache-control: no-store`, y `cf-cache-status` no es `HIT` en la segunda petición.
-- [ ] `curl -sI https://<sitio>/` trae `content-security-policy` con `frame-ancestors 'none'`, y además `x-content-type-options`, `referrer-policy` y `permissions-policy`. La consola del navegador no muestra mensajes `Content Security Policy` en ninguna página.
+- [x] `curl -sI https://<sitio>/` trae `content-security-policy` con `frame-ancestors 'none'`, y además `x-content-type-options`, `referrer-policy` y `permissions-policy`. La consola del navegador no muestra mensajes `Content Security Policy` en ninguna página.
 - [x] `grep -rl '"history"' web/dist` no devuelve nada en el build de producción.
 - [ ] `deploy-web.yml` corrió por su horario al menos una vez. El sitio muestra la fecha de la última observación de ese día y la tasa de referencia con el corte vigente.
-- [ ] Con la API apagada a propósito, `deploy-web.yml` falla en el build y el sitio publicado sigue respondiendo.
-- [ ] `sobreplano-maintenance` corrió por su horario. El log muestra cuántas ventanas y conversaciones borró.
-- [ ] La alarma de `429` llega al correo en una prueba forzada (con el umbral bajado y vuelto a subir).
+- [x] Con la API apagada a propósito, `deploy-web.yml` falla en el build y el sitio publicado sigue respondiendo.
+- [x] `sobreplano-maintenance` corrió por su horario. El log muestra cuántas ventanas y conversaciones borró.
+- [x] La alarma de `429` llega al correo en una prueba forzada (con el umbral bajado y vuelto a subir).
 - [x] Lighthouse (móvil) contra el sitio publicado, en `/`, `/proyectos/` y una ficha: rendimiento ≥ 0,90 y accesibilidad = 1,00.
 - [x] `docs/deploy.md` no contiene IDs de cuenta, function URLs ni secretos (`git grep -nE 'lambda-url|[0-9]{12}'` sin coincidencias nuevas).
-- [ ] Los workflows `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` quedan en verde.
+- [x] Los workflows `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` quedan en verde.
 
 ## Decisiones tomadas y descartadas
 
@@ -268,7 +268,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** caché de 5 minutos en el borde para el listado y las constructoras. Son públicos y ya están en el sitio estático. **No:** caché del detalle, que saltaría el límite de 40 fichas al día.
 - **Sí:** concurrencia reservada de 10 para la API. Es un tope de costo y de conexiones a Supabase, y deja 27 sin reservar en la cuenta (límite de 40, scraper con 2, mantenimiento con 1). **No:** concurrencia aprovisionada contra el arranque en frío (cuesta las 24 horas).
 - **Sí:** limpiezas en una Lambda aparte, target `maintenance` del mismo `Dockerfile.api`, sin LWA. **No:** la misma imagen con otro comando, porque LWA se carga como extensión en toda función que use la imagen y no se puede apagar. **No:** el mantenimiento como app web detrás de LWA, porque sería una ruta interna. **No:** una ruta interna en la API, que habría que proteger, ni sumarlas al scraper, cuya imagen no trae LangGraph (`advisor_cleanup` usa el checkpointer).
-- **Sí:** reconstrucción diaria desde GitHub Actions a las 7:30 de Bogotá, después de los scrapers de las 6:00 y 6:15 y sus reintentos. **No:** un cron del Worker. Necesitaría el build de Astro en Cloudflare, el kit privado y el token de la API.
+- **Sí:** reconstrucción diaria desde GitHub Actions a las 7:37 de Bogotá, después de los scrapers de las 6:00 y 6:15 y sus reintentos. **No:** un cron del Worker. Necesitaría el build de Astro en Cloudflare, el kit privado y el token de la API.
 - **Sí:** wrangler para el Worker y la configuración manual de la zona, escrita en `docs/deploy.md`. **No:** el proveedor de Cloudflare en Terraform. Es otra credencial más para unos pocos ajustes que no cambian.
 - **Sí:** analítica del borde de Cloudflare, sin script ni cookies. **No:** Cloudflare Web Analytics con su script (cambia la CSP) ni otra herramienta que pida aviso de cookies.
 - **No:** Langfuse en producción. Guarda 30 días y los términos prometen 7; se decide con su propio enmascaramiento.

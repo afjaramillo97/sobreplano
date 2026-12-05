@@ -1,7 +1,7 @@
 name: deploy-web
 
 # Builds the site from the production API and deploys it with its Worker to Cloudflare
-# (SPEC 12). Three triggers: a change to the site on main, every day at 7:30 Bogotá (after the
+# (SPEC 12). Three triggers: a change to the site on main, every day at 7:37 Bogotá (after the
 # 6:00 and 6:15 scraper runs and their retries), so the prices and the reference rate are
 # today's, and by hand. If the build fails (the API down, say), nothing is deployed and
 # yesterday's site stays up.
@@ -13,7 +13,9 @@ on:
       - "web/**"
       - ".github/workflows/deploy-web.yml"
   schedule:
-    - cron: "30 12 * * *" # 12:30 UTC = 7:30 in Bogotá, which has no daylight saving time
+    # 12:37 UTC = 7:37 in Bogotá, which has no daylight saving time. Not on :00 or :30, when
+    # most schedules start: GitHub delays or drops them under load (2h44 and 8h36 late at :30).
+    - cron: "37 12 * * *"
   workflow_dispatch:
 
 permissions:

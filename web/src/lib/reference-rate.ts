@@ -36,7 +36,11 @@ const MIN_RATE_PCT = 5;
 const MAX_RATE_PCT = 30;
 const MIN_LOANS = 50;
 const MAX_AGE_DAYS = 45;
-const TIMEOUT_MS = 15_000;
+// datos.gov.co can take more than 15 s on a query it has not cached (SPEC 12: the daily
+// builds of 2026-12-01 and 2026-12-04 timed out at 15 s); the same query then answers in
+// under a second. So: a longer wait, and one more try, before the versioned rate.
+const TIMEOUT_MS = 30_000;
+const ATTEMPTS = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Today as an ISO day in Colombia. */
@@ -132,14 +136,29 @@ type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 type FetchOptions = { fetcher?: Fetcher; today?: string };
 
-/** The rate as the open data has it now. Throws, with the reason, if it cannot be used. */
+/**
+ * The rate as the open data has it now. A failed request (network, timeout, an error status)
+ * is tried once more; an answer that does not pass the validation is not. Throws, with the
+ * reason, if it cannot be used.
+ */
 export async function fetchReferenceRate({
   fetcher = fetch,
   today = todayInBogota(),
 }: FetchOptions = {}): Promise<ReferenceRate> {
-  const response = await fetcher(queryUrl(today), { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`datos.gov.co answered ${response.status}`);
-  return parseReferenceRate(await response.json(), today);
+  let failure: unknown;
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    let body: unknown;
+    try {
+      const response = await fetcher(queryUrl(today), { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!response.ok) throw new Error(`datos.gov.co answered ${response.status}`);
+      body = await response.json();
+    } catch (error) {
+      failure = error;
+      continue;
+    }
+    return parseReferenceRate(body, today);
+  }
+  throw failure instanceof Error ? failure : new Error(String(failure));
 }
 
 /**

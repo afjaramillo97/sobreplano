@@ -49,6 +49,42 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("a slow or failing datos.gov.co (SPEC 12)", () => {
+  it("tries once more after a failed request, and uses the second answer", async () => {
+    const fetcher = vi
+      .fn<() => Promise<Response>>()
+      .mockRejectedValueOnce(new DOMException("The operation was aborted due to timeout", "TimeoutError"))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ROWS)));
+    const { rate, log } = await load(fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(rate.cutOff).toBe("2026-11-13");
+    expect(rate).not.toBe(versioned);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("tries once more after an error status", async () => {
+    const fetcher = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ROWS)));
+    await load(fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up after two failed requests, with the last reason", async () => {
+    const fetcher = vi.fn(async () => new Response("busy", { status: 503 }));
+    await expectFallback(fetcher, /answered 503/);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask again when the answer arrives but does not pass", async () => {
+    const fetcher = answering([]);
+    const { rate } = await load(fetcher);
+    expect(rate).toEqual(versioned);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+});
+
 describe("a valid answer", () => {
   it("gives the weighted rates of the latest week, with two decimals", async () => {
     const rate = await fetchReferenceRate({ fetcher: answering(ROWS), today: TODAY });

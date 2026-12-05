@@ -67,7 +67,7 @@ jobs:
         if: steps.kit-checkout.outcome != 'success'
         run: echo "::warning::The kit could not be checked out (KIT_REPO_TOKEN missing or expired); the site uses the fallback icons."
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
       # pnpm at the version pinned in web/package.json (packageManager).

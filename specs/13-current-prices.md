@@ -1,6 +1,6 @@
 # SPEC 13 — Precios vigentes: tipologías y proyectos que la constructora ya no publica
 
-> **Estado:** aprobado
+> **Estado:** implementado (2026-12-06)
 > **Depende de:** SPEC 07, SPEC 08, SPEC 11a a 11d, SPEC 12
 > **Fecha:** 2026-12-06
 > **Objetivo:** Que ni el sitio ni la API ni el asesor presenten como vigente un precio que la constructora dejó de publicar. La regla vive en un solo lugar (la API), no depende de que el scraper corra todos los días y deja el histórico intacto. De paso cierra las observaciones 2 a 4 de la revisión del SPEC 12.
@@ -110,10 +110,10 @@ Un commit por paso, en inglés.
 
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6).
 
-- [ ] `uv run pytest -m "not integration"`, `uv run pytest -m integration`, `ruff check`, `ruff format --check`, `pyright` y `lint-imports` pasan, incluidos los tests nuevos de los pasos 1 y 2.
-- [ ] `export_openapi --check` sin diferencias y el test del contrato de `web/` en verde.
-- [ ] `pnpm --dir web test`, `check`, `rules` y `tokens` pasan; Playwright en verde contra el catálogo ficticio.
-- [ ] En producción, después del despliegue, `GET /api/projects?current_only=true` devuelve un `total` igual a esta consulta en Supabase (solo lectura), y los 7 proyectos de "Por qué existe este spec" salen `not_published` salvo que su constructora los haya vuelto a publicar:
+- [x] `uv run pytest -m "not integration"`, `uv run pytest -m integration`, `ruff check`, `ruff format --check`, `pyright` y `lint-imports` pasan, incluidos los tests nuevos de los pasos 1 y 2.
+- [x] `export_openapi --check` sin diferencias y el test del contrato de `web/` en verde.
+- [x] `pnpm --dir web test`, `check`, `rules` y `tokens` pasan; Playwright en verde contra el catálogo ficticio.
+- [x] En producción, después del despliegue, `GET /api/projects?current_only=true` devuelve un `total` igual a esta consulta en Supabase (solo lectura), y los 7 proyectos de "Por qué existe este spec" salen `not_published` salvo que su constructora los haya vuelto a publicar:
   ```sql
   -- proyectos con al menos una tipología vista desde el corte de su constructora
   with days as (
@@ -133,14 +133,16 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
   join cutoff c on c.developer_id = p.developer_id
   where o.observed_on >= c.cutoff_on;
   ```
-- [ ] `GET /api/projects?max_price=450000000&municipality=sabaneta` no trae Réflex Living (si sigue retirado).
-- [ ] En el sitio publicado: Réflex Living no aparece en `/proyectos/` ni en el mapa; su ficha responde `200` con el aviso y el histórico; el contador del inicio cuenta solo proyectos publicados.
-- [ ] Poblado Central muestra como "desde" su tipología vigente más barata, y sus tipologías retiradas dicen "No publicada desde el …".
-- [ ] Evals del asesor: los dos casos nuevos pasan y el resto no empeora frente a la última corrida guardada.
-- [ ] `curl -sI https://viviendasobreplano.com/api/health` no trae cabeceras `x-amzn-*`.
-- [ ] Con `API_ORIGIN` apuntando a una URL que no responde, en `wrangler dev`, `/api/health` responde `502` con JSON.
-- [ ] `https://www.viviendasobreplano.com/proyectos/` redirige con `301` a `https://viviendasobreplano.com/proyectos/`.
-- [ ] `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` en verde.
+- [x] `GET /api/projects?max_price=450000000&municipality=sabaneta` no trae Réflex Living (si sigue retirado).
+- [x] En el sitio publicado: Réflex Living no aparece en `/proyectos/` ni en el mapa; su ficha responde `200` con el aviso y el histórico; el contador del inicio cuenta solo proyectos publicados.
+- [x] Poblado Central muestra como "desde" su tipología vigente más barata, y sus tipologías retiradas dicen "No publicada desde el …".
+- [x] Evals del asesor: los dos casos nuevos pasan y el resto no empeora frente a la última corrida guardada.
+- [x] `curl -sI https://viviendasobreplano.com/api/health` no trae cabeceras `x-amzn-*`.
+- [x] Con `API_ORIGIN` apuntando a una URL que no responde, en `wrangler dev`, `/api/health` responde `502` con JSON.
+- [x] `https://www.viviendasobreplano.com/proyectos/` redirige con `301` a `https://viviendasobreplano.com/proyectos/`.
+- [x] `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` en verde.
+
+Nota de cierre (2026-12-06): la consulta SQL y la API dieron 33 proyectos vigentes; los 7 proyectos salieron `not_published` (y también Bulevar Verde y Reserva de los Bosques). El primer `deploy-web.yml` del merge construyó el sitio mientras `deploy-api.yml` aún actualizaba la Lambda, con la API sin `status`, y publicó el sitio sin la regla y sin fallar. Un segundo `deploy-web.yml`, lanzado a mano, lo corrigió; los criterios del sitio se verificaron después de ese.
 
 ## Decisiones tomadas y descartadas
 

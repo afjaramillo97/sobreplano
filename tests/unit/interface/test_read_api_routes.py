@@ -107,6 +107,8 @@ def test_detail_matches_the_contract(client: TestClient) -> None:
         "source": "manual",
     }
     assert unit["change_since_first_pct"] == 0.0
+    assert unit["status"] == "current"
+    assert body["status"] == "current"
     assert unit["history"] == [
         {"observed_on": "2026-10-28", "price_cop": 716_500_000, "source": "manual"},
         {"observed_on": "2026-11-03", "price_cop": 716_500_000, "source": "scraper"},
@@ -223,3 +225,31 @@ def test_robots_txt_disallows_everything(client: TestClient) -> None:
     assert response.headers["content-type"].startswith("text/plain")
     assert response.text == "User-agent: *\nDisallow: /\n"
     assert "/robots.txt" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_listing_exposes_the_status_of_projects_and_unit_types(client: TestClient) -> None:
+    [item] = client.get("/projects").json()["items"]
+
+    assert item["status"] == "current"
+    assert [unit["status"] for unit in item["unit_types"]] == ["current"]
+
+
+def test_listing_lists_every_project_unless_current_only(
+    client: TestClient, fake: FakeQuery
+) -> None:
+    client.get("/projects")
+    assert fake.filters == ProjectFilters()
+
+    client.get("/projects", params={"current_only": "true"})
+    assert fake.filters == ProjectFilters(current_only=True)
+
+
+def test_status_is_an_enum_in_the_contract(client: TestClient) -> None:
+    schemas = client.get("/openapi.json").json()["components"]["schemas"]
+
+    assert schemas["PublicationStatus"]["enum"] == ["current", "not_published", "no_price"]
+    for model in ("UnitTypeOut", "ProjectOut", "ProjectDetailOut", "UnitTypeDetailOut"):
+        assert schemas[model]["properties"]["status"] == {
+            "$ref": "#/components/schemas/PublicationStatus"
+        }, model
+        assert "status" in schemas[model]["required"], model

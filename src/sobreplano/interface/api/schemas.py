@@ -16,6 +16,7 @@ from sobreplano.domain.listings import (
     ProjectDetail,
     ProjectListing,
     ProjectPage,
+    PublicationStatus,
     UnitTypeDetail,
     UnitTypeListing,
 )
@@ -61,7 +62,11 @@ class PricePointOut(BaseModel):
 
 
 class UnitTypeOut(BaseModel):
-    """A unit type with its latest and first price; areas are numbers, not strings."""
+    """A unit type with its latest and first price; areas are numbers, not strings.
+
+    status says whether the developer still publishes it: not_published keeps the last
+    price seen, so read it as "last seen on observed_on", never as a current price.
+    """
 
     id: UUID
     name: str
@@ -74,6 +79,7 @@ class UnitTypeOut(BaseModel):
     change_since_first_pct: float | None  # null without prices or with a single day of them
     price_per_m2_cop: int | None
     area_basis: AreaBasis
+    status: PublicationStatus
 
     @classmethod
     def from_domain(cls, unit_type: UnitTypeListing) -> "UnitTypeOut":
@@ -97,6 +103,7 @@ class UnitTypeOut(BaseModel):
             change_since_first_pct=unit_type.change_since_first_pct,
             price_per_m2_cop=unit_type.price_per_m2_cop,
             area_basis=unit_type.area_basis,
+            status=unit_type.status,
         )
 
 
@@ -114,7 +121,11 @@ class UnitTypeDetailOut(UnitTypeOut):
 
 
 class ProjectBase(BaseModel):
-    """Fields shared by the listing and the detail of a project."""
+    """Fields shared by the listing and the detail of a project.
+
+    status is current if one of its unit types is, else not_published if one has a price,
+    else no_price. In the listing it is computed from the unit types it carries.
+    """
 
     id: UUID
     slug: str
@@ -124,6 +135,7 @@ class ProjectBase(BaseModel):
     neighborhood: str | None
     location: LocationOut | None  # null while the developer publishes no map
     source_url: str
+    status: PublicationStatus
 
 
 class ProjectOut(ProjectBase):
@@ -185,6 +197,7 @@ def _project_fields(project: ProjectListing) -> dict[str, Any]:
             else LocationOut(lat=project.location.lat, lon=project.location.lon)
         ),
         "source_url": project.source_url,
+        "status": project.status,
     }
 
 

@@ -26,19 +26,24 @@ def list_projects(
     listing_query: ListingQueryDep,
     municipality: Annotated[Municipality | None, Query()] = None,
     developer: Annotated[str | None, Query(description="Developer slug; unknown gives []")] = None,
-    min_price: Annotated[int | None, Query(gt=0, description="COP, latest price")] = None,
-    max_price: Annotated[int | None, Query(gt=0, description="COP, latest price")] = None,
+    min_price: Annotated[int | None, Query(gt=0, description="COP, current price")] = None,
+    max_price: Annotated[int | None, Query(gt=0, description="COP, current price")] = None,
     min_bedrooms: Annotated[int | None, Query(gt=0)] = None,
     min_area: Annotated[Decimal | None, Query(gt=0, description="m², private else built")] = None,
     max_area: Annotated[Decimal | None, Query(gt=0, description="m², private else built")] = None,
+    current_only: Annotated[
+        bool, Query(description="Only unit types the developer still publishes")
+    ] = False,
     sort: Annotated[ProjectSort, Query()] = ProjectSort.NAME,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
 ) -> ProjectListResponse:
     """Search projects; one unit type must meet every price, bedroom and area filter at once.
 
-    Each project carries only the unit types that meet them. A bad value, an unknown
-    municipality, or a minimum above its maximum gives 422.
+    Each project carries only the unit types that meet them. Price filters and sort=price
+    only count current unit types; current_only also drops the rest, so a project without
+    one is left out. By default every project is listed: the site builds a page for each.
+    A bad value, an unknown municipality, or a minimum above its maximum gives 422.
     """
     try:
         filters = ProjectFilters(
@@ -49,6 +54,7 @@ def list_projects(
             min_bedrooms=min_bedrooms,
             min_area=min_area,
             max_area=max_area,
+            current_only=current_only,
         )
     except DomainValidationError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error

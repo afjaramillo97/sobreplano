@@ -49,6 +49,8 @@ def test_listing_matches_the_contract(
     }
     assert unit["price_per_m2_cop"] == round(716_500_000 / 54.98)
     assert unit["area_basis"] == "private"
+    assert unit["status"] == "current"
+    assert item["status"] == "current"
 
 
 def test_unit_type_without_price_has_null_price_fields(
@@ -61,6 +63,8 @@ def test_unit_type_without_price_has_null_price_fields(
     [unit] = item["unit_types"]
     assert unit["latest_price"] is None
     assert unit["price_per_m2_cop"] is None
+    assert unit["status"] == "no_price"
+    assert item["status"] == "no_price"
 
 
 def test_project_without_location_has_null_location(
@@ -150,3 +154,35 @@ def test_detail_filters_and_developers_end_to_end(
 
     summaries = {item["slug"]: item for item in client.get("/developers").json()}
     assert summaries[developer.slug]["projects"] == 1
+
+
+def test_retired_project_keeps_its_page_and_leaves_current_only(
+    client: TestClient,
+    catalog: SqlCatalogRepository,
+    observations: SqlPriceObservationRepository,
+    developer: Developer,
+) -> None:
+    # The developer observed on 26, 27 and 28 Oct: its cutoff is 26 Oct.
+    retired = add_project(catalog, developer, "Retirado")
+    add_price(observations, add_unit_type(catalog, retired, "Tipo 01"), 25, 300_000_000)
+    current = add_unit_type(catalog, add_project(catalog, developer, "Vigente"), "Tipo 01")
+    for day in (26, 27, 28):
+        add_price(observations, current, day, 400_000_000)
+    params = {"developer": developer.slug}
+
+    everything = client.get("/projects", params=params).json()
+    only_current = client.get("/projects", params={**params, "current_only": "true"}).json()
+    detail = client.get(f"/projects/{retired.slug}")
+
+    assert {item["name"]: item["status"] for item in everything["items"]} == {
+        "Retirado": "not_published",
+        "Vigente": "current",
+    }
+    assert [item["name"] for item in only_current["items"]] == ["Vigente"]
+    assert only_current["total"] == 1
+    assert detail.status_code == 200
+    assert detail.json()["status"] == "not_published"
+    [unit] = detail.json()["unit_types"]
+    assert unit["status"] == "not_published"
+    assert unit["latest_price"]["price_cop"] == 300_000_000
+    assert [point["observed_on"] for point in unit["history"]] == ["2026-10-25"]

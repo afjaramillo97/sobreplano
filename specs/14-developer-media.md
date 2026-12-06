@@ -144,11 +144,15 @@ class MediaOut(BaseModel):
     kind: MediaKind
     url: str
 
-class ProjectOut(ProjectBase):        # :129
-    cover_image_url: str | None       # null sin imágenes, si está retirado (SPEC 13) o con media_allowed = false
+
+class ProjectOut(ProjectBase):  # :129
+    # null sin imágenes, si está retirado (SPEC 13) o con media_allowed = false
+    cover_image_url: str | None
+
 
 class ProjectDetailOut(ProjectBase):  # :142
-    media: list[MediaOut]             # imágenes, luego recorridos, luego videos, cada uno por position
+    # imágenes, luego recorridos, luego videos, cada uno por position
+    media: list[MediaOut]
 ```
 
 Sitio (`web/src/lib/media.ts`):

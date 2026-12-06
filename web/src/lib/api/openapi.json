@@ -302,6 +302,9 @@
             "title": "Source Url",
             "type": "string"
           },
+          "status": {
+            "$ref": "#/components/schemas/PublicationStatus"
+          },
           "unit_types": {
             "items": {
               "$ref": "#/components/schemas/UnitTypeDetailOut"
@@ -319,6 +322,7 @@
           "neighborhood",
           "location",
           "source_url",
+          "status",
           "unit_types"
         ],
         "title": "ProjectDetailOut",
@@ -403,6 +407,9 @@
             "title": "Source Url",
             "type": "string"
           },
+          "status": {
+            "$ref": "#/components/schemas/PublicationStatus"
+          },
           "unit_types": {
             "items": {
               "$ref": "#/components/schemas/UnitTypeOut"
@@ -420,6 +427,7 @@
           "neighborhood",
           "location",
           "source_url",
+          "status",
           "unit_types"
         ],
         "title": "ProjectOut",
@@ -432,6 +440,16 @@
           "price"
         ],
         "title": "ProjectSort",
+        "type": "string"
+      },
+      "PublicationStatus": {
+        "description": "Whether the developer still publishes a unit type's (or project's) price.",
+        "enum": [
+          "current",
+          "not_published",
+          "no_price"
+        ],
+        "title": "PublicationStatus",
         "type": "string"
       },
       "UnitTypeDetailOut": {
@@ -541,6 +559,9 @@
               }
             ],
             "title": "Private Area M2"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PublicationStatus"
           }
         },
         "required": [
@@ -555,13 +576,14 @@
           "change_since_first_pct",
           "price_per_m2_cop",
           "area_basis",
+          "status",
           "history"
         ],
         "title": "UnitTypeDetailOut",
         "type": "object"
       },
       "UnitTypeOut": {
-        "description": "A unit type with its latest and first price; areas are numbers, not strings.",
+        "description": "A unit type with its latest and first price; areas are numbers, not strings.\n\nstatus says whether the developer still publishes it: not_published keeps the last\nprice seen, so read it as \"last seen on observed_on\", never as a current price.",
         "properties": {
           "area_basis": {
             "$ref": "#/components/schemas/AreaBasis"
@@ -660,6 +682,9 @@
               }
             ],
             "title": "Private Area M2"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PublicationStatus"
           }
         },
         "required": [
@@ -673,7 +698,8 @@
           "first_price",
           "change_since_first_pct",
           "price_per_m2_cop",
-          "area_basis"
+          "area_basis",
+          "status"
         ],
         "title": "UnitTypeOut",
         "type": "object"
@@ -885,7 +911,7 @@
     },
     "/projects": {
       "get": {
-        "description": "Search projects; one unit type must meet every price, bedroom and area filter at once.\n\nEach project carries only the unit types that meet them. A bad value, an unknown\nmunicipality, or a minimum above its maximum gives 422.",
+        "description": "Search projects; one unit type must meet every price, bedroom and area filter at once.\n\nEach project carries only the unit types that meet them. Price filters and sort=price\nonly count current unit types; current_only also drops the rest, so a project without\none is left out. By default every project is listed: the site builds a page for each.\nA bad value, an unknown municipality, or a minimum above its maximum gives 422.",
         "operationId": "list_projects_projects_get",
         "parameters": [
           {
@@ -923,7 +949,7 @@
             }
           },
           {
-            "description": "COP, latest price",
+            "description": "COP, current price",
             "in": "query",
             "name": "min_price",
             "required": false,
@@ -937,12 +963,12 @@
                   "type": "null"
                 }
               ],
-              "description": "COP, latest price",
+              "description": "COP, current price",
               "title": "Min Price"
             }
           },
           {
-            "description": "COP, latest price",
+            "description": "COP, current price",
             "in": "query",
             "name": "max_price",
             "required": false,
@@ -956,7 +982,7 @@
                   "type": "null"
                 }
               ],
-              "description": "COP, latest price",
+              "description": "COP, current price",
               "title": "Max Price"
             }
           },
@@ -1019,6 +1045,18 @@
               ],
               "description": "m², private else built",
               "title": "Max Area"
+            }
+          },
+          {
+            "description": "Only unit types the developer still publishes",
+            "in": "query",
+            "name": "current_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only unit types the developer still publishes",
+              "title": "Current Only",
+              "type": "boolean"
             }
           },
           {

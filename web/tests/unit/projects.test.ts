@@ -26,6 +26,8 @@ function unit(
     change_since_first_pct: change,
     price_per_m2_cop: latest ? Math.round(latest[0] / areaM2) : null,
     area_basis: basis,
+    // The API's status; the view keeps its own rule until SPEC 13 step 5 reads this one.
+    status: latest ? "current" : "no_price",
   };
 }
 
@@ -40,6 +42,7 @@ function project(unitTypes: UnitTypeOut[], extra: Partial<ProjectOut> = {}): Pro
     location: { lat: 6.17, lon: -75.59 },
     source_url: "https://example.com/torre-ejemplo",
     unit_types: unitTypes,
+    status: unitTypes.some((u) => u.status === "current") ? "current" : "no_price",
     ...extra,
   };
 }

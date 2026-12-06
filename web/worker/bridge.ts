@@ -28,6 +28,8 @@ const FORWARDED_HEADERS = ["content-type", "accept"] as const;
 // Public and already in the static site; the detail is not here, see cacheControl.
 const CACHED_PATHS = new Set(["/projects", "/developers"]);
 const ALLOWED_METHODS = "GET, HEAD, POST";
+// Lambda and its function URL add request ids and traces: they say what runs behind the edge.
+const AWS_HEADER_PREFIXES = ["x-amzn-", "x-amz-"] as const;
 
 /** The API path of a request path: "/api/projects" -> "/projects". Null when there is none. */
 export function apiPath(pathname: string): string | null {
@@ -92,6 +94,18 @@ export async function verifyTurnstile(
   }
 }
 
+/** The API's response headers without AWS's own (x-amzn-*, x-amz-*), and with our Cache-Control. */
+export function responseHeaders(upstream: Headers, cache: string): Headers {
+  const headers = new Headers();
+  upstream.forEach((value, name) => {
+    if (!AWS_HEADER_PREFIXES.some((prefix) => name.toLowerCase().startsWith(prefix))) {
+      headers.append(name, value);
+    }
+  });
+  headers.set("cache-control", cache);
+  return headers;
+}
+
 function json(status: number, detail: string, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify({ detail }), {
     status,
@@ -119,16 +133,24 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
   }
 
   const head = request.method === "HEAD";
-  const upstream = await fetchFn(`${env.API_ORIGIN}${path}${url.search}`, {
-    // FastAPI answers HEAD with 405 on its GET routes: ask with GET, return only the headers.
-    method: head ? "GET" : request.method,
-    headers: forwardHeaders(request.headers, env.ORIGIN_SECRET, clientIp),
-    body: request.method === "POST" ? request.body : null,
-    redirect: "manual",
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetchFn(`${env.API_ORIGIN}${path}${url.search}`, {
+      // FastAPI answers HEAD with 405 on its GET routes: ask with GET, return only the headers.
+      method: head ? "GET" : request.method,
+      headers: forwardHeaders(request.headers, env.ORIGIN_SECRET, clientIp),
+      body: request.method === "POST" ? request.body : null,
+      redirect: "manual",
+    });
+  } catch {
+    // The function URL did not answer: JSON the site can read, not Cloudflare's 1101 page.
+    return json(502, "upstream unavailable");
+  }
   // The body is passed on as a stream, never read: the advisor's steps arrive as they happen.
-  const headers = new Headers(upstream.headers);
-  headers.set("cache-control", cacheControl(request.method, path, upstream.status));
+  const headers = responseHeaders(
+    upstream.headers,
+    cacheControl(request.method, path, upstream.status),
+  );
   if (head) await upstream.body?.cancel();
   return new Response(head ? null : upstream.body, {
     status: upstream.status,

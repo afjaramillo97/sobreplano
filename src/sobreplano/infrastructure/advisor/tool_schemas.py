@@ -18,6 +18,7 @@ from sobreplano.domain.listings import (
     PricePoint,
     ProjectDetail,
     ProjectListing,
+    PublicationStatus,
     UnitTypeListing,
 )
 
@@ -124,9 +125,10 @@ class DownPaymentPlanArgs(BaseModel):
 
 
 class UnitTypeOut(BaseModel):
-    """A unit type with its latest price."""
+    """A unit type with its latest price; not_published means it is the last one seen."""
 
     name: str
+    status: PublicationStatus
     bedrooms: int | None = None
     bathrooms: int | None = None
     area_m2: float | None = None  # private area if known, else built
@@ -143,6 +145,7 @@ class UnitTypeOut(BaseModel):
         latest = unit.latest_price
         return cls(
             name=unit.name,
+            status=unit.status,
             bedrooms=unit.bedrooms,
             bathrooms=unit.bathrooms,
             area_m2=float(area) if area is not None else None,
@@ -156,10 +159,11 @@ class UnitTypeOut(BaseModel):
 
 
 class ProjectOut(BaseModel):
-    """A project with the unit types that matched."""
+    """A project with the unit types that matched; not_published if none is still published."""
 
     slug: str
     name: str
+    status: PublicationStatus
     developer: str
     municipality: str
     neighborhood: str | None = None
@@ -171,6 +175,7 @@ class ProjectOut(BaseModel):
         return cls(
             slug=project.slug,
             name=project.name,
+            status=project.status,
             developer=project.developer_name,
             municipality=project.municipality.value,
             neighborhood=project.neighborhood,
@@ -243,6 +248,7 @@ class ProjectDetailOut(ProjectOut):
         return cls(
             slug=project.slug,
             name=project.name,
+            status=project.status,
             developer=project.developer_name,
             municipality=project.municipality.value,
             neighborhood=project.neighborhood,
@@ -268,7 +274,7 @@ class ComparisonRowOut(UnitTypeOut):
 
 
 class BestPricePerM2Out(BaseModel):
-    """The unit type with the lowest price per m² among the compared ones."""
+    """The current unit type with the lowest price per m² among the compared ones."""
 
     project_slug: str
     unit_type: str

@@ -1,6 +1,7 @@
 """Unit tests for the advisor's tools over an in-memory ProjectListingQuery."""
 
 import json
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -24,6 +25,7 @@ from sobreplano.domain.listings import (
     ProjectListing,
     ProjectPage,
     ProjectSort,
+    PublicationStatus,
     UnitTypeDetail,
     UnitTypeListing,
     unit_type_status,
@@ -61,6 +63,11 @@ def make_unit(
         status=unit_type_status(latest_price, None),
     )
     return UnitTypeDetail(listing=listing, history=history)
+
+
+def retire(unit: UnitTypeDetail) -> UnitTypeDetail:
+    """The same unit type, as one its developer no longer publishes."""
+    return replace(unit, listing=replace(unit.listing, status=PublicationStatus.NOT_PUBLISHED))
 
 
 def make_detail(slug: str, name: str, units: list[UnitTypeDetail]) -> ProjectDetail:
@@ -174,6 +181,31 @@ def test_search_passes_filters_sort_and_default_limit(
     assert (seen["limit"], seen["offset"]) == (5, 0)
 
 
+def test_search_without_a_name_asks_only_for_current_unit_types(
+    tools: dict[str, BaseTool], query: FakeQuery
+) -> None:
+    call(tools, "search_projects", municipality="sabaneta", max_price=450_000_000)
+    [seen] = query.calls
+    assert seen["filters"] == ProjectFilters(
+        municipality=Municipality.SABANETA, max_price=450_000_000, current_only=True
+    )
+
+
+def test_search_by_name_also_finds_projects_no_longer_published(
+    tools: dict[str, BaseTool], query: FakeQuery
+) -> None:
+    # The test above shows the filters: with a name, current_only stays False.
+    call(tools, "search_projects", name="Réflex")
+    [seen] = query.calls
+    assert seen["filters"].current_only is False
+
+
+def test_search_output_carries_the_status(tools: dict[str, BaseTool]) -> None:
+    [project, _] = call(tools, "search_projects")["projects"]
+    assert project["status"] == "current"
+    assert [unit["status"] for unit in project["unit_types"]] == ["current", "current"]
+
+
 def test_search_output_has_price_date_link_and_no_nulls(tools: dict[str, BaseTool]) -> None:
     result = call(tools, "search_projects", limit=1)
     assert result["total"] == 2
@@ -234,6 +266,47 @@ def test_compare_lists_rows_and_the_lowest_price_per_m2(tools: dict[str, BaseToo
         "price_per_m2_cop": 6_250_000,
     }
     assert "not_found" not in result or result["not_found"] == []
+
+
+def test_compare_never_picks_a_unit_type_no_longer_published(query: FakeQuery) -> None:
+    # Alpha Tipo 2 has the lowest price per m² (6.25M) but is retired: Beta Tipo A (6.6M) wins.
+    tipo_1, tipo_2 = ALPHA.unit_types
+    query.details["alpha"] = make_detail("alpha", "Alpha", [tipo_1, retire(tipo_2)])
+    tools = {tool.name: tool for tool in build_tools(query)}
+
+    result = call(tools, "compare_projects", slugs=["alpha", "beta"])
+
+    assert result["lowest_price_per_m2"] == {
+        "project_slug": "beta",
+        "unit_type": "Tipo A",
+        "price_per_m2_cop": 6_600_000,
+    }
+    assert [row["status"] for row in result["rows"]] == ["current", "not_published", "current"]
+
+
+def test_compare_has_no_best_when_nothing_is_current(query: FakeQuery) -> None:
+    query.details["alpha"] = make_detail("alpha", "Alpha", [retire(u) for u in ALPHA.unit_types])
+    query.details["beta"] = make_detail("beta", "Beta", [retire(u) for u in BETA.unit_types])
+    tools = {tool.name: tool for tool in build_tools(query)}
+
+    result = call(tools, "compare_projects", slugs=["alpha", "beta"])
+
+    assert "lowest_price_per_m2" not in result
+    assert len(result["rows"]) == 3
+
+
+def test_get_project_of_a_retired_project_gives_its_last_price_and_date(
+    query: FakeQuery,
+) -> None:
+    query.details["beta"] = make_detail("beta", "Beta", [retire(u) for u in BETA.unit_types])
+    tools = {tool.name: tool for tool in build_tools(query)}
+
+    project = call(tools, "get_project", slug="beta")["project"]
+
+    assert project["status"] == "not_published"
+    [unit] = project["unit_types"]
+    assert unit["status"] == "not_published"
+    assert (unit["latest_price_cop"], unit["price_observed_on"]) == (330_000_000, "2026-11-03")
 
 
 def test_compare_reports_unknown_slugs(tools: dict[str, BaseTool]) -> None:

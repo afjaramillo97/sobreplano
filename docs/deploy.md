@@ -348,7 +348,7 @@ GitHub Actions 12:37 UTC (7:37 Bogotá) → build from GET /api/projects → wra
 | Maintenance handler | `src/sobreplano/interface/maintenance_handler.py` |
 | Secrets from SSM | `src/sobreplano/interface/ssm_settings.py` (`SSM_PARAMETERS="VARIABLE=/path,…"`) |
 | Infrastructure | `infra/api.tf`, `infra/ecr.tf` (`sobreplano-api`), `infra/alerts.tf` |
-| Worker | `web/worker/`, `web/wrangler.jsonc` |
+| Worker | `web/worker/`, `web/wrangler.jsonc`. It drops the API's `x-amzn-*` and `x-amz-*` headers, and answers `502` `{"detail": "upstream unavailable"}` (`no-store`) when the function URL does not answer, instead of Cloudflare's 1101 page (SPEC 13) |
 | Deploys | `.github/workflows/deploy-api.yml`, `.github/workflows/deploy-web.yml` |
 
 Why one image per target: Lambda Web Adapter is an extension in `/opt/extensions`, which loads in every function that uses the image and cannot be turned off. In the maintenance function it would wait for a web app that never starts. `deploy-api.yml` checks that only the `api` image has it.
@@ -386,7 +386,7 @@ The zone `viviendasobreplano.com` was bought in Cloudflare Registrar on 2026-11-
 | Turnstile widget `sobreplano-asesor` | Hostname `viviendasobreplano.com`, mode **Invisible**, no pre-clearance. Invisible mode requires the privacy policy to link Cloudflare's Turnstile Privacy Addendum (`docs/terms-of-use.md`, item 9) |
 | Rate limiting rule `api-coarse` | `starts_with(http.request.uri.path, "/api/")`, per IP, 20 requests in 10 s, block for 10 s (the free plan allows one rule) |
 | DNS `www` | `AAAA 100::`, proxied: an address that exists only to be redirected |
-| Redirect rule | Template *Redirect from WWW to root*: `https://www.*` → `https://${1}`, 301, **Preserve query string** turned on (the template leaves it off) |
+| Redirect rule | Template *Redirect from WWW to root*: `https://www.*` → `https://${1}`, 301, **Preserve query string** turned on (the template leaves it off). Verified on 2026-12-06 (SPEC 13): `https://www.viviendasobreplano.com/proyectos/?municipio=itagui` answers `301` to `https://viviendasobreplano.com/proyectos/?municipio=itagui`, path and query kept; nothing to change |
 | Apex | Created by `wrangler deploy` from `routes` in `wrangler.jsonc` (custom domain) |
 | Real User Monitoring (Web Analytics) | **Turned off** (Speed → Real User Monitoring → *Desactivar completamente*). New zones come with it on, and it injects `static.cloudflareinsights.com/beacon.min.js` into every HTML page served to a browser (not to `curl`): the CSP blocked it, leaving one violation per page. The change took about 2.5 minutes to reach the edge. SPEC 12 keeps to the edge analytics, without a script |
 | HSTS | On 2026-12-01 with `max-age` of **1 month** (the dashboard offers no shorter value), no `includeSubDomains`, no preload. **From 2026-12-08, raise it to 6 months** (SSL/TLS → Edge Certificates) |
@@ -445,6 +445,8 @@ If the function URL leaks, nothing needs to change: without the secret it answer
 ```bash
 curl -s https://viviendasobreplano.com/api/health                      # {"status":"ok","database":"ok"}
 curl -sI https://viviendasobreplano.com/ | grep -iE 'content-security|nosniff|referrer|permissions|strict-transport'
+curl -sI https://viviendasobreplano.com/api/health | grep -i '^x-amz'      # nothing (SPEC 13)
+curl -sI https://www.viviendasobreplano.com/proyectos/ | grep -iE '^HTTP|^location'   # 301 to the apex, same path
 aws logs tail /aws/lambda/sobreplano-api --since 1h
 aws logs tail /aws/lambda/sobreplano-maintenance --since 1d             # "maintenance rate_limit_windows_deleted=… conversations_deleted=…"
 pnpm --dir web exec wrangler tail sobreplano                            # live Worker logs

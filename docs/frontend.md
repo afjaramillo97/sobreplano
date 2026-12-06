@@ -50,6 +50,30 @@ pnpm --dir web exec wrangler dev --port 8787     # needs a built web/dist
 
 `web/.dev.vars` is git-ignored. `1x0000000000000000000000000000000AA` is Cloudflare's test secret that accepts any token.
 
+## Projects no longer published (SPEC 13)
+
+The site never decides whether a price is current: it maps the API's `status` (`docs/schema.md`,
+publication rule) in `src/lib/projects.ts` (`current`, `not-published`, `no-price`).
+
+- **`listed()`** (`src/lib/catalog.ts`) leaves out the `not-published` projects. It feeds
+  `/proyectos/` (list and map, which share the index written into the page), `/calculadora/` and the
+  home page (`mostRisen` and `catalogStats`: the counter says "proyectos publicados").
+- **The project page stays** (`/proyectos/[slug]`), with the history: a notice under the header,
+  "{Constructora} ya no publica precios de este proyecto. Último precio visto el {fecha}.", and a
+  price card that says "Último precio visto" (`ProjectView.lastSeen`: the cheapest unit type seen on
+  the project's last day) instead of "Desde", without the change and without "¿Me alcanza?". Its
+  unit types read "No publicada desde el …".
+- **The comparison** gets every project, so a saved one that was retired keeps its column: "Desde"
+  says "Ya no se publica", and "Última observación" says "Ya no se publica" with "Último precio visto
+  el …" under it.
+- **The advisor** gets every project too, so its cards (`ProjectCard`, `ProjectPanel`) can say
+  "Ya no se publica" for a retired project it names.
+
+The fictitious catalog keeps one retired project, Portal de los Sauces (Altamira, last seen 3 Oct),
+and one retired unit type inside a current project, the Estudio of Distrito Laureles;
+`tests/unit/catalog.test.ts` and `tests/unit/evals/test_fictitious_catalogs.py` fail if another one
+appears by accident.
+
 ## The search (SPEC 11b)
 
 `/proyectos/` is one island (`web/src/components/search/SearchPage.tsx`, `client:load`). The build hands it every project as a `SearchItem` (`web/src/lib/search.ts`): only what the cards show, never the history. Its server render is the whole catalog without filters, so the page works and is indexed without JavaScript; the filter controls show only with JavaScript.

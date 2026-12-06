@@ -2,7 +2,7 @@
 
 Sobreplano is a portfolio project (AI Engineer): a search engine for new off-plan housing in the Aburrá Valley, Colombia, with a daily price history and an AI advisor. What sets it apart from the portals: how much each project has risen since its first observed price.
 
-**Status:** SPECs 01–11e are in `main`; SPEC 12 put Sobreplano live at https://viviendasobreplano.com: two developers scraped daily in AWS, the read API and the advisor (LangGraph) on Lambda behind a Cloudflare Worker, and the site in `web/` (search with map, project pages, `/asesor/`, calculator, comparison) rebuilt every morning. The spec list is the history: `specs/`.
+**Status:** SPECs 01–11e are in `main`; SPEC 12 put Sobreplano live at https://viviendasobreplano.com: two developers scraped daily in AWS, the read API and the advisor (LangGraph) on Lambda behind a Cloudflare Worker, and the site in `web/` (search with map, project pages, `/asesor/`, calculator, comparison) rebuilt every morning. SPEC 13 stops showing as current a price the developer no longer publishes: the API gives each project and unit type a `status`, and a retired project keeps its page with its history. The spec list is the history: `specs/`.
 
 **Budget:** about 20 USD a month in total. Check the cost before proposing any service.
 

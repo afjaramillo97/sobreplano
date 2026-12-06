@@ -107,8 +107,10 @@ export interface paths {
          * List Projects
          * @description Search projects; one unit type must meet every price, bedroom and area filter at once.
          *
-         *     Each project carries only the unit types that meet them. A bad value, an unknown
-         *     municipality, or a minimum above its maximum gives 422.
+         *     Each project carries only the unit types that meet them. Price filters and sort=price
+         *     only count current unit types; current_only also drops the rest, so a project without
+         *     one is left out. By default every project is listed: the site builds a page for each.
+         *     A bad value, an unknown municipality, or a minimum above its maximum gives 422.
          */
         get: operations["list_projects_projects_get"];
         put?: never;
@@ -292,6 +294,7 @@ export interface components {
             slug: string;
             /** Source Url */
             source_url: string;
+            status: components["schemas"]["PublicationStatus"];
             /** Unit Types */
             unit_types: components["schemas"]["UnitTypeDetailOut"][];
         };
@@ -330,6 +333,7 @@ export interface components {
             slug: string;
             /** Source Url */
             source_url: string;
+            status: components["schemas"]["PublicationStatus"];
             /** Unit Types */
             unit_types: components["schemas"]["UnitTypeOut"][];
         };
@@ -339,6 +343,12 @@ export interface components {
          * @enum {string}
          */
         ProjectSort: "name" | "price";
+        /**
+         * PublicationStatus
+         * @description Whether the developer still publishes a unit type's (or project's) price.
+         * @enum {string}
+         */
+        PublicationStatus: "current" | "not_published" | "no_price";
         /**
          * UnitTypeDetailOut
          * @description A unit type with its whole price history, oldest first.
@@ -368,10 +378,14 @@ export interface components {
             price_per_m2_cop: number | null;
             /** Private Area M2 */
             private_area_m2: number | null;
+            status: components["schemas"]["PublicationStatus"];
         };
         /**
          * UnitTypeOut
          * @description A unit type with its latest and first price; areas are numbers, not strings.
+         *
+         *     status says whether the developer still publishes it: not_published keeps the last
+         *     price seen, so read it as "last seen on observed_on", never as a current price.
          */
         UnitTypeOut: {
             area_basis: components["schemas"]["AreaBasis"];
@@ -396,6 +410,7 @@ export interface components {
             price_per_m2_cop: number | null;
             /** Private Area M2 */
             private_area_m2: number | null;
+            status: components["schemas"]["PublicationStatus"];
         };
         /** ValidationError */
         ValidationError: {
@@ -540,15 +555,17 @@ export interface operations {
                 municipality?: components["schemas"]["Municipality"] | null;
                 /** @description Developer slug; unknown gives [] */
                 developer?: string | null;
-                /** @description COP, latest price */
+                /** @description COP, current price */
                 min_price?: number | null;
-                /** @description COP, latest price */
+                /** @description COP, current price */
                 max_price?: number | null;
                 min_bedrooms?: number | null;
                 /** @description m², private else built */
                 min_area?: number | string | null;
                 /** @description m², private else built */
                 max_area?: number | string | null;
+                /** @description Only unit types the developer still publishes */
+                current_only?: boolean;
                 sort?: components["schemas"]["ProjectSort"];
                 limit?: number;
                 offset?: number;

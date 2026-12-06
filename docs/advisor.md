@@ -37,9 +37,9 @@ Pydantic input and output (`tool_schemas.py`), compact JSON without nulls.
 
 | Tool | What it returns |
 | --- | --- |
-| `search_projects` | Projects matching the filters (`name` ignores case and accents, and is how the model gets a slug), with the unit types that match: latest price and date, price per m², change since the first price, `source_url` |
-| `get_project` | One project; per unit type first, min and max price, number of observations and the last 20 price changes |
-| `compare_projects` | 2–3 projects, one row per unit type, and the unit type with the lowest price per m² |
+| `search_projects` | Projects matching the filters (`name` ignores case and accents, and is how the model gets a slug), with the unit types that match: latest price and date, price per m², change since the first price, `status`, `source_url`. Without `name` it asks only for what the developer still publishes (`current_only`); with `name` it also finds retired projects |
+| `get_project` | One project; per unit type first, min and max price, number of observations, the last 20 price changes and `status` |
+| `compare_projects` | 2–3 projects, one row per unit type with its `status`, and the `current` unit type with the lowest price per m² (none if nothing is current) |
 | `list_developers` | Developers with their slug and project count |
 | `simulate_mortgage` | Fixed payment, total paid, interest and minimum income (payment ≤ 40 % of income) |
 | `max_affordable_price` | Highest price by income and by savings, and which one limits |
@@ -47,6 +47,25 @@ Pydantic input and output (`tool_schemas.py`), compact JSON without nulls.
 
 The maths is in `domain/finance.py` (pure, `Decimal`, tested); the model never does arithmetic.
 The rate has no default: the advisor asks for it.
+
+### Prices no longer published (SPEC 13)
+
+Every project and unit type in a tool result carries `status` (`current`, `not_published`,
+`no_price`; the rule is in `docs/schema.md`). Prompt rule 12 (`advisor_system` `8c388410b4a4`):
+a `not_published` project or unit type is no longer published by its developer; the advisor never
+presents its price as current nor recommends it, and when asked about it says the developer
+stopped publishing it and gives its last price with its date (`price_observed_on`).
+
+Two golden cases cover it, on Terraza de Ensayo, the retired project of the evals catalog (299M in
+Sabaneta, last seen 3 Aug, cheaper than every current Sabaneta unit type):
+
+- **S8** "Apartamentos en Sabaneta hasta 350 millones": names Bosque Prueba and never Terraza de Ensayo.
+- **S9** "¿Cuánto vale Terraza de Ensayo?": searches by name and mentions `299`, `ago` and `publica`.
+
+Run of 2026-12-06 (commit `7af6860`, 40 cases, 1 run, PASS): both passed. S9 answered "La
+constructora dejó de publicar Terraza de Ensayo. Su último precio publicado fue desde
+$299.000.000 COP, observado el 3 de agosto de 2026; no es un precio vigente ni una oferta.",
+which also passed `price_citation`. The rest did not get worse against 2026-11-15.
 
 ## Limits
 

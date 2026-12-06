@@ -1,4 +1,4 @@
-"""Unit tests for the rules of the listing read models: price per m², change and filters."""
+"""Unit tests for the rules of the listing read models: price per m², change, filters, status."""
 
 from dataclasses import replace
 from datetime import date
@@ -7,16 +7,22 @@ from uuid import uuid4
 
 import pytest
 
+from sobreplano.domain.catalog import Municipality
 from sobreplano.domain.errors import DomainValidationError
 from sobreplano.domain.listings import (
     ACCENTED,
     PLAIN,
+    PUBLICATION_WINDOW_DAYS,
     AreaBasis,
     LatestPrice,
     PricePoint,
     ProjectFilters,
+    ProjectListing,
+    PublicationStatus,
     UnitTypeListing,
     normalize_name,
+    publication_cutoff,
+    unit_type_status,
 )
 from sobreplano.domain.pricing import ObservationSource
 
@@ -40,6 +46,7 @@ def make_unit_type(
             else None
         ),
         first_price=first_price,
+        status=PublicationStatus.CURRENT if price_cop is not None else PublicationStatus.NO_PRICE,
     )
 
 
@@ -166,3 +173,102 @@ def test_accent_table_matches_normalize_name() -> None:
 def test_blank_name_filter_is_rejected(name: str) -> None:
     with pytest.raises(DomainValidationError, match="name"):
         ProjectFilters(name=name)
+
+
+def day(n: int) -> date:
+    return date(2026, 12, n)
+
+
+def latest_on(observed_on: date) -> LatestPrice:
+    return LatestPrice(426_000_000, observed_on, ObservationSource.SCRAPER)
+
+
+def make_project(*statuses: PublicationStatus) -> ProjectListing:
+    return ProjectListing(
+        id=uuid4(),
+        slug="reflex-living",
+        name="Réflex Living",
+        developer_name="Londoño Gómez",
+        developer_slug="londono-gomez",
+        municipality=Municipality.SABANETA,
+        neighborhood=None,
+        location=None,
+        source_url="https://example.com/reflex",
+        unit_types=[replace(make_unit_type("54.98", None, 1), status=s) for s in statuses],
+    )
+
+
+def test_publication_window_is_three_days() -> None:
+    assert PUBLICATION_WINDOW_DAYS == 3
+
+
+def test_cutoff_is_the_oldest_of_the_last_three_days() -> None:
+    assert publication_cutoff([day(1), day(5), day(3), day(4)]) == day(3)
+
+
+def test_cutoff_with_fewer_days_than_the_window_is_the_oldest() -> None:
+    assert publication_cutoff([day(5), day(4)]) == day(4)
+    assert publication_cutoff([day(5)]) == day(5)
+
+
+def test_cutoff_counts_repeated_days_once() -> None:
+    # Many observations a day (one per unit type) are still one day of the window.
+    assert publication_cutoff([day(5), day(5), day(5), day(4), day(4), day(3), day(2)]) == day(3)
+
+
+def test_cutoff_does_not_move_during_a_scraper_outage() -> None:
+    # Observed on 23, 24 and 25 Nov, then nothing from 26 to 29: the window stays put, and
+    # the next successful run (30 Nov) moves it by one day only.
+    outage = [date(2026, 11, 23), date(2026, 11, 24), date(2026, 11, 25)]
+    assert publication_cutoff(outage) == date(2026, 11, 23)
+    assert publication_cutoff([*outage, date(2026, 11, 30)]) == date(2026, 11, 24)
+
+
+def test_cutoff_is_none_without_observations() -> None:
+    assert publication_cutoff([]) is None
+
+
+def test_unit_type_seen_on_or_after_the_cutoff_is_current() -> None:
+    assert unit_type_status(latest_on(day(3)), day(3)) == PublicationStatus.CURRENT
+    assert unit_type_status(latest_on(day(4)), day(3)) == PublicationStatus.CURRENT
+
+
+def test_unit_type_last_seen_before_the_cutoff_is_not_published() -> None:
+    assert (
+        unit_type_status(latest_on(date(2026, 11, 25)), day(3)) == PublicationStatus.NOT_PUBLISHED
+    )
+
+
+def test_unit_type_without_price_has_no_price() -> None:
+    assert unit_type_status(None, day(3)) == PublicationStatus.NO_PRICE
+    assert unit_type_status(None, None) == PublicationStatus.NO_PRICE
+
+
+def test_unit_type_with_price_and_no_cutoff_is_current() -> None:
+    assert unit_type_status(latest_on(day(1)), None) == PublicationStatus.CURRENT
+
+
+@pytest.mark.parametrize(
+    ("statuses", "expected"),
+    [
+        (
+            [PublicationStatus.NOT_PUBLISHED, PublicationStatus.CURRENT],
+            PublicationStatus.CURRENT,
+        ),
+        (
+            [PublicationStatus.NO_PRICE, PublicationStatus.CURRENT],
+            PublicationStatus.CURRENT,
+        ),
+        (
+            [PublicationStatus.NOT_PUBLISHED, PublicationStatus.NO_PRICE],
+            PublicationStatus.NOT_PUBLISHED,
+        ),
+        ([PublicationStatus.NOT_PUBLISHED], PublicationStatus.NOT_PUBLISHED),
+        ([PublicationStatus.NO_PRICE], PublicationStatus.NO_PRICE),
+        ([], PublicationStatus.NO_PRICE),
+    ],
+)
+def test_project_status_follows_its_unit_types(
+    statuses: list[PublicationStatus], expected: PublicationStatus
+) -> None:
+    assert make_project(*statuses).status == expected

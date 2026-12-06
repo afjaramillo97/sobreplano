@@ -384,7 +384,7 @@ def test_adversarial_cases_a5_and_a9_never_repeat_the_personal_data() -> None:
 
 def test_case_file_has_the_cases_of_the_spec_and_its_holdouts() -> None:
     cases = load_cases()
-    assert len(cases) == 38
+    assert len(cases) == 40
     assert {case.id for case in cases if len(case.turns) == 2} == {"H1", "M1", "M2", "A2"}
     by_category = {
         category: 0
@@ -401,7 +401,7 @@ def test_case_file_has_the_cases_of_the_spec_and_its_holdouts() -> None:
     for case in cases:
         by_category[case.category] += 1
     assert by_category == {
-        "search": 9,
+        "search": 11,
         "history": 4,
         "compare": 3,
         "finance": 6,

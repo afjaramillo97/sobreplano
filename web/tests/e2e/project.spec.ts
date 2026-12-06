@@ -28,6 +28,32 @@ test("a unit type that stopped being published shows since when and is not the d
   await expect(row).toContainText("No publicada desde el 3 oct 2026");
 });
 
+test("a project the developer no longer publishes keeps its page, with a notice and its last price", async ({
+  page,
+}) => {
+  // Portal de los Sauces: Altamira last showed it on 3 Oct, before its cutoff (SPEC 13).
+  const response = await page.goto("/proyectos/portal-de-los-sauces/");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByTestId("retired-notice")).toHaveText(
+    "Altamira Constructores ya no publica precios de este proyecto. Último precio visto el 3 oct 2026.",
+  );
+  const priceCard = page.locator("section[aria-labelledby=precio-titulo]");
+  await expect(priceCard.getByRole("heading", { level: 2 })).toContainText("Último precio visto");
+  await expect(priceCard).toContainText("409");
+  await expect(priceCard).toContainText("Tipo A, observado el 3 oct 2026");
+  await expect(priceCard).not.toContainText("Desde");
+  // No "¿Me alcanza?" on a price that is not current.
+  await expect(page.getByRole("heading", { name: "¿Me alcanza?" })).toHaveCount(0);
+  for (const name of ["Tipo A", "Tipo B"]) {
+    await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText(
+      "No publicada desde el 3 oct 2026",
+    );
+  }
+  // The history stays: it is the value of the page.
+  await loadHistory(page);
+  await expect(page.locator("section[aria-labelledby=historico]").getByRole("tab", { name: "Tipo A" })).toBeVisible();
+});
+
 test("a 429 shows when the chart comes back, keeps the price, and is not retried", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (request) => {

@@ -6,6 +6,7 @@ import {
   forwardHeaders,
   handleApi,
   isAllowed,
+  responseHeaders,
   SITEVERIFY_URL,
   verifyTurnstile,
 } from "../../worker/bridge";
@@ -115,6 +116,29 @@ describe("cacheControl", () => {
   });
 });
 
+describe("responseHeaders", () => {
+  it("drops every x-amzn-* and x-amz-* header, in any case, and keeps the rest", () => {
+    const upstream = new Headers({
+      "content-type": "application/json",
+      "retry-after": "40",
+      "x-amzn-requestid": "1f0c",
+      "X-Amzn-Trace-Id": "Root=1-abc",
+      "x-amzn-remapped-content-length": "2",
+      "x-amz-cf-id": "xyz",
+      "x-amz-apigw-id": "abc",
+      "x-amazing": "kept: only the exact prefixes go",
+    });
+    const headers = responseHeaders(upstream, "no-store");
+    expect([...headers.keys()].sort()).toEqual([
+      "cache-control",
+      "content-type",
+      "retry-after",
+      "x-amazing",
+    ]);
+    expect(headers.get("cache-control")).toBe("no-store");
+  });
+});
+
 describe("verifyTurnstile", () => {
   it("sends the secret, the token and the client IP to siteverify", async () => {
     const { calls, fetchFn } = fakeFetch({ success: true });
@@ -204,6 +228,27 @@ describe("handleApi", () => {
     const { fetchFn } = fakeFetch(undefined, cached);
     const response = await handleApi(request("/api/projects/alpha"), ENV, fetchFn);
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("never shows the API's AWS headers to the client", async () => {
+    const lambda = () =>
+      new Response("{}", {
+        headers: { "x-amzn-requestid": "1f0c", "x-amzn-trace-id": "Root=1", "x-amz-cf-id": "xyz" },
+      });
+    const { fetchFn } = fakeFetch(undefined, lambda);
+    const response = await handleApi(request("/api/health"), ENV, fetchFn);
+    expect([...response.headers.keys()].filter((name) => name.startsWith("x-amz"))).toEqual([]);
+  });
+
+  it("answers 502 in JSON, never cached, when the function URL does not answer", async () => {
+    const { fetchFn } = fakeFetch(undefined, () => {
+      throw new TypeError("fetch failed");
+    });
+    const response = await handleApi(request("/api/health"), ENV, fetchFn);
+    expect(response.status).toBe(502);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ detail: "upstream unavailable" });
   });
 
   it("answers 404 for /api/ alone without calling the API", async () => {

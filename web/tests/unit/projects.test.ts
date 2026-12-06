@@ -1,13 +1,26 @@
 import { describe, expect, it } from "vitest";
-import type { ProjectDetailOut, ProjectOut, UnitTypeOut } from "../../src/lib/api/client";
+import type {
+  ProjectDetailOut,
+  ProjectOut,
+  PublicationStatus,
+  UnitTypeOut,
+} from "../../src/lib/api/client";
 import { MUNICIPALITY_NAMES, toProjectView, toUnitTypeView } from "../../src/lib/projects";
 
 let ids = 0;
 
-/** A unit type priced on `latest` (and first priced on `first`), or unpriced without them. */
+/**
+ * A unit type priced on `latest` (and first priced on `first`), or unpriced without them. Its
+ * status is the API's (SPEC 13): current with a price, no_price without, unless given.
+ */
 function unit(
   name: string,
-  prices: { latest?: [number, string]; first?: [number, string]; change?: number } = {},
+  prices: {
+    latest?: [number, string];
+    first?: [number, string];
+    change?: number;
+    status?: PublicationStatus;
+  } = {},
   area: { private?: number; built?: number } = { private: 60 },
 ): UnitTypeOut {
   ids += 1;
@@ -26,7 +39,18 @@ function unit(
     change_since_first_pct: change,
     price_per_m2_cop: latest ? Math.round(latest[0] / areaM2) : null,
     area_basis: basis,
+    status: prices.status ?? (latest ? "current" : "no_price"),
   };
+}
+
+/** A retired unit type: the API says its developer stopped publishing it. */
+const retired = (name: string, latest: [number, string], extra: { change?: number; first?: [number, string] } = {}) =>
+  unit(name, { latest, status: "not_published", ...extra });
+
+/** The project's status by the API's rule, from its unit types. */
+function projectStatus(unitTypes: UnitTypeOut[]): PublicationStatus {
+  if (unitTypes.some((u) => u.status === "current")) return "current";
+  return unitTypes.some((u) => u.status === "not_published") ? "not_published" : "no_price";
 }
 
 function project(unitTypes: UnitTypeOut[], extra: Partial<ProjectOut> = {}): ProjectOut {
@@ -40,6 +64,7 @@ function project(unitTypes: UnitTypeOut[], extra: Partial<ProjectOut> = {}): Pro
     location: { lat: 6.17, lon: -75.59 },
     source_url: "https://example.com/torre-ejemplo",
     unit_types: unitTypes,
+    status: projectStatus(unitTypes),
     ...extra,
   };
 }
@@ -48,38 +73,48 @@ const TODAY = "2026-11-02";
 const BEFORE = "2026-10-20";
 
 describe("unit type status", () => {
-  it("is current when observed on the project's latest day", () => {
-    const view = toUnitTypeView(unit("Tipo A", { latest: [400_000_000, TODAY] }), TODAY);
+  it("is current when the API says so", () => {
+    const view = toUnitTypeView(unit("Tipo A", { latest: [400_000_000, TODAY] }));
     expect(view.status).toBe("current");
     expect(view.priceCop).toBe(400_000_000);
+    expect(view.lastPriceCop).toBe(400_000_000);
     expect(view.pricePerM2Cop).toBe(6_666_667);
     expect(view.observedOn).toBe(TODAY);
   });
 
+  it("takes the API's status, not the dates: a price inside the window stays current", () => {
+    // The developer's window may reach back past the project's own last day (SPEC 13): a unit
+    // type missed by one run is still current, and the site must not flip it.
+    const view = toUnitTypeView(unit("Tipo A", { latest: [400_000_000, BEFORE] }));
+    expect(view.status).toBe("current");
+    expect(view.priceCop).toBe(400_000_000);
+  });
+
   it("keeps both areas as the API reports them", () => {
-    const both = toUnitTypeView(unit("A", {}, { private: 58.5, built: 64 }), TODAY);
+    const both = toUnitTypeView(unit("A", {}, { private: 58.5, built: 64 }));
     expect(both).toMatchObject({ privateAreaM2: 58.5, builtAreaM2: 64 });
-    const builtOnly = toUnitTypeView(unit("B", {}, { built: 64 }), TODAY);
+    const builtOnly = toUnitTypeView(unit("B", {}, { built: 64 }));
     expect(builtOnly).toMatchObject({ privateAreaM2: null, builtAreaM2: 64 });
   });
 
-  it("is not-published when last seen before that day, and loses its current price", () => {
+  it("is not-published when the API says so, and loses its current price but not its last one", () => {
     const view = toUnitTypeView(
-      unit("Tipo B", { latest: [380_000_000, BEFORE], first: [350_000_000, "2026-09-01"], change: 8.6 }),
-      TODAY,
+      retired("Tipo B", [380_000_000, BEFORE], { first: [350_000_000, "2026-09-01"], change: 8.6 }),
     );
     expect(view.status).toBe("not-published");
     expect(view.priceCop).toBeNull();
     expect(view.pricePerM2Cop).toBeNull();
+    expect(view.lastPriceCop).toBe(380_000_000);
     expect(view.observedOn).toBe(BEFORE); // "No publicada desde el 20 oct 2026"
     expect(view.changePct).toBe(8.6); // as the API gives it
     expect(view.firstPrice).toEqual({ priceCop: 350_000_000, observedOn: "2026-09-01" });
   });
 
   it("is no-price when it never had one", () => {
-    const view = toUnitTypeView(unit("Tipo C"), TODAY);
+    const view = toUnitTypeView(unit("Tipo C"));
     expect(view.status).toBe("no-price");
     expect(view.priceCop).toBeNull();
+    expect(view.lastPriceCop).toBeNull();
     expect(view.observedOn).toBeNull();
     expect(view.firstPrice).toBeNull();
   });
@@ -87,17 +122,17 @@ describe("unit type status", () => {
 
 describe("areas", () => {
   it("prefers the private area", () => {
-    const view = toUnitTypeView(unit("A", {}, { private: 58.5, built: 64 }), TODAY);
+    const view = toUnitTypeView(unit("A", {}, { private: 58.5, built: 64 }));
     expect(view).toMatchObject({ areaM2: 58.5, areaBasis: "private" });
   });
 
   it("falls back to the built area, and says so", () => {
-    const view = toUnitTypeView(unit("A", { latest: [300_000_000, TODAY] }, { built: 64 }), TODAY);
+    const view = toUnitTypeView(unit("A", { latest: [300_000_000, TODAY] }, { built: 64 }));
     expect(view).toMatchObject({ areaM2: 64, areaBasis: "built", pricePerM2Cop: 4_687_500 });
   });
 
   it("refuses a unit type without any area", () => {
-    expect(() => toUnitTypeView(unit("Sin área", {}, {}), TODAY)).toThrow(/has no area/);
+    expect(() => toUnitTypeView(unit("Sin área", {}, {}))).toThrow(/has no area/);
   });
 });
 
@@ -118,18 +153,18 @@ describe("desde", () => {
 
   it("ignores a cheaper unit type that stopped being published", () => {
     const view = toProjectView(
-      project([
-        unit("Agotada", { latest: [300_000_000, BEFORE] }),
-        unit("Vigente", { latest: [410_000_000, TODAY] }),
-      ]),
+      project([retired("Agotada", [300_000_000, BEFORE]), unit("Vigente", { latest: [410_000_000, TODAY] })]),
     );
+    expect(view.status).toBe("current");
     expect(view.from?.name).toBe("Vigente");
+    expect(view.lastSeen).toBeNull();
   });
 
   it("is null when nothing is current: the card says 'Sin precio publicado'", () => {
     expect(toProjectView(project([unit("Sin precio")])).from).toBeNull();
     expect(toProjectView(project([])).from).toBeNull();
     expect(toProjectView(project([])).lastObservedOn).toBeNull();
+    expect(toProjectView(project([])).status).toBe("no-price");
   });
 
   it("breaks a price tie by name", () => {
@@ -140,13 +175,39 @@ describe("desde", () => {
   });
 });
 
+describe("a project the developer no longer publishes", () => {
+  it("takes its status from the API and has no desde", () => {
+    const view = toProjectView(
+      project([retired("Tipo A", [409_000_000, BEFORE]), retired("Tipo B", [512_000_000, BEFORE])]),
+    );
+    expect(view.status).toBe("not-published");
+    expect(view.from).toBeNull();
+    expect(view.lastObservedOn).toBe(BEFORE);
+  });
+
+  it("shows as its last price the cheapest unit type seen on its last day", () => {
+    const view = toProjectView(
+      project([
+        retired("Tipo B", [512_000_000, BEFORE]),
+        retired("Tipo A", [409_000_000, BEFORE]),
+        // Cheaper, but seen earlier still: not the project's last price.
+        retired("Estudio", [300_000_000, "2026-09-01"]),
+        unit("Penthouse"),
+      ]),
+    );
+    expect(view.lastSeen?.name).toBe("Tipo A");
+    expect(view.lastSeen?.lastPriceCop).toBe(409_000_000);
+    expect(view.lastSeen?.observedOn).toBe(BEFORE);
+  });
+});
+
 describe("unit type order", () => {
   it("puts current ones first by price, then the rest by name", () => {
     const view = toProjectView(
       project([
         unit("Tipo 10"),
         unit("Penthouse", { latest: [900_000_000, TODAY] }),
-        unit("Tipo 2", { latest: [250_000_000, BEFORE] }),
+        retired("Tipo 2", [250_000_000, BEFORE]),
         unit("Estudio", { latest: [310_000_000, TODAY] }),
         unit("Tipo 1"),
       ]),

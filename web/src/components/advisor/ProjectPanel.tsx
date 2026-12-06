@@ -113,6 +113,8 @@ function ProjectInContext({
                 {project.lastObservedOn && ` · ${formatDate(project.lastObservedOn)}`}
               </span>
             </span>
+          ) : project.status === "not-published" ? (
+            "Ya no se publica"
           ) : (
             "Sin precio publicado"
           )}

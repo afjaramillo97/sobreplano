@@ -1,6 +1,7 @@
 """Read models for project listings: prices, price history and filters of the read API."""
 
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -19,6 +20,40 @@ class LatestPrice:
     price_cop: int
     observed_on: date
     source: ObservationSource
+
+
+# How many of a developer's latest days with observations make up its publication window.
+PUBLICATION_WINDOW_DAYS = 3
+
+
+class PublicationStatus(StrEnum):
+    """Whether the developer still publishes a unit type's (or project's) price."""
+
+    CURRENT = "current"
+    NOT_PUBLISHED = "not_published"
+    NO_PRICE = "no_price"
+
+
+def publication_cutoff(days: Iterable[date]) -> date | None:
+    """The oldest day of a developer's publication window, or None without observations.
+
+    The window is the developer's PUBLICATION_WINDOW_DAYS most recent distinct days with at
+    least one price observation; with fewer days, the cutoff is the oldest of them. Days
+    without observations (a scraper outage) do not count, so they never age a price.
+    """
+    distinct = sorted(set(days), reverse=True)
+    if not distinct:
+        return None
+    return distinct[min(len(distinct), PUBLICATION_WINDOW_DAYS) - 1]
+
+
+def unit_type_status(latest: LatestPrice | None, cutoff: date | None) -> PublicationStatus:
+    """NO_PRICE without a price; CURRENT if seen on or after the cutoff, or with no cutoff."""
+    if latest is None:
+        return PublicationStatus.NO_PRICE
+    if cutoff is None or latest.observed_on >= cutoff:
+        return PublicationStatus.CURRENT
+    return PublicationStatus.NOT_PUBLISHED
 
 
 @dataclass(frozen=True)
@@ -49,6 +84,7 @@ class UnitTypeListing:
     bathrooms: int | None
     latest_price: LatestPrice | None
     first_price: PricePoint | None  # first observation; None when there are no prices
+    status: PublicationStatus  # see unit_type_status
 
     @property
     def area_basis(self) -> AreaBasis:
@@ -110,6 +146,19 @@ class ProjectListing:
     source_url: str
     unit_types: list[UnitTypeListing]
 
+    @property
+    def status(self) -> PublicationStatus:
+        """CURRENT if a unit type is current, else NOT_PUBLISHED if one has a price, else NO_PRICE.
+
+        Computed from the unit types this listing carries, which a filter may have narrowed.
+        """
+        statuses = {unit_type.status for unit_type in self.unit_types}
+        if PublicationStatus.CURRENT in statuses:
+            return PublicationStatus.CURRENT
+        if PublicationStatus.NOT_PUBLISHED in statuses:
+            return PublicationStatus.NOT_PUBLISHED
+        return PublicationStatus.NO_PRICE
+
 
 @dataclass(frozen=True)
 class ProjectPage:
@@ -159,6 +208,8 @@ class ProjectFilters:
     name matches any project whose name contains it, ignoring case and accents.
     Price and area apply to the latest price and the base area (private if known, else built)
     of a unit type; a project matches when one unit type meets all of them at once.
+    Price filters only count CURRENT unit types (see unit_type_status), and current_only
+    keeps only CURRENT ones, so a project with none is left out.
 
     Raises:
         DomainValidationError: if a number is not > 0, a minimum is above its maximum, or
@@ -173,6 +224,7 @@ class ProjectFilters:
     min_bedrooms: int | None = None
     min_area: Decimal | None = None
     max_area: Decimal | None = None
+    current_only: bool = False
 
     def __post_init__(self) -> None:
         if self.name is not None and not self.name.strip():

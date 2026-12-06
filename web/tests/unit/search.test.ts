@@ -48,6 +48,7 @@ function item(name: string, units: SearchUnit[], extra: Partial<SearchItem> = {}
     municipality: "medellin" as const,
     neighborhood: null,
     location: { lat: 6.2, lon: -75.6 },
+    status: units.length > 0 ? ("current" as const) : ("no-price" as const),
     lastObservedOn: units.length > 0 ? "2026-11-02" : null,
     units: [...units].sort((a, b) => a.priceCop - b.priceCop),
     ...extra,
@@ -77,6 +78,7 @@ describe("toSearchItem", () => {
     privateAreaM2: 50,
     builtAreaM2: null,
     priceCop,
+    lastPriceCop: priceCop,
     pricePerM2Cop: 1,
     observedOn: "2026-11-02",
     firstPrice: { priceCop, observedOn: "2026-07-01" },
@@ -92,8 +94,10 @@ describe("toSearchItem", () => {
     neighborhood: "San Antonio de Prado",
     location: null,
     sourceUrl: "https://example.com",
+    status: "current",
     lastObservedOn: "2026-11-02",
     from: null,
+    lastSeen: null,
     unitTypes: [
       current("Tipo B", 400),
       current("Tipo A", 300),
@@ -114,6 +118,11 @@ describe("toSearchItem", () => {
       priceCop: 300,
       changePct: 4.2,
     });
+  });
+
+  it("carries the project's status from the API", () => {
+    expect(toSearchItem(project).status).toBe("current");
+    expect(toSearchItem({ ...project, status: "not-published" }).status).toBe("not-published");
   });
 
   it("indexes name, neighborhood, municipality and developer without accents", () => {

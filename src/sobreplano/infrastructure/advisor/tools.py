@@ -14,7 +14,7 @@ from sobreplano.domain.finance import (
     max_affordable_price,
     simulate_mortgage,
 )
-from sobreplano.domain.listings import ProjectFilters, ProjectSort
+from sobreplano.domain.listings import ProjectFilters, ProjectSort, PublicationStatus
 from sobreplano.domain.ports import ProjectListingQuery
 from sobreplano.infrastructure.advisor.tool_schemas import (
     DEFAULT_SEARCH_LIMIT,
@@ -48,7 +48,8 @@ SEARCH_DESCRIPTION = (
     "Prices are in COP and are published 'from' prices. Returns the total number of matches "
     "and, per project, the unit types that meet the filters with their latest price and "
     "its observation date, price per m² and the change since the first observed price, as a "
-    "percentage and in pesos."
+    "percentage and in pesos. Without a name, only what the developer still publishes is "
+    "returned; with a name, also what it no longer publishes, with status not_published."
 )
 GET_PROJECT_DESCRIPTION = (
     "Get one project by slug with, per unit type, the first, minimum and maximum observed "
@@ -58,7 +59,8 @@ GET_PROJECT_DESCRIPTION = (
 )
 COMPARE_DESCRIPTION = (
     "Compare two or three projects by slug: one row per unit type with price, area, price per "
-    "m² and change since the first price, plus the unit type with the lowest price per m². "
+    "m², change since the first price and status, plus the current unit type with the lowest "
+    "price per m². "
     "Use it every time the user asks to compare projects, after getting their slugs; do not "
     "compare from the results of a search. Unknown slugs are listed in not_found."
 )
@@ -150,6 +152,8 @@ def build_tools(query: ProjectListingQuery) -> list[BaseTool]:
             min_bedrooms=min_bedrooms,
             min_area=_decimal(min_area) if min_area is not None else None,
             max_area=_decimal(max_area) if max_area is not None else None,
+            # Asked by name, the advisor must be able to say a project is no longer published.
+            current_only=name is None,
         )
         page = query.list_projects(filters=filters, sort=ProjectSort(sort), limit=limit, offset=0)
         return _json(
@@ -189,7 +193,9 @@ def build_tools(query: ProjectListingQuery) -> list[BaseTool]:
                     )
                 )
                 per_m2 = unit.price_per_m2_cop
-                if per_m2 is not None and (best is None or per_m2 < best.price_per_m2_cop):
+                if unit.status != PublicationStatus.CURRENT or per_m2 is None:
+                    continue
+                if best is None or per_m2 < best.price_per_m2_cop:
                     best = BestPricePerM2Out(
                         project_slug=project.slug, unit_type=unit.name, price_per_m2_cop=per_m2
                     )

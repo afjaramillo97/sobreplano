@@ -5,7 +5,7 @@
 import Decimal from "decimal.js-light";
 
 import type { Municipality } from "./api/client";
-import type { ProjectView } from "./projects";
+import type { ProjectStatus, ProjectView } from "./projects";
 
 export type AreaBasis = "private" | "built";
 
@@ -25,6 +25,8 @@ export type CompareItem = {
   developer: string;
   municipality: Municipality;
   neighborhood: string | null;
+  /** A saved project may stop being published: the table says so instead of dropping it. */
+  status: ProjectStatus;
   lastObservedOn: string | null;
   /** The cheapest current unit type; null without a current price. */
   from: { name: string; priceCop: number; observedOn: string | null } | null;
@@ -56,6 +58,7 @@ export function toCompareItem(project: ProjectView): CompareItem {
     developer: project.developer.name,
     municipality: project.municipality,
     neighborhood: project.neighborhood,
+    status: project.status,
     lastObservedOn: project.lastObservedOn,
     from:
       from?.priceCop != null

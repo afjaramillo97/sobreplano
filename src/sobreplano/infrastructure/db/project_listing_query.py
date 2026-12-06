@@ -1,4 +1,4 @@
-"""SQLAlchemy implementation of ProjectListingQuery: filters, sort and price windows."""
+"""SQLAlchemy implementation of ProjectListingQuery: filters, sort, price windows and status."""
 
 from collections import defaultdict
 from typing import Any
@@ -9,6 +9,7 @@ from sqlalchemy import (
     ColumnElement,
     Label,
     Subquery,
+    case,
     cast,
     func,
     null,
@@ -20,6 +21,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from sobreplano.domain.listings import (
     ACCENTED,
     PLAIN,
+    PUBLICATION_WINDOW_DAYS,
     DeveloperSummary,
     LatestPrice,
     PricePoint,
@@ -31,6 +33,7 @@ from sobreplano.domain.listings import (
     UnitTypeDetail,
     UnitTypeListing,
     normalize_name,
+    unit_type_status,
 )
 from sobreplano.infrastructure.db.geo import LAT, LON, to_geo_point
 from sobreplano.infrastructure.db.models import (
@@ -207,15 +210,22 @@ class SqlProjectListingQuery:
     def _matching_projects(self, filters: ProjectFilters, *, with_price: bool) -> Subquery:
         """One row per project that has a unit type meeting the filters, with min_price.
 
-        min_price is the lowest latest price among those unit types (NULL if none has a price);
-        it is only computed when asked for, because it needs a scan of all observations.
+        min_price is the lowest current price among those unit types (NULL if none is
+        current); it is only computed when asked for, because it needs a scan of all
+        observations.
         """
         query = select(UnitTypeRow.project_id)
-        if with_price or filters.min_price is not None or filters.max_price is not None:
+        if with_price or _has_price_filters(filters):
             latest = self._latest_prices(None)
-            query = query.outerjoin(latest, latest.c.unit_type_id == UnitTypeRow.id)
-            conditions = _unit_type_conditions(filters, latest.c.price_cop)
-            query = query.add_columns(func.min(latest.c.price_cop).label("min_price"))
+            cutoffs = _publication_cutoffs()
+            query = (
+                query.join(ProjectRow, ProjectRow.id == UnitTypeRow.project_id)
+                .outerjoin(latest, latest.c.unit_type_id == UnitTypeRow.id)
+                .outerjoin(cutoffs, cutoffs.c.developer_id == ProjectRow.developer_id)
+            )
+            price = _current_price(latest, cutoffs)
+            conditions = _unit_type_conditions(filters, price)
+            query = query.add_columns(func.min(price).label("min_price"))
         else:
             conditions = _unit_type_conditions(filters, None)
             query = query.add_columns(cast(null(), BigInteger).label("min_price"))
@@ -224,8 +234,9 @@ class SqlProjectListingQuery:
     def _unit_types_by_project(
         self, project_ids: list[UUID], filters: ProjectFilters
     ) -> dict[UUID, list[UnitTypeListing]]:
-        """Unit types of the given projects that meet the filters, with latest and first price."""
+        """Unit types of the given projects that meet the filters, with prices and status."""
         latest = self._latest_prices(project_ids)
+        cutoffs = _publication_cutoffs()
         rows = self._session.execute(
             select(
                 UnitTypeRow,
@@ -235,14 +246,31 @@ class SqlProjectListingQuery:
                 latest.c.first_price_cop,
                 latest.c.first_on,
                 latest.c.first_source,
+                cutoffs.c.cutoff_on,
             )
+            .join(ProjectRow, ProjectRow.id == UnitTypeRow.project_id)
             .outerjoin(latest, latest.c.unit_type_id == UnitTypeRow.id)
+            .outerjoin(cutoffs, cutoffs.c.developer_id == ProjectRow.developer_id)
             .where(UnitTypeRow.project_id.in_(project_ids))
-            .where(*_unit_type_conditions(filters, latest.c.price_cop))
+            .where(*_unit_type_conditions(filters, _current_price(latest, cutoffs)))
             .order_by(UnitTypeRow.name)
         )
         result: dict[UUID, list[UnitTypeListing]] = defaultdict(list)
-        for row, price_cop, observed_on, source, first_cop, first_on, first_source in rows:
+        for (
+            row,
+            price_cop,
+            observed_on,
+            source,
+            first_cop,
+            first_on,
+            first_source,
+            cutoff_on,
+        ) in rows:
+            latest_price = (
+                None
+                if price_cop is None
+                else LatestPrice(price_cop=price_cop, observed_on=observed_on, source=source)
+            )
             result[row.project_id].append(
                 UnitTypeListing(
                     id=row.id,
@@ -251,13 +279,7 @@ class SqlProjectListingQuery:
                     built_area_m2=row.built_area_m2,
                     bedrooms=row.bedrooms,
                     bathrooms=row.bathrooms,
-                    latest_price=(
-                        None
-                        if price_cop is None
-                        else LatestPrice(
-                            price_cop=price_cop, observed_on=observed_on, source=source
-                        )
-                    ),
+                    latest_price=latest_price,
                     first_price=(
                         None
                         if first_cop is None
@@ -265,9 +287,49 @@ class SqlProjectListingQuery:
                             observed_on=first_on, price_cop=first_cop, source=first_source
                         )
                     ),
+                    status=unit_type_status(latest_price, cutoff_on),
                 )
             )
         return result
+
+
+def _publication_cutoffs() -> Subquery:
+    """The publication cutoff of each developer with observations: developer_id, cutoff_on.
+
+    Same rule as publication_cutoff: the oldest of the developer's PUBLICATION_WINDOW_DAYS
+    latest distinct days with an observation of any of its projects, from any source.
+    """
+    days = (
+        select(
+            ProjectRow.developer_id,
+            PriceObservationRow.observed_on,
+            func.dense_rank()
+            .over(
+                partition_by=ProjectRow.developer_id,
+                order_by=PriceObservationRow.observed_on.desc(),
+            )
+            .label("day_rank"),
+        )
+        .select_from(PriceObservationRow)
+        .join(UnitTypeRow, UnitTypeRow.id == PriceObservationRow.unit_type_id)
+        .join(ProjectRow, ProjectRow.id == UnitTypeRow.project_id)
+        .group_by(ProjectRow.developer_id, PriceObservationRow.observed_on)
+        .subquery()
+    )
+    return (
+        select(days.c.developer_id, func.min(days.c.observed_on).label("cutoff_on"))
+        .where(days.c.day_rank <= PUBLICATION_WINDOW_DAYS)
+        .group_by(days.c.developer_id)
+        .subquery()
+    )
+
+
+def _current_price(latest: Subquery, cutoffs: Subquery) -> ColumnElement[int]:
+    """The latest price of a current unit type, NULL otherwise (see unit_type_status).
+
+    A unit type with a price always has a cutoff: its developer has observations.
+    """
+    return case((latest.c.observed_on >= cutoffs.c.cutoff_on, latest.c.price_cop))
 
 
 def _to_listing(
@@ -295,24 +357,24 @@ def _to_listing(
 
 def _has_unit_type_filters(filters: ProjectFilters) -> bool:
     """True if any filter applies to a unit type rather than to the project."""
-    return any(
-        value is not None
-        for value in (
-            filters.min_price,
-            filters.max_price,
-            filters.min_bedrooms,
-            filters.min_area,
-            filters.max_area,
-        )
+    return _has_price_filters(filters) or any(
+        value is not None for value in (filters.min_bedrooms, filters.min_area, filters.max_area)
     )
 
 
+def _has_price_filters(filters: ProjectFilters) -> bool:
+    """True if a filter needs each unit type's current price (and so the observations)."""
+    return filters.current_only or filters.min_price is not None or filters.max_price is not None
+
+
 def _unit_type_conditions(
-    filters: ProjectFilters, latest_price: ColumnElement[int] | None
+    filters: ProjectFilters, current_price: ColumnElement[int] | None
 ) -> list[ColumnElement[bool]]:
     """WHERE clauses for the unit type filters; a NULL value never meets a filter on it.
 
-    The area is the base area of price_per_m2_cop: private if known, else built.
+    Price filters and current_only apply to current_price (see _current_price), so a unit
+    type the developer no longer publishes never meets them. The area is the base area of
+    price_per_m2_cop: private if known, else built.
     """
     base_area = func.coalesce(UnitTypeRow.private_area_m2, UnitTypeRow.built_area_m2)
     conditions: list[ColumnElement[bool]] = []
@@ -322,11 +384,13 @@ def _unit_type_conditions(
         conditions.append(base_area >= filters.min_area)
     if filters.max_area is not None:
         conditions.append(base_area <= filters.max_area)
-    if latest_price is not None:
+    if current_price is not None:
+        if filters.current_only:
+            conditions.append(current_price.is_not(None))
         if filters.min_price is not None:
-            conditions.append(latest_price >= filters.min_price)
+            conditions.append(current_price >= filters.min_price)
         if filters.max_price is not None:
-            conditions.append(latest_price <= filters.max_price)
+            conditions.append(current_price <= filters.max_price)
     return conditions
 
 

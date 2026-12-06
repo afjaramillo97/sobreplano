@@ -32,6 +32,14 @@ async function zoomWithKeys(page: Page, key: "Minus" | "Equal"): Promise<void> {
 }
 const cardNames = (page: Page) => page.locator("#resultados a h2, #resultados a h3").allTextContents();
 
+test("a project the developer no longer publishes is not in the listing nor on its map", async ({ page }) => {
+  await page.goto("/proyectos/");
+  await hydrated(page);
+  expect(await cardNames(page)).not.toContain("Portal de los Sauces");
+  // The list and the map draw from the same index the build writes into the page (SPEC 13).
+  expect(await page.content()).not.toContain("portal-de-los-sauces");
+});
+
 test.describe("filters", () => {
   test("come from the URL, and each card shows the desde of the unit type that passes", async ({ page }) => {
     await page.goto("/proyectos/?municipio=itagui&alcobas=3");

@@ -75,6 +75,7 @@ describe("toCompareItem", () => {
     municipality: "envigado",
     neighborhood: null,
     sourceUrl: "https://example.com",
+    status: "current",
     lastObservedOn: "2026-11-02",
     from: current,
     unitTypes: [current, view("B", null, "not-published")],
@@ -93,5 +94,16 @@ describe("toCompareItem", () => {
   it("has no desde without a current price", () => {
     const unpriced = { ...project, from: null, unitTypes: [view("B", null, "no-price")] };
     expect(toCompareItem(unpriced)).toMatchObject({ from: null, changePct: null, units: [] });
+  });
+
+  it("keeps a project the developer stopped publishing, with its status (SPEC 13)", () => {
+    // A saved comparison must say why the project has no desde, not drop it in silence.
+    const gone = { ...project, status: "not-published", from: null, unitTypes: [view("B", null, "not-published")] };
+    expect(toCompareItem(gone as ProjectView)).toMatchObject({
+      status: "not-published",
+      lastObservedOn: "2026-11-02",
+      from: null,
+      units: [],
+    });
   });
 });

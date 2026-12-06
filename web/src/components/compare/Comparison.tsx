@@ -105,11 +105,7 @@ function Table({ projects, reference }: { projects: CompareItem[]; reference: Re
       label: `Tipologías, por área ${basis === "private" ? "privada" : "construida"}`,
       cell: (project) => <Units project={project} basis={basis} lowest={lowest} />,
     },
-    {
-      label: "Última observación",
-      cell: (project) =>
-        project.lastObservedOn ? formatDate(project.lastObservedOn) : "Sin precios",
-    },
+    { label: "Última observación", cell: LastObserved },
   ];
   if (money) {
     const input = { ...money, rateEaPct: rateEaPct(finances, reference) };
@@ -325,13 +321,27 @@ function Developer(project: CompareItem) {
   );
 }
 
-function From({ from }: CompareItem) {
+function From({ from, status }: CompareItem) {
+  if (status === "not-published") return "Ya no se publica";
   if (!from) return "Sin precio publicado";
   return (
     <>
       <span className="block text-price text-text-price">{formatMillions(from.priceCop)}</span>
       <span className="block">{from.name}</span>
       {from.observedOn && <span className="block">observado el {formatDate(from.observedOn)}</span>}
+    </>
+  );
+}
+
+/** The last day seen; a project the developer stopped publishing says so (SPEC 13). */
+function LastObserved({ lastObservedOn, status }: CompareItem) {
+  if (!lastObservedOn) return "Sin precios";
+  const day = formatDate(lastObservedOn);
+  if (status !== "not-published") return day;
+  return (
+    <>
+      <span className="block font-bold text-text-primary">Ya no se publica</span>
+      <span className="block">Último precio visto el {day}</span>
     </>
   );
 }

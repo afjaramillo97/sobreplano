@@ -8,7 +8,7 @@
  */
 import type { Municipality } from "./api/client";
 import { formatChange, formatCop, formatMillionsShort, formatPct } from "./format";
-import { MUNICIPALITY_NAMES, type ProjectView } from "./projects";
+import { MUNICIPALITY_NAMES, type ProjectStatus, type ProjectView } from "./projects";
 
 export type SearchUnit = {
   name: string;
@@ -27,7 +27,9 @@ export type SearchItem = {
   municipality: Municipality;
   neighborhood: string | null;
   location: { lat: number; lon: number } | null;
-  /** The day of every current price: a unit type is current only on its project's last day. */
+  /** The advisor names retired projects too; the listing never has them (catalog.listed). */
+  status: ProjectStatus;
+  /** The project's latest observation day: the day of its current prices. */
   lastObservedOn: string | null;
   /** Current unit types only, cheapest first. */
   units: SearchUnit[];
@@ -119,6 +121,7 @@ export function toSearchItem(project: ProjectView): SearchItem {
     municipality: project.municipality,
     neighborhood: project.neighborhood,
     location: project.location ? { lat: project.location.lat, lon: project.location.lon } : null,
+    status: project.status,
     lastObservedOn: project.lastObservedOn,
     units,
     searchText: normalizeText(

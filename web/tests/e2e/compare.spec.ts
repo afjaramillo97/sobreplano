@@ -87,6 +87,17 @@ test("a shared link replaces the saved selection", async ({ page }) => {
   );
 });
 
+test("a compared project that stopped being published stays, and says so", async ({ page }) => {
+  // Saved before Altamira stopped publishing it: the comparison keeps the column (SPEC 13).
+  await page.goto("/comparar/?p=altos-de-niquia,portal-de-los-sauces");
+  await expect(headers(page)).toHaveText(["Altos de Niquía", "Portal de los Sauces"]);
+  const last = page.getByRole("row", { name: /Última observación/ }).getByRole("cell");
+  await expect(last.nth(1)).toHaveText("Ya no se publicaÚltimo precio visto el 3 oct 2026");
+  await expect(page.getByRole("row", { name: /^Desde/ }).getByRole("cell").nth(1)).toHaveText(
+    "Ya no se publica",
+  );
+});
+
 test("fewer than two known projects explain how to choose", async ({ page }) => {
   await page.goto("/comparar/?p=altos-de-niquia,inexistente,altos-de-niquia");
   await expect(page.getByRole("heading", { name: "Elige al menos 2 proyectos" })).toBeVisible();

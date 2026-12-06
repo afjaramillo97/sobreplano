@@ -1,6 +1,7 @@
 ---
 // The kit's price panel of the detail page (376 wide). "Desde" carries its
-// unit type, its date and the notice of what it may not include (rule 6). Under the developer's
+// unit type, its date and the notice of what it may not include (rule 6). A project the developer
+// no longer publishes shows its last price seen instead, never as a "desde" (SPEC 13). Under the developer's
 // link, the soft "Pregúntale al asesor" opens the advisor with this project (SPEC 11c), and
 // "Agregar al comparador" (SPEC 11d), a small island.
 import { buttonVariants } from "@/components/ui/button";
@@ -16,8 +17,9 @@ interface Props {
 }
 
 const { project, class: className } = Astro.props;
-const { from } = project;
+const { from, lastSeen } = project;
 const observed = from?.observedOn ? formatDate(from.observedOn) : null;
+const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null;
 ---
 
 <section
@@ -52,6 +54,22 @@ const observed = from?.observedOn ? formatDate(from.observedOn) : null;
         <p class="text-body-sm font-regular text-text-muted">
           Precio desde publicado por la constructora el {observed}. Puede no incluir
           parqueadero, cuarto útil, acabados ni gastos de escrituración.
+        </p>
+      </>
+    ) : lastSeen?.lastPriceCop != null && lastSeenOn ? (
+      <>
+        <div class="flex flex-col gap-1">
+          <h2 id="precio-titulo" class="flex flex-wrap items-baseline gap-x-2">
+            <span class="text-body font-medium text-text-muted">Último precio visto</span>
+            <span class="text-price-lg text-text-price">{formatMillions(lastSeen.lastPriceCop)}</span>
+          </h2>
+          <p class="text-body-sm text-text-secondary">
+            {lastSeen.name}, observado el {lastSeenOn}
+          </p>
+        </div>
+        <p class="text-body-sm font-regular text-text-muted">
+          {project.developer.name} ya no publica este proyecto: este precio no está vigente. Su
+          histórico sigue abajo.
         </p>
       </>
     ) : (

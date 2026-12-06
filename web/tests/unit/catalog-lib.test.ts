@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiClient, type ProjectOut } from "../../src/lib/api/client";
-import { catalogStats, fetchAllProjects, mostRisen, sortByFrom } from "../../src/lib/catalog";
+import { catalogStats, fetchAllProjects, listed, mostRisen, sortByFrom } from "../../src/lib/catalog";
 import type { ProjectView, UnitTypeView } from "../../src/lib/projects";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -16,6 +16,7 @@ function view(name: string, price: number | null, change: number | null = null, 
     privateAreaM2: 60,
     builtAreaM2: null,
     priceCop: price,
+    lastPriceCop: price,
     pricePerM2Cop: null,
     observedOn: price === null ? null : last,
     firstPrice: price === null ? null : { priceCop: price, observedOn: first },
@@ -30,8 +31,10 @@ function view(name: string, price: number | null, change: number | null = null, 
     neighborhood: null,
     location: null,
     sourceUrl: "https://example.com",
+    status: unit.status,
     lastObservedOn: price === null ? null : last,
     from: price === null ? null : unit,
+    lastSeen: null,
     unitTypes: [unit],
   };
 }
@@ -40,6 +43,15 @@ describe("sortByFrom", () => {
   it("puts the cheapest first and projects without a price last, by name", () => {
     const sorted = sortByFrom([view("Zeta", null), view("Beta", 500), view("Alfa", null), view("Gama", 300)]);
     expect(sorted.map((p) => p.name)).toEqual(["Gama", "Beta", "Alfa", "Zeta"]);
+  });
+});
+
+describe("listed", () => {
+  it("leaves out only the projects the developer no longer publishes (SPEC 13)", () => {
+    const current = view("Vigente", 400_000_000);
+    const unpriced = view("Sin precio", null);
+    const gone: ProjectView = { ...view("Retirado", null), status: "not-published" };
+    expect(listed([current, gone, unpriced]).map((p) => p.name)).toEqual(["Vigente", "Sin precio"]);
   });
 });
 

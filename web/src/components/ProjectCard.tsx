@@ -35,6 +35,8 @@ export type CardProject = {
   municipality: Municipality;
   neighborhood: string | null;
   from?: CardUnit | null;
+  /** The developer no longer publishes it (SPEC 13): the card says so instead of a price. */
+  retired?: boolean;
 };
 
 type Props = Omit<React.ComponentProps<"a">, "href" | "children"> & {
@@ -99,7 +101,9 @@ export default function ProjectCard({
             </p>
           </div>
         ) : (
-          <p className="text-label text-text-secondary">Sin precio publicado</p>
+          <p className="text-label text-text-secondary">
+            {project.retired ? "Ya no se publica" : "Sin precio publicado"}
+          </p>
         )}
         <Heading className="text-h3 text-text-primary">{project.name}</Heading>
         <p className="text-body font-medium text-text-muted">
@@ -176,7 +180,9 @@ function SmallCard({ project, from, place, className, ...linkProps }: SmallCardP
             </span>
           </>
         ) : (
-          <span className="text-body-sm text-text-muted">Sin precio publicado</span>
+          <span className="text-body-sm text-text-muted">
+            {project.retired ? "Ya no se publica" : "Sin precio publicado"}
+          </span>
         )}
         <span className="text-body-sm text-text-muted">{place}</span>
       </span>

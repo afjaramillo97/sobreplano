@@ -15,6 +15,7 @@ export type ProjectDetailOut = components["schemas"]["ProjectDetailOut"];
 export type UnitTypeOut = components["schemas"]["UnitTypeOut"];
 export type PricePointOut = components["schemas"]["PricePointOut"];
 export type Municipality = components["schemas"]["Municipality"];
+export type PublicationStatus = components["schemas"]["PublicationStatus"];
 
 /** A client for the API at `baseUrl`, without a trailing slash. */
 export function createApiClient(baseUrl: string): ApiClient {

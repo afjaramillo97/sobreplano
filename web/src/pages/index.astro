@@ -8,13 +8,14 @@ import ProjectImage from "@/components/ProjectImage";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { catalogStats, loadCatalog, mostRisen } from "@/lib/catalog";
+import { catalogStats, listed, loadCatalog, mostRisen } from "@/lib/catalog";
 import { formatDate, formatMillions } from "@/lib/format";
 import type { IconName } from "@/lib/icons";
 import { MUNICIPALITY_NAMES } from "@/lib/projects";
 import { municipalityOptions } from "@/lib/search";
 
-const projects = await loadCatalog();
+// Only what is still published: the counter says "proyectos publicados" (SPEC 13).
+const projects = listed(await loadCatalog());
 const stats = catalogStats(projects);
 const top = mostRisen(projects);
 const featured = top[0];
@@ -102,7 +103,7 @@ const advantages: { icon: IconName; title: string; text: string }[] = [
             </span>
             <span class="flex flex-col">
               <span class="text-h3 text-text-price">{stats.projects}</span>
-              <span class="text-body text-text-secondary">proyectos seguidos</span>
+              <span class="text-body text-text-secondary">proyectos publicados</span>
             </span>
           </li>
           <li class="flex items-center gap-4">

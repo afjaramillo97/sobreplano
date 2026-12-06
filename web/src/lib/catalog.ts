@@ -41,6 +41,15 @@ export function loadCatalog(): Promise<ProjectView[]> {
   return cached;
 }
 
+/**
+ * The projects the site offers: every one but those the developer no longer publishes (SPEC 13).
+ * The listing, the map, the calculator and the home page use it; a retired project keeps its
+ * page, which the comparison and the advisor still link to.
+ */
+export function listed(projects: ProjectView[]): ProjectView[] {
+  return projects.filter((project) => project.status !== "not-published");
+}
+
 /** For the listing: cheapest "desde" first; projects without a current price last, by name. */
 export function sortByFrom(projects: ProjectView[]): ProjectView[] {
   return [...projects].sort((a, b) => {

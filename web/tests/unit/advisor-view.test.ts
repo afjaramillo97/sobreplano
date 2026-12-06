@@ -19,6 +19,7 @@ const item: SearchItem = {
   municipality: "itagui",
   neighborhood: "Ditaires",
   location: null,
+  status: "current",
   lastObservedOn: "2026-11-02",
   units: [
     {
@@ -51,6 +52,12 @@ describe("cardProject", () => {
       observedOn: "2026-11-02",
     });
     expect(cardProject({ ...item, units: [] }).from).toBeNull();
+  });
+
+  it("marks a project the developer no longer publishes, so the card says so (SPEC 13)", () => {
+    expect(cardProject(item).retired).toBe(false);
+    const gone = cardProject({ ...item, status: "not-published", units: [] });
+    expect(gone).toMatchObject({ retired: true, from: null });
   });
 });
 

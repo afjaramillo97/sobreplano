@@ -4,11 +4,11 @@
 // the projects that fit, and the reference rate. Nothing the person types leaves the browser.
 import Calculator from "@/components/finance/Calculator";
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { loadCatalog, sortByFrom } from "@/lib/catalog";
+import { listed, loadCatalog, sortByFrom } from "@/lib/catalog";
 import { buildReferenceRate } from "@/lib/reference-rate";
 import { toSearchItem } from "@/lib/search";
 
-const items = sortByFrom(await loadCatalog()).map(toSearchItem);
+const items = sortByFrom(listed(await loadCatalog())).map(toSearchItem);
 const reference = await buildReferenceRate();
 ---
 

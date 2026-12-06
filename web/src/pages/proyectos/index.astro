@@ -4,10 +4,10 @@
 // JavaScript; in the browser it reads the URL and filters in memory.
 import SearchPage from "@/components/search/SearchPage";
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { loadCatalog, sortByFrom } from "@/lib/catalog";
+import { listed, loadCatalog, sortByFrom } from "@/lib/catalog";
 import { toSearchItem } from "@/lib/search";
 
-const items = sortByFrom(await loadCatalog()).map(toSearchItem);
+const items = sortByFrom(listed(await loadCatalog())).map(toSearchItem);
 ---
 
 <BaseLayout

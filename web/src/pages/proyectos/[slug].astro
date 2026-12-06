@@ -1,7 +1,8 @@
 ---
 // A project page: header, image, fact sheet, price card, "¿Me alcanza?" (SPEC 11d), price
 // history, unit types, location and source. Built from GET /projects; the history is fetched by
-// the browser and never written into this HTML (SPEC 11a §8).
+// the browser and never written into this HTML (SPEC 11a §8). A project the developer no longer
+// publishes keeps its page, with a notice on top and its last price (SPEC 13).
 import AffordabilityBlock from "@/components/finance/AffordabilityBlock";
 import HistoryChart from "@/components/HistoryChart";
 import Icon from "@/components/Icon";
@@ -12,7 +13,7 @@ import UnitTypesTable from "@/components/UnitTypesTable.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { loadCatalog } from "@/lib/catalog";
-import { formatMillions } from "@/lib/format";
+import { formatDate, formatMillions } from "@/lib/format";
 import { MUNICIPALITY_NAMES, type ProjectView } from "@/lib/projects";
 import { buildReferenceRate } from "@/lib/reference-rate";
 
@@ -32,9 +33,12 @@ const place = [MUNICIPALITY_NAMES[project.municipality], project.neighborhood]
   .filter(Boolean)
   .join(", ");
 const hasPrices = project.unitTypes.some((unit) => unit.status !== "no-price");
+const retired = project.status === "not-published";
 const description = from?.priceCop
   ? `${project.name}, de ${project.developer.name} en ${place}: desde ${formatMillions(from.priceCop)} y su histórico de precios día a día.`
-  : `${project.name}, de ${project.developer.name} en ${place}: tipologías y fuente del proyecto.`;
+  : retired
+    ? `${project.name}, de ${project.developer.name} en ${place}: la constructora ya no lo publica; su último precio y su histórico.`
+    : `${project.name}, de ${project.developer.name} en ${place}: tipologías y fuente del proyecto.`;
 const mapsQuery = location ? `${location.lat},${location.lon}` : null;
 const sectionClass = "flex flex-col gap-6 border-t-(length:--border-width-default) border-border pt-8";
 const linkClass = "font-bold text-action-soft-text underline underline-offset-4 hover:text-action";
@@ -59,6 +63,20 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
       <p class="text-title text-text-secondary">{project.developer.name} · {place}</p>
       {!location && <p class="text-body text-text-muted">Sin ubicación publicada</p>}
     </header>
+
+    {
+      retired && (
+        <p
+          data-testid="retired-notice"
+          class="mt-6 rounded-md border-(length:--border-width-default) border-border-input bg-bg-subtle p-6 text-body text-text-secondary"
+        >
+          <span class="font-bold text-text-primary">
+            {project.developer.name} ya no publica precios de este proyecto.
+          </span>{" "}
+          {project.lastObservedOn && `Último precio visto el ${formatDate(project.lastObservedOn)}.`}
+        </p>
+      )
+    }
 
     <!-- The price card comes first in the source, so on a phone it shows before the image; on a
          desktop it sits in the right column, with "¿Me alcanza?" under it. The column is not

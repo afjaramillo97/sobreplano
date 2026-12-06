@@ -26,6 +26,7 @@ from sobreplano.domain.listings import (
     ProjectSort,
     UnitTypeDetail,
     UnitTypeListing,
+    unit_type_status,
 )
 from sobreplano.domain.pricing import ObservationSource
 from sobreplano.infrastructure.advisor.tool_schemas import MAX_PRICE_CHANGES
@@ -47,6 +48,7 @@ def make_unit(
     name: str, history: list[PricePoint], area: str | None = "50.00", bedrooms: int | None = 2
 ) -> UnitTypeDetail:
     latest = history[-1] if history else None
+    latest_price = LatestPrice(latest.price_cop, latest.observed_on, SRC) if latest else None
     listing = UnitTypeListing(
         id=uuid4(),
         name=name,
@@ -54,8 +56,9 @@ def make_unit(
         built_area_m2=None if area else Decimal("60.00"),
         bedrooms=bedrooms,
         bathrooms=2,
-        latest_price=LatestPrice(latest.price_cop, latest.observed_on, SRC) if latest else None,
+        latest_price=latest_price,
         first_price=history[0] if history else None,
+        status=unit_type_status(latest_price, None),
     )
     return UnitTypeDetail(listing=listing, history=history)
 

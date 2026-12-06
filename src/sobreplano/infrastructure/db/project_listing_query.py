@@ -31,6 +31,7 @@ from sobreplano.domain.listings import (
     UnitTypeDetail,
     UnitTypeListing,
     normalize_name,
+    unit_type_status,
 )
 from sobreplano.infrastructure.db.geo import LAT, LON, to_geo_point
 from sobreplano.infrastructure.db.models import (
@@ -243,6 +244,11 @@ class SqlProjectListingQuery:
         )
         result: dict[UUID, list[UnitTypeListing]] = defaultdict(list)
         for row, price_cop, observed_on, source, first_cop, first_on, first_source in rows:
+            latest_price = (
+                None
+                if price_cop is None
+                else LatestPrice(price_cop=price_cop, observed_on=observed_on, source=source)
+            )
             result[row.project_id].append(
                 UnitTypeListing(
                     id=row.id,
@@ -251,13 +257,7 @@ class SqlProjectListingQuery:
                     built_area_m2=row.built_area_m2,
                     bedrooms=row.bedrooms,
                     bathrooms=row.bathrooms,
-                    latest_price=(
-                        None
-                        if price_cop is None
-                        else LatestPrice(
-                            price_cop=price_cop, observed_on=observed_on, source=source
-                        )
-                    ),
+                    latest_price=latest_price,
                     first_price=(
                         None
                         if first_cop is None
@@ -265,6 +265,8 @@ class SqlProjectListingQuery:
                             observed_on=first_on, price_cop=first_cop, source=first_source
                         )
                     ),
+                    # SPEC 13 step 2 replaces None with the developer's publication cutoff.
+                    status=unit_type_status(latest_price, None),
                 )
             )
         return result

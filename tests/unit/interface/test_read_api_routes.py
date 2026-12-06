@@ -18,6 +18,7 @@ from sobreplano.domain.listings import (
     ProjectListing,
     ProjectPage,
     ProjectSort,
+    PublicationStatus,
     UnitTypeDetail,
     UnitTypeListing,
 )
@@ -38,6 +39,7 @@ UNIT = UnitTypeListing(
     bathrooms=2,
     latest_price=LatestPrice(LAST.price_cop, LAST.observed_on, LAST.source),
     first_price=FIRST,
+    status=PublicationStatus.CURRENT,
 )
 PROJECT = ProjectListing(
     id=uuid4(),

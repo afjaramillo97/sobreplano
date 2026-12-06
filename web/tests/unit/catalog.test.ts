@@ -1,5 +1,6 @@
-// The fictitious catalog (tests/fixtures/catalog.json) keeps covering the cases of SPEC 11a §6
-// and SPEC 11b §7.
+// The fictitious catalog (tests/fixtures/catalog.json) keeps covering the cases of SPEC 11a §6,
+// SPEC 11b §7 and SPEC 13 (tests/unit/evals/test_fictitious_catalogs.py checks the same rule
+// with the API's own code).
 // seed_schema.py validates its shape; this checks that the rare cases stay in it.
 import { describe, expect, it } from "vitest";
 import catalog from "../fixtures/catalog.json";
@@ -22,9 +23,21 @@ type Project = (typeof catalog.projects)[number] & {
 const projects = catalog.projects as Project[];
 const day = (o: Observation) => o.observed_at.slice(0, 10);
 const prices = (u: Unit) => [...(u.history ?? []), ...(u.observation ? [u.observation] : [])];
-const lastDay = (p: Project) =>
-  p.unit_types.flatMap(prices).map(day).sort().at(-1) ?? null;
 const units = projects.flatMap((p) => p.unit_types.map((u) => ({ p, u })));
+
+// SPEC 13: the oldest of the developer's last 3 distinct days with an observation.
+const cutoff = (p: Project) => {
+  const days = [
+    ...new Set(
+      projects
+        .filter((o) => o.developer.slug === p.developer.slug)
+        .flatMap((o) => o.unit_types.flatMap(prices).map(day)),
+    ),
+  ].sort().reverse();
+  return days[Math.min(days.length, 3) - 1]!;
+};
+const isCurrent = (p: Project, u: Unit) => !!u.observation && day(u.observation) >= cutoff(p);
+const isRetired = (p: Project, u: Unit) => !!u.observation && day(u.observation) < cutoff(p);
 
 describe("fictitious catalog", () => {
   it("has at least 12 projects, five municipalities and three developers", () => {
@@ -61,10 +74,18 @@ describe("fictitious catalog", () => {
   });
 
   it("has a unit type that stopped being published, cheaper than its current siblings", () => {
-    const stale = units.find(({ p, u }) => u.observation && day(u.observation) < lastDay(p)!);
+    const stale = units.find(({ p, u }) => isRetired(p, u) && p.unit_types.some((o) => isCurrent(p, o)));
     expect(stale).toBeDefined();
-    const current = stale!.p.unit_types.filter((u) => u.observation && day(u.observation) === lastDay(stale!.p));
+    const current = stale!.p.unit_types.filter((u) => isCurrent(stale!.p, u));
     for (const u of current) expect(stale!.u.observation!.price_cop).toBeLessThan(u.observation!.price_cop);
+  });
+
+  it("has exactly one project its developer no longer publishes, with a history", () => {
+    const retired = projects.filter(
+      (p) => p.unit_types.some((u) => isRetired(p, u)) && !p.unit_types.some((u) => isCurrent(p, u)),
+    );
+    expect(retired.map((p) => p.slug)).toEqual(["portal-de-los-sauces"]);
+    expect(retired[0]!.unit_types.some((u) => prices(u).length > 1)).toBe(true);
   });
 
   it("has unpriced unit types, and a project with no price at all", () => {

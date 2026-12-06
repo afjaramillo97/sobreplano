@@ -1226,6 +1226,65 @@
           }
         }
       ]
+    },
+    {
+      "developer": {
+        "name": "Altamira Constructores",
+        "slug": "altamira-constructores",
+        "website_url": "https://example.com/altamira/"
+      },
+      "name": "Portal de los Sauces",
+      "slug": "portal-de-los-sauces",
+      "municipality": "medellin",
+      "neighborhood": "Guayabal",
+      "lat": 6.2152,
+      "lon": -75.5876,
+      "source_url": "https://example.com/altamira/portal-de-los-sauces",
+      "unit_types": [
+        {
+          "name": "Tipo A",
+          "bedrooms": 2,
+          "bathrooms": 2,
+          "private_area_m2": 61,
+          "built_area_m2": 66.4,
+          "history": [
+            {
+              "price_cop": 395000000,
+              "observed_at": "2026-08-01T10:00:00-05:00",
+              "source_url": "https://example.com/altamira/portal-de-los-sauces"
+            },
+            {
+              "price_cop": 402000000,
+              "observed_at": "2026-09-01T10:00:00-05:00",
+              "source_url": "https://example.com/altamira/portal-de-los-sauces"
+            }
+          ],
+          "observation": {
+            "price_cop": 409000000,
+            "observed_at": "2026-10-03T10:00:00-05:00",
+            "source_url": "https://example.com/altamira/portal-de-los-sauces"
+          }
+        },
+        {
+          "name": "Tipo B",
+          "bedrooms": 3,
+          "bathrooms": 2,
+          "private_area_m2": 78,
+          "built_area_m2": 84.1,
+          "history": [
+            {
+              "price_cop": 498000000,
+              "observed_at": "2026-08-01T10:00:00-05:00",
+              "source_url": "https://example.com/altamira/portal-de-los-sauces"
+            }
+          ],
+          "observation": {
+            "price_cop": 512000000,
+            "observed_at": "2026-10-03T10:00:00-05:00",
+            "source_url": "https://example.com/altamira/portal-de-los-sauces"
+          }
+        }
+      ]
     }
   ]
 }

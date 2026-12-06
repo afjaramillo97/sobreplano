@@ -7,7 +7,7 @@ from sqlalchemy import Engine, func, make_url, select, text
 from sqlalchemy.orm import Session
 
 from sobreplano.domain.catalog import Municipality
-from sobreplano.domain.listings import ProjectFilters, ProjectSort
+from sobreplano.domain.listings import ProjectFilters, ProjectSort, PublicationStatus
 from sobreplano.evals.advisor.database import prepare
 from sobreplano.infrastructure.db.engine import create_db_engine
 from sobreplano.infrastructure.db.models import ProjectRow
@@ -39,26 +39,39 @@ def test_prepare_loads_the_catalog_into_its_own_database(engine: Engine, eval_ur
 
     report = prepare(eval_url)
 
-    assert (report.developers_added, report.projects_added) == (2, 9)
-    assert report.observations_recorded == 23
+    assert (report.developers_added, report.projects_added) == (2, 10)
+    assert report.observations_recorded == 25
     assert count_projects(engine) == before
     assert make_url(eval_url).database == TEST_DATABASE
 
     eval_engine = create_db_engine(eval_url)
     try:
-        assert count_projects(eval_engine) == 9
+        assert count_projects(eval_engine) == 10
         with Session(eval_engine) as session:
-            page = SqlProjectListingQuery(session).list_projects(
+            query = SqlProjectListingQuery(session)
+            page = query.list_projects(
                 filters=ProjectFilters(municipality=Municipality.SABANETA),
+                sort=ProjectSort.NAME,
+                limit=50,
+                offset=0,
+            )
+            current = query.list_projects(
+                filters=ProjectFilters(municipality=Municipality.SABANETA, current_only=True),
                 sort=ProjectSort.NAME,
                 limit=50,
                 offset=0,
             )
     finally:
         eval_engine.dispose()
-    assert [item.name for item in page.items] == ["Bosque Prueba", "Mirador del Ejemplo"]
+    # Terraza de Ensayo is retired on purpose (SPEC 13): listed, but never as current.
+    assert {item.name: item.status for item in page.items} == {
+        "Bosque Prueba": PublicationStatus.CURRENT,
+        "Mirador del Ejemplo": PublicationStatus.CURRENT,
+        "Terraza de Ensayo": PublicationStatus.NOT_PUBLISHED,
+    }
+    assert [item.name for item in current.items] == ["Bosque Prueba", "Mirador del Ejemplo"]
 
 
 def test_prepare_twice_starts_from_scratch(eval_url: str) -> None:
     prepare(eval_url)
-    assert prepare(eval_url).projects_added == 9
+    assert prepare(eval_url).projects_added == 10

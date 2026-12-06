@@ -351,6 +351,39 @@
           "bathrooms": 2
         }
       ]
+    },
+    {
+      "developer": {
+        "name": "Constructora Ejemplo Norte",
+        "slug": "constructora-ejemplo-norte",
+        "website_url": "https://example.com/norte"
+      },
+      "name": "Terraza de Ensayo",
+      "slug": "terraza-de-ensayo",
+      "municipality": "sabaneta",
+      "lat": 6.148,
+      "lon": -75.621,
+      "source_url": "https://example.com/proyectos/terraza-de-ensayo",
+      "unit_types": [
+        {
+          "name": "Tipo 1",
+          "private_area_m2": 55,
+          "bedrooms": 2,
+          "bathrooms": 2,
+          "observation": {
+            "price_cop": 299000000,
+            "observed_at": "2026-08-03T10:00:00-05:00",
+            "source_url": "https://example.com/proyectos/terraza-de-ensayo"
+          },
+          "history": [
+            {
+              "price_cop": 290000000,
+              "observed_at": "2026-07-06T10:00:00-05:00",
+              "source_url": "https://example.com/proyectos/terraza-de-ensayo"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -20,6 +20,7 @@ from sobreplano.domain.listings import (
     ProjectFilters,
     ProjectPage,
     ProjectSort,
+    PublicationStatus,
 )
 from sobreplano.domain.pricing import ObservationSource
 from sobreplano.infrastructure.db.catalog_repository import SqlCatalogRepository
@@ -49,7 +50,7 @@ def search(
     query: SqlProjectListingQuery,
     developer: Developer,
     sort: ProjectSort = ProjectSort.NAME,
-    **filters: int | Decimal,
+    **filters: int | Decimal | bool,
 ) -> ProjectPage:
     """List only the projects of `developer`, so seed data never enters the result."""
     return query.list_projects(
@@ -498,3 +499,206 @@ def test_name_filter_escapes_like_wildcards(
         filters=ProjectFilters(name="%_%zz-no-such-name"), sort=ProjectSort.NAME, limit=10, offset=0
     )
     assert page.total == 0
+
+
+def add_developer(catalog: SqlCatalogRepository, name: str) -> Developer:
+    developer = Developer(
+        id=uuid4(), name=name, slug=f"dev-{uuid4().hex[:8]}", website_url="https://example.com"
+    )
+    catalog.add_developer(developer)
+    return developer
+
+
+@pytest.fixture
+def publication(
+    catalog: SqlCatalogRepository, observations: SqlPriceObservationRepository, developer: Developer
+) -> None:
+    """`developer` observed something on 25 to 29 Oct, so its cutoff is 27 Oct:
+
+    - Vigente:  A (2 bedrooms) seen 26 to 29 at 400M; Retirada (3 bedrooms) last seen 26 at 300M
+    - Medio:    A seen 27 at 380M (current: the cutoff day itself)
+    - Retirado: A seen 25 and 26 at 350M (the whole project is no longer published)
+    - Sin precio: A with no observations
+
+    Another developer observes on 30 and 31 Oct: its days never move `developer`'s cutoff.
+    """
+    vigente = add_project(catalog, developer, "Vigente")
+    current = add_unit_type(catalog, vigente, "A", bedrooms=2)
+    for day in (26, 27, 28, 29):
+        add_price(observations, current, day, 400_000_000)
+    add_price(
+        observations, add_unit_type(catalog, vigente, "Retirada", bedrooms=3), 26, 300_000_000
+    )
+    add_price(
+        observations,
+        add_unit_type(catalog, add_project(catalog, developer, "Medio"), "A"),
+        27,
+        380_000_000,
+    )
+    retired = add_unit_type(catalog, add_project(catalog, developer, "Retirado"), "A")
+    add_price(observations, retired, 25, 350_000_000)
+    add_price(observations, retired, 26, 350_000_000)
+    add_unit_type(catalog, add_project(catalog, developer, "Sin precio"), "A")
+
+    later = add_unit_type(
+        catalog, add_project(catalog, add_developer(catalog, "Otra"), "Otra"), "A"
+    )
+    add_price(observations, later, 30, 400_000_000)
+    add_price(observations, later, 31, 400_000_000)
+
+
+def statuses(page: ProjectPage) -> dict[str, PublicationStatus]:
+    """Status of each project and of each unit type, keyed "Project" and "Project/Unit"."""
+    result: dict[str, PublicationStatus] = {}
+    for item in page.items:
+        result[item.name] = item.status
+        for unit in item.unit_types:
+            result[f"{item.name}/{unit.name}"] = unit.status
+    return result
+
+
+@pytest.mark.usefixtures("publication")
+def test_status_compares_each_unit_type_with_its_developer_cutoff(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    assert statuses(search(query, developer)) == {
+        "Medio": PublicationStatus.CURRENT,
+        "Medio/A": PublicationStatus.CURRENT,
+        "Retirado": PublicationStatus.NOT_PUBLISHED,
+        "Retirado/A": PublicationStatus.NOT_PUBLISHED,
+        "Sin precio": PublicationStatus.NO_PRICE,
+        "Sin precio/A": PublicationStatus.NO_PRICE,
+        "Vigente": PublicationStatus.CURRENT,
+        "Vigente/A": PublicationStatus.CURRENT,
+        "Vigente/Retirada": PublicationStatus.NOT_PUBLISHED,
+    }
+
+
+@pytest.mark.usefixtures("publication")
+def test_retired_unit_types_keep_their_last_price(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    [retired] = [item for item in search(query, developer).items if item.name == "Retirado"]
+    [unit] = retired.unit_types
+    assert unit.latest_price is not None
+    assert unit.latest_price.price_cop == 350_000_000
+    assert unit.latest_price.observed_on == date(2026, 10, 26)
+
+
+@pytest.mark.usefixtures("publication")
+def test_price_filters_only_count_current_unit_types(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    # Retirada (300M) and Retirado (350M) would match on their last price.
+    assert search(query, developer, max_price=350_000_000).total == 0
+
+    page = search(query, developer, max_price=400_000_000)
+    assert names(page) == ["Medio", "Vigente"]
+    assert [unit.name for unit in page.items[1].unit_types] == ["A"]
+
+    page = search(query, developer, min_price=300_000_000, max_price=390_000_000)
+    assert names(page) == ["Medio"]
+    assert page.total == 1
+
+
+@pytest.mark.usefixtures("publication")
+def test_sort_by_price_uses_only_current_unit_types(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    # On their last prices the order would be Vigente (300M), Retirado (350M), Medio (380M).
+    page = search(query, developer, ProjectSort.PRICE)
+    assert names(page) == ["Medio", "Vigente", "Retirado", "Sin precio"]
+
+
+@pytest.mark.usefixtures("publication")
+def test_current_only_keeps_current_projects_and_unit_types(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    page = search(query, developer, current_only=True)
+
+    assert names(page) == ["Medio", "Vigente"]
+    assert page.total == len(page.items)
+    assert statuses(page) == {
+        "Medio": PublicationStatus.CURRENT,
+        "Medio/A": PublicationStatus.CURRENT,
+        "Vigente": PublicationStatus.CURRENT,
+        "Vigente/A": PublicationStatus.CURRENT,
+    }
+
+
+@pytest.mark.usefixtures("publication")
+def test_current_only_must_hold_in_the_same_unit_type_as_the_other_filters(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    # Vigente's 3 bedroom unit type is retired: its current one has 2 bedrooms.
+    assert names(search(query, developer, min_bedrooms=3)) == ["Vigente"]
+    page = search(query, developer, min_bedrooms=3, current_only=True)
+    assert page.items == []
+    assert page.total == 0
+
+
+@pytest.mark.usefixtures("publication")
+def test_current_only_is_paginated_with_the_same_total(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    page = query.list_projects(
+        filters=ProjectFilters(developer=developer.slug, current_only=True),
+        sort=ProjectSort.PRICE,
+        limit=1,
+        offset=1,
+    )
+    assert names(page) == ["Vigente"]
+    assert page.total == 2
+
+
+@pytest.mark.usefixtures("publication")
+def test_get_project_gives_the_status_and_keeps_the_history(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    [retired] = [item for item in search(query, developer).items if item.name == "Retirado"]
+
+    detail = query.get_project(retired.slug)
+
+    assert detail is not None
+    assert detail.project.status == PublicationStatus.NOT_PUBLISHED
+    [unit] = detail.unit_types
+    assert unit.listing.status == PublicationStatus.NOT_PUBLISHED
+    assert [point.observed_on.day for point in unit.history] == [25, 26]
+
+
+def test_a_scraper_outage_does_not_age_prices(
+    query: SqlProjectListingQuery,
+    catalog: SqlCatalogRepository,
+    observations: SqlPriceObservationRepository,
+    developer: Developer,
+) -> None:
+    # The scraper last ran on 22 Oct and no day came after it: the window is still
+    # 20 to 22 Oct, so what it saw then is current, however late the read.
+    project = add_project(catalog, developer, "Proyecto A")
+    first = add_unit_type(catalog, project, "Tipo 01")
+    second = add_unit_type(catalog, project, "Tipo 02")
+    add_price(observations, first, 19, 400_000_000)
+    add_price(observations, first, 20, 400_000_000)
+    for day in (20, 21, 22):
+        add_price(observations, second, day, 500_000_000)
+
+    page = search(query, developer, current_only=True)
+
+    assert statuses(page) == {
+        "Proyecto A": PublicationStatus.CURRENT,
+        "Proyecto A/Tipo 01": PublicationStatus.CURRENT,
+        "Proyecto A/Tipo 02": PublicationStatus.CURRENT,
+    }
+    assert search(query, developer, max_price=400_000_000).total == 1
+
+
+def test_developer_without_observations_has_no_price(
+    query: SqlProjectListingQuery, catalog: SqlCatalogRepository, developer: Developer
+) -> None:
+    add_unit_type(catalog, add_project(catalog, developer, "Proyecto A"), "Tipo 01")
+
+    assert statuses(search(query, developer)) == {
+        "Proyecto A": PublicationStatus.NO_PRICE,
+        "Proyecto A/Tipo 01": PublicationStatus.NO_PRICE,
+    }
+    assert search(query, developer, current_only=True).total == 0

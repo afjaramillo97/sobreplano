@@ -208,6 +208,8 @@ class ProjectFilters:
     name matches any project whose name contains it, ignoring case and accents.
     Price and area apply to the latest price and the base area (private if known, else built)
     of a unit type; a project matches when one unit type meets all of them at once.
+    Price filters only count CURRENT unit types (see unit_type_status), and current_only
+    keeps only CURRENT ones, so a project with none is left out.
 
     Raises:
         DomainValidationError: if a number is not > 0, a minimum is above its maximum, or
@@ -222,6 +224,7 @@ class ProjectFilters:
     min_bedrooms: int | None = None
     min_area: Decimal | None = None
     max_area: Decimal | None = None
+    current_only: bool = False
 
     def __post_init__(self) -> None:
         if self.name is not None and not self.name.strip():

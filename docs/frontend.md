@@ -53,7 +53,8 @@ pnpm --dir web exec wrangler dev --port 8787     # needs a built web/dist
 ## Projects no longer published (SPEC 13)
 
 The site never decides whether a price is current: it maps the API's `status` (`docs/schema.md`,
-publication rule) in `src/lib/projects.ts` (`current`, `not-published`, `no-price`).
+publication rule) in `src/lib/projects.ts` (`current`, `not-published`, `no-price`). A missing or
+unknown `status` stops the build: it means the API is older than the site (`docs/deploy.md`).
 
 - **`listed()`** (`src/lib/catalog.ts`) leaves out the `not-published` projects. It feeds
   `/proyectos/` (list and map, which share the index written into the page), `/calculadora/` and the

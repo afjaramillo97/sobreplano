@@ -4,7 +4,8 @@ name: deploy-web
 # (SPEC 12). Three triggers: a change to the site on main, every day at 7:37 Bogotá (after the
 # 6:00 and 6:15 scraper runs and their retries), so the prices and the reference rate are
 # today's, and by hand. If the build fails (the API down, say), nothing is deployed and
-# yesterday's site stays up.
+# yesterday's site stays up. A push that also changes the API waits for deploy-api.yml of the
+# same commit, so the site is never built from the API it replaces (SPEC 13 closing).
 
 on:
   push:
@@ -20,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # to see deploy-api.yml's run of the same commit
 
 # One deploy at a time; a newer one waits instead of racing the older one.
 concurrency:
@@ -29,7 +31,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Up to 30 minutes waiting for deploy-api.yml (its own limit), plus the build.
+    timeout-minutes: 45
     env:
       # Repository variables, not secrets: both are public once the site is up.
       SITE_URL: ${{ vars.SITE_URL }}
@@ -75,6 +78,32 @@ jobs:
       - name: pnpm install
         working-directory: web
         run: pnpm install --frozen-lockfile
+
+      # On 2026-12-06 both deploys started from one push: the build read the old API, without
+      # `status`, while the Lambda was being updated, and published every retired price as
+      # current. Now the build waits for that deploy and stops if it failed: yesterday's site
+      # stays up rather than a site built for an API that is not there.
+      - name: wait for the API deploy of this commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 60); do
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-api.yml \
+              --commit "$GITHUB_SHA" --json status,conclusion)
+            if [ "$(jq '[.[] | select(.status != "completed")] | length' <<< "$runs")" = "0" ]; then
+              if [ "$(jq '[.[] | select(.conclusion != "success")] | length' <<< "$runs")" != "0" ]; then
+                echo "::error::deploy-api.yml did not succeed for $GITHUB_SHA; the site is not deployed"
+                exit 1
+              fi
+              echo "deploy-api.yml for $GITHUB_SHA: $(jq length <<< "$runs") run(s), none pending"
+              exit 0
+            fi
+            echo "deploy-api.yml is still running for $GITHUB_SHA; waiting 30 s"
+            sleep 30
+          done
+          echo "::error::deploy-api.yml for $GITHUB_SHA did not finish in 30 minutes"
+          exit 1
 
       - name: build
         working-directory: web

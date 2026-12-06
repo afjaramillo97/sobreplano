@@ -19,6 +19,19 @@ const STATUS: Record<PublicationStatus, UnitTypeStatus> = {
   no_price: "no-price",
 };
 
+/**
+ * The view's status of an API status. Throws when it is missing or unknown: the API answering
+ * is older than SPEC 13 (a deploy race), and a build that went on would publish retired prices
+ * as current, so it must stop instead.
+ */
+function viewStatus(status: PublicationStatus | undefined, what: string): UnitTypeStatus {
+  const mapped = status === undefined ? undefined : STATUS[status];
+  if (mapped === undefined) {
+    throw new Error(`${what} has no known publication status (${String(status)}): is the API older than the site?`);
+  }
+  return mapped;
+}
+
 export type UnitTypeView = {
   id: string;
   name: string;
@@ -111,7 +124,7 @@ export function toUnitTypeView(unit: UnitTypeOut): UnitTypeView {
   const areaM2 = unit.private_area_m2 ?? unit.built_area_m2;
   if (areaM2 === null) throw new Error(`unit type ${unit.id} (${unit.name}) has no area`);
   const latest = unit.latest_price;
-  const status = STATUS[unit.status];
+  const status = viewStatus(unit.status, `unit type ${unit.id} (${unit.name})`);
   const current = status === "current";
   return {
     id: unit.id,
@@ -142,7 +155,7 @@ export function toProjectView(project: ProjectOut): ProjectView {
   const lastObservedOn = latestDay(project.unit_types);
   const unitTypes = project.unit_types.map(toUnitTypeView).sort(compareUnitTypes);
   const first = unitTypes[0];
-  const status = STATUS[project.status];
+  const status = viewStatus(project.status, `project ${project.slug}`);
   return {
     slug: project.slug,
     name: project.name,

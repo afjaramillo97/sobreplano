@@ -118,6 +118,37 @@ A unit test fails if a new library version adds migrations.
 - **`llm_usage` has no foreign key** to `advisor_threads`: the cost log must survive the deletion of a conversation after 7 days (`docs/advisor.md`).
 - **Municipality, source and scrape run status** are `varchar(16)` with a CHECK, not native Postgres enums, which are harder to change in a migration.
 
+## Publication rule (SPEC 13)
+
+Whether a developer still publishes a price is decided when it is read, in one place:
+`domain/listings.py` (`publication_cutoff`, `unit_type_status`) and the same rule in SQL in
+`infrastructure/db/project_listing_query.py` (`_publication_cutoffs`). There is no column and no
+migration for it.
+
+- **Window and cutoff.** A developer's window is its last `PUBLICATION_WINDOW_DAYS = 3` distinct days
+  with at least one price observation, of any of its projects and from any `source`. The cutoff is
+  the oldest of those days. With fewer days, the oldest of them; without observations, no cutoff.
+- **Unit type status.** `current` when its last observation is on or after its developer's cutoff;
+  `not_published` when it is older; `no_price` without observations.
+- **Project status.** `current` with one `current` unit type, else `not_published` with one priced
+  unit type, else `no_price`. In a filtered listing it is computed from the unit types it carries.
+- **Reads.** `GET /projects` and `GET /projects/{slug}` give `status` per project and unit type.
+  `min_price`, `max_price` and `sort=price` count only `current` unit types; `current_only=true`
+  keeps only those, so it is one more unit type filter (the one that matches must be current).
+  By default every project is listed: the site builds a page for each one.
+
+Why so: a day counts only when the developer's scraper observed something, so a scraper outage
+never ages a price (the window stays put until the next good run; the 26 to 29 Nov outage of
+Londoño Gómez would have retired its whole catalog under a calendar rule). Three days absorb a page
+or a unit type missed for one or two runs; a unit type really withdrawn turns `not_published` on the
+third good run without it. The rule reads `price_observations`, not `scrape_runs`, so it works the
+same on the fictitious catalogs, which have no runs.
+
+**Nothing is deleted.** Observations stay append-only (constitution, principle 2): a retired unit
+type keeps its whole history, and the API keeps returning its last price with `status:
+not_published`. The history is what the site offers, the advisor needs the last price to answer
+"¿cuánto valía?", and shared links to a retired project keep working.
+
 ## Conventions
 
 - Ids are UUIDs generated in the domain (`uuid4`), so an entity has an identity before it is saved.

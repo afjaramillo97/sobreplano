@@ -131,6 +131,16 @@ describe("areas", () => {
     expect(view).toMatchObject({ areaM2: 64, areaBasis: "built", pricePerM2Cop: 4_687_500 });
   });
 
+  it("refuses a unit type or a project without a known status: the API is older than the site", () => {
+    // What deploy-web.yml built on 2026-12-06 while the old API was still answering.
+    const old = { ...unit("Tipo A", { latest: [400_000_000, TODAY] }), status: undefined } as unknown as UnitTypeOut;
+    expect(() => toUnitTypeView(old)).toThrow(/no known publication status/);
+    const odd = { ...unit("Tipo A"), status: "retired" } as unknown as UnitTypeOut;
+    expect(() => toUnitTypeView(odd)).toThrow(/no known publication status \(retired\)/);
+    const project_ = { ...project([]), status: undefined } as unknown as ProjectOut;
+    expect(() => toProjectView(project_)).toThrow(/project torre-ejemplo has no known publication status/);
+  });
+
   it("refuses a unit type without any area", () => {
     expect(() => toUnitTypeView(unit("Sin área", {}, {}))).toThrow(/has no area/);
   });

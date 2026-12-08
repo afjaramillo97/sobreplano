@@ -1,5 +1,6 @@
 """Unit tests for ScrapeDeveloper, with in-memory fakes of every port."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -12,6 +13,7 @@ from sobreplano.application.record_price_observation import RecordPriceObservati
 from sobreplano.application.scrape_developer import ScrapeDeveloper
 from sobreplano.domain.catalog import Developer, GeoPoint, Municipality, Project, UnitType
 from sobreplano.domain.errors import ExtractionError, FetchError, PageParseError
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.pricing import PriceObservation
 from sobreplano.domain.scraping import (
     ExtractedProject,
@@ -65,13 +67,20 @@ class FakeSite:
         # Listing URL -> (node URLs, next listing URL). Empty: LISTING lists every page.
         self.listings: dict[str, tuple[list[str], str | None]] = {}
 
-    def add(self, node: str, slug: str, municipality: Municipality = Municipality.BELLO) -> str:
+    def add(
+        self,
+        node: str,
+        slug: str,
+        municipality: Municipality = Municipality.BELLO,
+        media: tuple[ProjectMedia, ...] = (),
+    ) -> str:
         self.pages[node] = ParsedProjectPage(
             canonical_url=f"https://example.com/proyectos-vivienda/antioquia/x/{slug}",
             municipality=municipality,
             slug=slug,
             location=GeoPoint(lat=6.3296, lon=-75.5596),
             text=f"texto de {slug}",
+            media=media,
         )
         return node
 
@@ -97,8 +106,14 @@ class FakeFetcher:
         self.requested: list[str] = []
         self.fetched_at = NOW
         self.html_suffix = ""
+        self.forbidden: set[str] = set()  # what robots.txt disallows
+        self.robots_error: FetchError | None = None
+        self.asked: list[str] = []  # URLs checked against robots.txt
 
     def fetch(self, url: str) -> FetchedPage:
+        # Principle 3: the scraper never requests an image, a tour or a video.
+        media = (".webp", ".jpg", "matterport", "youtube")
+        assert not any(mark in url for mark in media), f"media URL requested: {url}"
         self.requested.append(url)
         if url in self.errors:
             raise self.errors[url]
@@ -114,7 +129,10 @@ class FakeFetcher:
         )
 
     def allows(self, url: str) -> bool:
-        return True
+        self.asked.append(url)
+        if self.robots_error is not None:
+            raise self.robots_error
+        return url not in self.forbidden
 
 
 class FakeStore:
@@ -200,6 +218,7 @@ class InMemoryCatalog:
         self.developers: list[Developer] = []
         self.projects: list[Project] = []
         self.unit_types: list[UnitType] = []
+        self.media: dict[UUID, list[ProjectMedia]] = {}
 
     def add_developer(self, developer: Developer) -> None:
         self.developers.append(developer)
@@ -231,6 +250,11 @@ class InMemoryCatalog:
 
     def list_unit_types(self, project_id: UUID) -> list[UnitType]:
         return [u for u in self.unit_types if u.project_id == project_id]
+
+    def replace_project_media(self, project_id: UUID, media: Sequence[ProjectMedia]) -> int:
+        removed = len(self.media.get(project_id, []))
+        self.media[project_id] = list(media)
+        return removed
 
 
 class InMemoryObservations:
@@ -785,3 +809,153 @@ def test_a_neighborhood_that_is_not_accepted_is_dropped_with_a_warning(
     assert primavela.neighborhood is None
     assert report.pages_failed == 0
     assert "neighborhood not accepted" in caplog.text
+
+
+# Media (SPEC 14)
+
+IMG = "https://example.com/wp-content/uploads/fachada.webp"
+THUMB = "https://example.com/wp-content/uploads/elementor/thumbs/fachada-x.webp"
+PLAN = "https://example.com/wp-content/uploads/planta-b.webp"
+TOUR = "https://my.matterport.com/show/?m=iqH19cR3bgj"
+VIDEO = "https://www.youtube.com/watch?v=J1X3F0aH4yI"
+
+
+def areas(total: str, private: str | None = None) -> tuple[Decimal | None, Decimal | None]:
+    return (Decimal(total), None if private is None else Decimal(private))
+
+
+def page_media(*, plan_areas: tuple[Decimal | None, Decimal | None]) -> tuple[ProjectMedia, ...]:
+    return (
+        ProjectMedia(kind=MediaKind.IMAGE, url=IMG, position=0, thumb_url=THUMB),
+        ProjectMedia(kind=MediaKind.VIDEO, url=VIDEO, position=0),
+        ProjectMedia(kind=MediaKind.FLOOR_PLAN, url=PLAN, position=0, unit_areas=plan_areas),
+        ProjectMedia(kind=MediaKind.TOUR, url=TOUR, position=0, unit_areas=plan_areas),
+    )
+
+
+def media_world(*units: ExtractedUnitType, media: tuple[ProjectMedia, ...]) -> World:
+    world = World()
+    world.site.add("/node/9", "mazzi", media=media)
+    world.extractor.projects["texto de mazzi"] = project("Mazzi", *units)
+    return world
+
+
+def stored_media(world: World) -> list[ProjectMedia]:
+    (project_id,) = world.catalog.media
+    return world.catalog.media[project_id]
+
+
+def test_media_urls_are_saved_and_plans_go_to_the_unit_type_with_their_area() -> None:
+    world = media_world(
+        unit("TIPO B", total="60.01", private="54.06"),
+        unit("TIPO C", total="73.12", private="66.80"),
+        media=page_media(plan_areas=areas("60.01")),
+    )
+    report = world.use_case().execute()
+
+    tipo_b = next(u for u in world.catalog.unit_types if u.name == "TIPO B")
+    saved = {(m.kind, m.url): m.unit_type_id for m in stored_media(world)}
+    assert saved == {
+        (MediaKind.IMAGE, IMG): None,
+        (MediaKind.VIDEO, VIDEO): None,
+        (MediaKind.FLOOR_PLAN, PLAN): tipo_b.id,
+        (MediaKind.TOUR, TOUR): tipo_b.id,
+    }
+    assert (report.media_saved, report.media_unassigned) == (4, 0)
+
+
+def test_the_scraper_never_requests_a_media_url() -> None:
+    world = media_world(unit("TIPO B", total="60.01"), media=page_media(plan_areas=areas("60.01")))
+    report = world.use_case().execute()
+
+    # FakeFetcher.fetch fails on any media URL; robots.txt is only asked, never downloaded.
+    assert report.status is ScrapeRunStatus.SUCCEEDED
+    assert world.fetcher.requested == [LISTING, "/node/9"]
+    assert set(world.fetcher.asked) == {IMG, THUMB, PLAN}
+
+
+@pytest.mark.parametrize(
+    ("units", "block"),
+    [
+        ((unit("TIPO B", total="60.01"),), areas("99.99")),  # no unit type has the area
+        (
+            (unit("TIPO B", total="54.19"), unit("TIPO C", total="54.19", private="50")),
+            areas("54.19"),
+        ),  # two unit types have it
+    ],
+)
+def test_a_plan_without_a_single_unit_type_is_dropped(
+    units: tuple[ExtractedUnitType, ...], block: tuple[Decimal | None, Decimal | None]
+) -> None:
+    world = media_world(*units, media=page_media(plan_areas=block))
+    report = world.use_case().execute()
+
+    assert {m.kind for m in stored_media(world)} == {MediaKind.IMAGE, MediaKind.VIDEO}
+    assert report.media_unassigned == 2  # the plan and its tour
+
+
+def test_two_blocks_on_the_same_unit_type_give_it_no_plan() -> None:
+    # Parc Avignon: towers 2 and 3 publish the same areas, and one unit type may be stored.
+    other_plan = "https://example.com/wp-content/uploads/planta-torre3.webp"
+    media = (
+        ProjectMedia(kind=MediaKind.FLOOR_PLAN, url=PLAN, position=0, unit_areas=areas("145")),
+        ProjectMedia(
+            kind=MediaKind.FLOOR_PLAN, url=other_plan, position=1, unit_areas=areas("145")
+        ),
+    )
+    world = media_world(unit("TORRE 2: Tipo 2", total="145"), media=media)
+    report = world.use_case().execute()
+
+    assert stored_media(world) == []
+    assert report.media_unassigned == 2
+
+
+def test_images_robots_txt_forbids_are_not_saved() -> None:
+    world = media_world(unit("TIPO B", total="60.01"), media=page_media(plan_areas=areas("60.01")))
+    world.fetcher.forbidden = {IMG, THUMB}
+    world.use_case().execute()
+
+    assert {m.kind for m in stored_media(world)} == {
+        MediaKind.VIDEO,
+        MediaKind.FLOOR_PLAN,
+        MediaKind.TOUR,
+    }
+
+
+def test_an_unreadable_robots_txt_drops_the_images_not_the_page(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    world = media_world(unit("TIPO B", total="60.01"), media=page_media(plan_areas=areas("60.01")))
+    world.fetcher.robots_error = FetchError("GET robots.txt failed")
+    with caplog.at_level("WARNING"):
+        report = world.use_case().execute()
+
+    assert (report.pages_failed, report.observations_recorded) == (0, 1)
+    assert {m.kind for m in stored_media(world)} == {MediaKind.VIDEO, MediaKind.TOUR}
+    assert "robots.txt for" in caplog.text
+
+
+def test_media_are_replaced_and_losing_them_all_is_a_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    world = media_world(unit("TIPO B", total="60.01"), media=page_media(plan_areas=areas("60.01")))
+    world.use_case().execute()
+    world.site.add("/node/9", "mazzi", media=())
+    world.now = NOW.replace(day=31)
+    with caplog.at_level("WARNING"):
+        report = world.use_case().execute()
+
+    assert stored_media(world) == []
+    assert report.media_saved == 0
+    assert "had 4 media and now has none" in caplog.text
+
+
+def test_a_page_without_prices_still_saves_its_media() -> None:
+    world = media_world(
+        unit("TIPO B", price_cop=None, total="60.01"),
+        media=page_media(plan_areas=areas("60.01")),
+    )
+    report = world.use_case().execute()
+
+    assert report.pages_with_price == 0
+    assert {m.kind for m in stored_media(world)} == {MediaKind.IMAGE, MediaKind.VIDEO}

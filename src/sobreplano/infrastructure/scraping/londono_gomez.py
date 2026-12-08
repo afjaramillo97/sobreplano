@@ -1,16 +1,31 @@
 """Deterministic parser for Londoño Gómez: listing links, pagination, canonical URL, clean text."""
 
+import logging
 import re
 import unicodedata
 from urllib.parse import urljoin, urlparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from sobreplano.domain.catalog import GeoPoint, Municipality
 from sobreplano.domain.errors import DomainValidationError, PageParseError
+from sobreplano.domain.media import (
+    MATTERPORT_HOST,
+    MediaPolicy,
+    ProjectMedia,
+    media_from_candidates,
+)
 from sobreplano.domain.scraping import FetchedPage, ParsedProjectPage
 from sobreplano.infrastructure.scraping.geo_links import location_from_links
+from sobreplano.infrastructure.scraping.media_links import (
+    TOTAL_AREA,
+    MediaSelectors,
+    images_indexable,
+    media_candidates,
+)
 from sobreplano.infrastructure.scraping.page_text import clean_text
+
+logger = logging.getLogger(__name__)
 
 BASE_URL = "https://londonogomez.com"
 HOSTS = {"londonogomez.com", "www.londonogomez.com"}
@@ -38,6 +53,45 @@ NOISE_SELECTORS = [".elementor-widget-loop-grid"]
 # The dollar and euro references next to each price follow the exchange rate, so they
 # change every business day and would make the clean-text hash never repeat.
 CURRENCY_LABELS = ("usd", "euro")
+# Media URLs, checked on the raw HTML of 2026-12-08 (SPEC 14, step 1; see
+# docs/scrapers/londono-gomez.md). The gallery's small variant is Elementor's 420 px crop;
+# the originals have no fixed width.
+MEDIA_POLICY = MediaPolicy(
+    image_hosts=frozenset({"londonogomez.com"}),
+    tour_hosts=frozenset(
+        {MATTERPORT_HOST, "onelinkapps.com", "visualid-arq.com", "360.tres31.com", "umbra3d.studio"}
+    ),
+    thumb_width=420,
+)
+PLAN_LINK = '.elementor-widget-image a[href*="/wp-content/uploads/"]'
+
+
+def unit_type_blocks(soup: BeautifulSoup) -> list[Tag]:
+    """Unit type blocks: the container two levels above a plan image, with "Área total".
+
+    A container with more than one plan image is not a block: its plans could not be told
+    apart (checked on all 143 blocks of 2026-12-08).
+    """
+    blocks: list[Tag] = []
+    for link in soup.select(PLAN_LINK):
+        widget = link.find_parent(class_="elementor-widget-image")
+        block = widget.parent.parent if widget and widget.parent else None
+        if not isinstance(block, Tag) or block in blocks:
+            continue
+        if TOTAL_AREA.search(block.get_text(" ", strip=True)) and len(block.select(PLAN_LINK)) == 1:
+            blocks.append(block)
+    return blocks
+
+
+MEDIA_SELECTORS = MediaSelectors(
+    gallery=".elementor-widget-image-carousel .swiper-slide:not(.swiper-slide-duplicate) a[href]",
+    unit_blocks=unit_type_blocks,
+    unit_plan=PLAN_LINK,
+    unit_tour=None,  # no block has its own tour
+    project_tours=".video-360 iframe[src]",  # the page's other iframes are forms
+    videos='img[src*="img.youtube.com/vi/"]',  # thumbnails only: no iframe in the HTML
+    wordpress_sizes=True,
+)
 
 
 class LondonoGomezSite:
@@ -114,13 +168,17 @@ class LondonoGomezSite:
         for chrome in soup.select("header, footer"):
             chrome.decompose()
         location = self._location(soup, slug, canonical_url)
+        # The loop grids carry other projects' images: media after the noise, before the
+        # clean text, which removes the links from the soup.
         _drop_noise(soup)
+        media = _media(soup, canonical_url)
         return ParsedProjectPage(
             canonical_url=canonical_url,
             municipality=municipality,
             slug=slug,
             location=location,
             text=clean_text(soup),
+            media=media,
         )
 
     def _location(self, soup: BeautifulSoup, slug: str, canonical_url: str) -> GeoPoint | None:
@@ -139,6 +197,18 @@ def municipality_from_name(name: str) -> Municipality | None:
         return Municipality(key)
     except ValueError:
         return None
+
+
+def _media(soup: BeautifulSoup, canonical_url: str) -> tuple[ProjectMedia, ...]:
+    def rejected(url: str, reason: str) -> None:
+        logger.info("media URL dropped at %s: %s (%s)", canonical_url, url, reason)
+
+    return media_from_candidates(
+        media_candidates(soup, f"{BASE_URL}/", MEDIA_SELECTORS),
+        MEDIA_POLICY,
+        index_images=images_indexable(soup),
+        on_reject=rejected,
+    )
 
 
 def _skipped(slug: str) -> bool:

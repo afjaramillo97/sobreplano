@@ -127,6 +127,7 @@ def format_summary(report: ScrapeReport, model: str, *, dry_run: bool) -> str:
         f"observations: {report.observations_recorded} recorded,"
         f" {report.observations_already_recorded} already recorded today",
         f"extractions: {report.extractions_new} new, {report.extractions_reused} reused",
+        f"media: {report.media_saved} saved, {report.media_unassigned} unassigned",
         f"tokens ({model}): {report.input_tokens} input, {report.output_tokens} output",
         "estimated cost: " + ("unknown model price" if cost is None else f"{cost:.4f} USD"),
     ]

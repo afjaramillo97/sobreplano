@@ -1,14 +1,19 @@
 """Unit tests for the Londoño Gómez parser, on hand-written HTML (never scraped HTML)."""
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 
 from sobreplano.domain.catalog import GeoPoint, Municipality
 from sobreplano.domain.errors import PageParseError
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.scraping import FetchedPage
+from sobreplano.infrastructure.scraping import londono_gomez
 from sobreplano.infrastructure.scraping.londono_gomez import (
+    BASE_URL,
     SLUG_ALIASES,
     LondonoGomezSite,
     municipality_from_name,
@@ -226,3 +231,102 @@ def test_swapped_coordinates_are_a_parse_error() -> None:
     swapped = "https://ul.waze.com/ul?ll=-75.5595961%2C6.3295825"
     with pytest.raises(PageParseError, match="swapped"):
         SITE.parse_project(project_page(map_link=swapped))
+
+
+# Media (SPEC 14)
+
+
+def no_media(soup: BeautifulSoup, canonical_url: str) -> tuple[ProjectMedia, ...]:
+    return ()
+
+
+UPLOADS = f"{BASE_URL}/wp-content/uploads"
+THUMBS = f"{UPLOADS}/elementor/thumbs"
+CROP = "rwvq5qyisuvyj5sa8bc0dkb3v24ykxyiz4cuolmv3k"
+
+
+def media_page(robots: str = "index, follow, max-image-preview:large") -> FetchedPage:
+    return FetchedPage(
+        url=CANONICAL,
+        status=200,
+        html=fixture("media.html").replace("__ROBOTS__", robots),
+        fetched_at=datetime(2026, 12, 8, 11, 0, tzinfo=UTC),
+    )
+
+
+def parsed_media(robots: str = "index, follow") -> tuple[ProjectMedia, ...]:
+    parsed = SITE.parse_project(media_page(robots))
+    assert parsed is not None
+    return parsed.media
+
+
+def test_the_og_image_in_the_gallery_is_the_cover_with_its_elementor_crop() -> None:
+    images = [m for m in parsed_media() if m.kind is MediaKind.IMAGE]
+    assert [(m.url, m.position, m.thumb_url, m.thumb_width) for m in images] == [
+        (
+            f"{UPLOADS}/2026/05/primavela-fachada.webp",
+            0,
+            f"{THUMBS}/primavela-fachada-{CROP}.webp",
+            420,
+        ),
+        (
+            f"{UPLOADS}/2026/05/primavela-salon.webp",
+            1,
+            f"{THUMBS}/primavela-salon-{CROP}.webp",
+            420,
+        ),
+    ]
+    # Header logos and the other projects' loop grid are not the project's images.
+    assert not any("logo" in m.url or "otro-proyecto" in m.url for m in parsed_media())
+
+
+def test_plans_take_the_srcset_size_closest_above_640_and_the_block_area() -> None:
+    plans = [
+        (m.url, m.thumb_url, m.thumb_width, m.unit_areas)
+        for m in parsed_media()
+        if m.kind is MediaKind.FLOOR_PLAN
+    ]
+    assert plans == [
+        (
+            f"{UPLOADS}/2026/05/primavela-tipo-b.webp",
+            f"{UPLOADS}/2026/05/primavela-tipo-b-768x432.webp",
+            768,
+            (Decimal("55.58"), None),
+        ),
+        (
+            f"{UPLOADS}/2026/05/primavela-tipo-c.webp",
+            f"{UPLOADS}/2026/05/primavela-tipo-c-768x432.webp",
+            768,
+            (Decimal("73.05"), None),
+        ),
+        (
+            f"{UPLOADS}/2026/05/primavela-tipo-c1.webp",
+            f"{UPLOADS}/2026/05/primavela-tipo-c1-768x432.webp",
+            768,
+            (Decimal("73.05"), None),
+        ),
+    ]
+
+
+def test_tours_are_the_360_iframes_and_videos_the_youtube_thumbnails() -> None:
+    media = parsed_media()
+    assert [m.url for m in media if m.kind is MediaKind.TOUR] == [
+        "https://visualid-arq.com/public/360_PRIMAVELA/",
+        "https://onelinkapps.com/LondonoGomez/Primavela",
+    ]
+    assert [m.url for m in media if m.kind is MediaKind.VIDEO] == [
+        "https://www.youtube.com/watch?v=qrTLtIimMDs"
+    ]
+
+
+def test_noimageindex_keeps_only_tours_and_videos() -> None:
+    kinds = {m.kind for m in parsed_media("index, follow, noimageindex")}
+    assert kinds == {MediaKind.TOUR, MediaKind.VIDEO}
+
+
+def test_reading_media_leaves_the_clean_text_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
+    with_media = SITE.parse_project(media_page())
+    monkeypatch.setattr(londono_gomez, "_media", no_media)
+    without_media = SITE.parse_project(media_page())
+    assert with_media is not None and without_media is not None
+    assert with_media.text == without_media.text

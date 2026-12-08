@@ -155,3 +155,29 @@ def test_robots_status_codes(status: int, allowed: bool) -> None:
     else:
         with pytest.raises(FetchError, match=r"robots\.txt"):
             fetcher.fetch("https://londonogomez.com/a")
+
+
+def test_allows_reads_robots_and_never_requests_the_url() -> None:
+    handler, requests = site()
+    fetcher = make_fetcher(handler)
+
+    assert fetcher.allows("https://londonogomez.com/wp-content/uploads/a.webp")
+    assert not fetcher.allows("https://londonogomez.com/admin/a.webp")
+    assert [r.url.path for r in requests] == ["/robots.txt"]
+
+
+def test_allows_reuses_the_robots_of_a_page_already_fetched() -> None:
+    handler, requests = site()
+    fetcher = make_fetcher(handler)
+    fetcher.fetch("https://londonogomez.com/proyectos-vivienda/x/y")
+
+    assert fetcher.allows("https://londonogomez.com/wp-content/uploads/a.webp")
+    assert [r.url.path for r in requests] == ["/robots.txt", "/proyectos-vivienda/x/y"]
+
+
+def test_allows_on_an_origin_with_unreadable_robots_is_a_fetch_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=request)
+
+    with pytest.raises(FetchError):
+        make_fetcher(handler).allows("https://cdn.example/a.webp")

@@ -36,7 +36,7 @@ Londoño Gómez replaced its Drupal site with WordPress and Elementor around 202
 | Unit type area | inside the block, the text right after "Área total:": `143.7 m²`, `51,70 m²` (comma decimals on some pages), `194` (no unit), `76,2 m² Interior` (Ezzenti). The area is in the block on every page; the file name is not needed. "Área privada" appears in 1 block |
 | Floor plan | the block's `.elementor-widget-image a[href]` (the original) and its `img[srcset]` (WordPress sizes `-300x…`, `-768x…`, `-1024x…`, `-1536x…`, `-1920x…` with `w` descriptors), on all 143 blocks |
 | Unit type tour | none: no block has a tour link |
-| Project tours | `iframe[src]` in the "Video 360°" and "Experiencia 360°" tabs: `onelinkapps.com/LondonoGomez/{Name}` (16 pages), `visualid-arq.com/public/…` (Parc Avignon), `my.matterport.com/show/?m=…` (Madero de los Bosques) and `360.tres31.com/share/collection/…` (Reserva de los Bosques) |
+| Project tours | `iframe[src]` in the "Video 360°" and "Experiencia 360°" tabs: `onelinkapps.com/LondonoGomez/{Name}` (16 pages), `visualid-arq.com/public/…` (Parc Avignon), `my.matterport.com/show/?m=…` (Madero de los Bosques), `360.tres31.com/share/collection/…` (Reserva de los Bosques) and `umbra3d.studio/masterplans/…` (Primavela). Selector: `.video-360 iframe[src]`; the other iframes on the page are Zoho forms |
 | Videos | `img[src^="https://img.youtube.com/vi/"]` (`…/vi/{id}/maxresdefault.jpg`) in an `.elementor-widget-shortcode`, on 10 pages; no YouTube iframe or link in the server HTML. Ferrara and Florencia show the same video, as do Graz and Linz |
 | `<meta name="robots">` | Yoast's `index, follow, max-image-preview:large, …` on every page, with no `noimageindex`: image URLs are kept |
 
@@ -57,10 +57,10 @@ The selectors above were fixed from the 23 project pages stored in S3 on 2026-12
 | Unit type blocks | 143, all with a floor plan with `srcset` and the total area in the block |
 | Pages with two blocks of the same total area | 8 (Graz, Cristtali, Ezzenti, Verdeventura, River Park, Parc Avignon, Reserva de los Bosques, Poblado Central): those plans are not assigned. Parc Avignon repeats every area across towers 2 and 3 |
 | Blocks marked "Vendido" | 79 of 143, with no price: a plan is assigned only if a unit type with its area was stored while it still had one |
-| Pages with a project tour | 16 |
+| Pages with a project tour | 17 |
 | Pages with a YouTube video | 10 |
 | Image hosts | `londonogomez.com` only |
-| Tour hosts | `onelinkapps.com`, `visualid-arq.com`, `my.matterport.com`, `360.tres31.com` |
+| Tour hosts | `onelinkapps.com`, `visualid-arq.com`, `my.matterport.com`, `360.tres31.com`, `umbra3d.studio` |
 
 **Hotlink and sizes**, checked by hand once on 2026-12-08 with a browser user agent and `Referer: https://viviendasobreplano.com/proyectos/x/` (a `HEAD` and the first 64 bytes of each file, read in memory, nothing saved). Every image answered `200` (`206` for the range), `image/webp`, with no `Access-Control-Allow-Origin` nor `Cross-Origin-Resource-Policy`: hotlinking is allowed. `robots.txt` still allows everything.
 

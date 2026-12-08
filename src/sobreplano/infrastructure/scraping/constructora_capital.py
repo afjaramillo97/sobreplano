@@ -8,8 +8,20 @@ from bs4 import BeautifulSoup
 
 from sobreplano.domain.catalog import GeoPoint, Municipality
 from sobreplano.domain.errors import DomainValidationError, PageParseError
+from sobreplano.domain.media import (
+    MATTERPORT_HOST,
+    MediaPolicy,
+    ProjectMedia,
+    media_from_candidates,
+)
 from sobreplano.domain.scraping import FetchedPage, ParsedProjectPage
 from sobreplano.infrastructure.scraping.geo_links import location_from_links
+from sobreplano.infrastructure.scraping.media_links import (
+    MediaSelectors,
+    css_blocks,
+    images_indexable,
+    media_candidates,
+)
 from sobreplano.infrastructure.scraping.page_text import clean_text
 
 logger = logging.getLogger(__name__)
@@ -67,6 +79,27 @@ NOISE_SELECTORS = [
 # business day and would make the clean-text hash never repeat. The same class also holds
 # "Consultar precios y disponibilidad…", which stays: it tells the model there is no price.
 USD_REFERENCE = re.compile(r"^\([\d.,]+ US\)\*?$")
+
+# Media URLs, checked on the raw HTML of 2026-11-04 and 2026-12-08 (SPEC 14, step 1; see
+# docs/scrapers/constructora-capital.md). Every large image is 1000 px wide and every
+# gallery mini_ 350 px, though the page says neither.
+MEDIA_POLICY = MediaPolicy(
+    image_hosts=frozenset({"www.constructoracapital.com"}),
+    tour_hosts=frozenset({MATTERPORT_HOST, "visualid-arq.com", "www.constructoracapital.com"}),
+    image_width=1000,
+    thumb_width=350,
+)
+MEDIA_SELECTORS = MediaSelectors(
+    # The mini_ is in the link's background-image; its numeric prefix can differ from the
+    # large file's, so it is read, never built from the name.
+    gallery='#p_imagenes a[rel^="shadowbox[galeria"]',
+    unit_blocks=css_blocks("#p_plantas .planta"),
+    unit_plan='a[rel^="shadowbox[planta"]',
+    unit_tour=".planta_r360 a[href]",
+    # Repeats every block's tour; the domain keeps those on their unit type only.
+    project_tours="#p_recorridos_360 a[href]",
+    videos="#p_videos iframe[src], #p_video_ultimo_avance iframe[src]",
+)
 
 
 class ConstructoraCapitalSite:
@@ -128,8 +161,10 @@ class ConstructoraCapitalSite:
             return None
         slug = f"{SLUG_PREFIX}{page_slug}"
 
-        # Location before the clean text, which removes the links from the soup.
+        # Location and media before the clean text, which removes the links from the soup;
+        # media also before the noise, which holds the latest construction progress video.
         location = _location(soup, slug, canonical_url)
+        media = _media(soup, canonical_url)
         for noise in soup.select(", ".join(NOISE_SELECTORS)):
             noise.decompose()
         for usd in soup.select(".enDolares"):
@@ -141,6 +176,7 @@ class ConstructoraCapitalSite:
             slug=slug,
             location=location,
             text=clean_text(soup),
+            media=media,
         )
 
 
@@ -153,6 +189,18 @@ def _in_scope(zone: str, slug: str) -> bool:
         logger.warning("unknown Capital zone %r (%s): skipped, add it to CAPITAL_ZONES", zone, slug)
         return False
     return True
+
+
+def _media(soup: BeautifulSoup, canonical_url: str) -> tuple[ProjectMedia, ...]:
+    def rejected(url: str, reason: str) -> None:
+        logger.info("media URL dropped at %s: %s (%s)", canonical_url, url, reason)
+
+    return media_from_candidates(
+        media_candidates(soup, f"{BASE_URL}/", MEDIA_SELECTORS),
+        MEDIA_POLICY,
+        index_images=images_indexable(soup),
+        on_reject=rejected,
+    )
 
 
 def _location(soup: BeautifulSoup, slug: str, canonical_url: str) -> GeoPoint | None:

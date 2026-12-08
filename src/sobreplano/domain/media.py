@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from enum import StrEnum
 from urllib.parse import SplitResult, parse_qs, urlsplit, urlunsplit
+from uuid import UUID
 
 from sobreplano.domain.catalog import UnitType
 
@@ -70,7 +71,8 @@ class ProjectMedia:
     kind: MediaKind
     url: str  # already normalized and validated
     position: int  # order within its kind; image 0 is the cover
-    unit_areas: Areas | None = None  # resolved to a unit type id by the application
+    unit_areas: Areas | None = None  # resolved to unit_type_id by the application
+    unit_type_id: UUID | None = None  # set only for a unit type's floor plan or tour
     thumb_url: str | None = None
     width: int | None = None
     thumb_width: int | None = None

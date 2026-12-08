@@ -1,6 +1,6 @@
 """Ports: the repository interfaces that infrastructure implements."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
@@ -15,6 +15,7 @@ from sobreplano.domain.listings import (
     ProjectPage,
     ProjectSort,
 )
+from sobreplano.domain.media import ProjectMedia
 from sobreplano.domain.pricing import PriceObservation
 from sobreplano.domain.rate_limit import ClientUsage, WindowCounts
 from sobreplano.domain.scraping import (
@@ -38,6 +39,9 @@ class CatalogRepository(Protocol):
     def update_project_source_url(self, project_id: UUID, url: str) -> None: ...
     def add_unit_type(self, unit_type: UnitType) -> None: ...
     def list_unit_types(self, project_id: UUID) -> list[UnitType]: ...
+    # Deletes the project's media and inserts these in the same transaction; returns how
+    # many rows it deleted. Unit type media must carry their unit_type_id.
+    def replace_project_media(self, project_id: UUID, media: Sequence[ProjectMedia]) -> int: ...
 
 
 class PriceObservationRepository(Protocol):

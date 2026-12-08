@@ -191,13 +191,13 @@ API (`src/sobreplano/interface/api/schemas.py`):
 class MediaOut(BaseModel):
     kind: MediaKind
     url: str
-    thumb_url: str | None     # solo imágenes y plantas
+    thumb_url: str | None  # solo imágenes y plantas
     width: int | None
     thumb_width: int | None
 
 
 class UnitTypeOut(BaseModel):  # :63, gana dos campos; UnitTypeDetailOut los hereda
-    floor_plan: MediaOut | None   # null sin planta, si está retirado o con media_allowed = false
+    floor_plan: MediaOut | None  # null sin planta, si está retirado o con media_allowed = false
     tour_url: str | None
 
 

@@ -54,6 +54,8 @@ class Developer:
     name: str
     slug: str
     website_url: str
+    # False when the developer asked to take its images down: the API then returns no media
+    media_allowed: bool = True
 
 
 @dataclass(frozen=True)

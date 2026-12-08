@@ -113,6 +113,9 @@ class FakeFetcher:
             url=url, status=self.status.get(url, 200), html=html, fetched_at=self.fetched_at
         )
 
+    def allows(self, url: str) -> bool:
+        return True
+
 
 class FakeStore:
     def __init__(self) -> None:

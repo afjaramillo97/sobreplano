@@ -68,6 +68,16 @@ class HttpFetcher:
             fetched_at=datetime.now(UTC),
         )
 
+    def allows(self, url: str) -> bool:
+        """Whether robots.txt lets SobreplanoBot fetch url. Never requests url itself.
+
+        Only an origin whose robots.txt is not cached yet costs a request (for robots.txt).
+
+        Raises:
+            FetchError: if robots.txt of a new origin cannot be requested.
+        """
+        return self._robots_for(url).can_fetch(USER_AGENT, url)
+
     def close(self) -> None:
         """Close the underlying HTTP client."""
         self._client.close()
@@ -84,7 +94,7 @@ class HttpFetcher:
         self.close()
 
     def _ensure_allowed(self, url: str) -> None:
-        if not self._robots_for(url).can_fetch(USER_AGENT, url):
+        if not self.allows(url):
             raise FetchError(f"robots.txt disallows {url}")
 
     def _robots_for(self, url: str) -> RobotFileParser:

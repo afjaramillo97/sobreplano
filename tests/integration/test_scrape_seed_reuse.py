@@ -63,6 +63,9 @@ class Fetcher:
     def fetch(self, url: str) -> FetchedPage:
         return FetchedPage(url=url, status=200, html=f"<html>{url}</html>", fetched_at=NOW)
 
+    def allows(self, url: str) -> bool:
+        return True
+
 
 class Store:
     def save(self, developer_slug: str, page: FetchedPage) -> str:

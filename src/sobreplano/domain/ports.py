@@ -64,6 +64,7 @@ class PageFetcher(Protocol):
     """Fetches one URL politely: project user-agent, robots.txt and a pause between requests."""
 
     def fetch(self, url: str) -> FetchedPage: ...  # FetchError
+    def allows(self, url: str) -> bool: ...  # robots.txt check only; never requests url
 
 
 class RawPageStore(Protocol):

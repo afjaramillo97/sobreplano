@@ -70,6 +70,9 @@ class SyntheticFetcher:
             url=url, status=200, html=html, fetched_at=datetime(2026, 10, 30, 15, tzinfo=UTC)
         )
 
+    def allows(self, url: str) -> bool:
+        return True
+
 
 class FixedExtractor:
     model = "openai:gpt-6-luna"

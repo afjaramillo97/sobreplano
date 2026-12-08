@@ -1,0 +1,143 @@
+---
+// The developer's photos and renders of a project (SPEC 14), loaded from the developer's own
+// server, never copied. A collage from 1024 px (one large, four small), one image at a time with
+// scroll-snap below, and a dialog with every image whole. Static HTML: lib/media-gallery.ts
+// wires the buttons without hydrating anything. Credit, a tagged link and the notice that
+// renders are references go right under it.
+import { buttonVariants } from "@/components/ui/button-variants";
+import Icon from "@/components/Icon";
+import ProjectImage from "@/components/ProjectImage";
+import { collageLayout } from "@/lib/media-gallery";
+import { imageSrcSet, referralUrl } from "@/lib/media";
+import type { ProjectView } from "@/lib/projects";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  project: ProjectView;
+}
+
+const { project } = Astro.props;
+const images = project.media.images;
+const total = images.length;
+const layout = collageLayout(total);
+const titleId = `galeria-${project.slug}`;
+const alt = (n: number) => `Imagen ${n} de ${project.name}, publicada por ${project.developer.name}`;
+// The likely LCP is the large image: the only one with high priority. The other four show on
+// opening, so they load eagerly too; the rest wait until they scroll into view.
+const loading = (index: number) => (index < 5 ? "eager" : "lazy");
+---
+
+<section aria-labelledby={titleId} data-gallery data-count={total}>
+  <h2 id={titleId} class="sr-only">Imágenes de {project.name}</h2>
+  <div class="relative">
+    <ul
+      data-gallery-strip
+      class={cn(
+        "flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden rounded-lg lg:grid lg:h-110 lg:gap-2 lg:overflow-hidden",
+        layout.grid,
+      )}
+    >
+      {
+        images.map((image, index) => (
+          <li class={cn("aspect-16/10 w-full shrink-0 snap-start lg:aspect-auto lg:min-h-0", layout.cell(index))}>
+            <button
+              type="button"
+              data-gallery-open={index}
+              aria-label={`Ver imagen ${index + 1} de ${total}`}
+              class="block size-full cursor-zoom-in outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring focus-visible:outline-solid"
+            >
+              <ProjectImage
+                className="size-full"
+                src={image.url}
+                srcSet={imageSrcSet(image)}
+                sizes={layout.sizes(index)}
+                width={image.width ?? undefined}
+                alt={alt(index + 1)}
+                priority={index === 0}
+                loading={loading(index)}
+              />
+            </button>
+          </li>
+        ))
+      }
+    </ul>
+    <p
+      data-gallery-counter
+      class="absolute right-4 bottom-4 rounded-full bg-action-dark/80 px-3 py-1 text-caption text-text-on-action lg:hidden"
+    >
+      1 / {total}
+    </p>
+    <button
+      type="button"
+      data-gallery-all
+      hidden
+      aria-label={`Mostrar más: las ${total} fotos`}
+      class={cn(
+        buttonVariants({ variant: "outline", size: "sm" }),
+        "absolute bottom-4 left-4 rounded-full border-transparent bg-bg-surface shadow-sm lg:right-4 lg:left-auto",
+      )}
+    >
+      <Icon name="image-outline" />
+      Mostrar más
+    </button>
+  </div>
+
+  <p class="mt-3 text-body-sm text-text-secondary">
+    Imágenes: {project.developer.name} ·
+    <a
+      href={referralUrl(project.sourceUrl, project.slug)}
+      rel="noopener"
+      class="font-bold text-action-soft-text underline-offset-4 hover:underline"
+    >
+      Ver el proyecto en su sitio ↗
+    </a>
+  </p>
+  <p class="mt-1 text-caption text-text-muted">
+    Imágenes y renders de referencia publicados por la constructora. Pueden no corresponder al
+    inmueble final; confírmalo con ella.
+  </p>
+
+  <dialog
+    data-gallery-dialog
+    aria-labelledby={`${titleId}-dialogo`}
+    class="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-y-auto bg-bg-surface p-0"
+  >
+    <div class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b-(length:--border-width-default) border-border bg-bg-surface px-4 py-3 sm:px-6">
+      <h2 id={`${titleId}-dialogo`} class="text-title text-text-primary">Fotos de {project.name}</h2>
+      <button type="button" data-gallery-close class={buttonVariants({ variant: "ghost", size: "sm" })}>
+        <Icon name="close-outline" />
+        Cerrar
+      </button>
+    </div>
+    <ol class="mx-auto flex max-w-240 flex-col gap-8 px-4 py-6 sm:px-6">
+      {
+        images.map((image, index) => (
+          <li data-gallery-item={index} class="scroll-mt-20">
+            <figure>
+              <img
+                data-media=""
+                src={image.url}
+                srcset={imageSrcSet(image)}
+                sizes={imageSrcSet(image) ? "(min-width: 1008px) 960px, 100vw" : undefined}
+                alt={alt(index + 1)}
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="strict-origin-when-cross-origin"
+                class="block h-auto w-full rounded-md bg-bg-selected object-contain"
+              />
+              <figcaption class="mt-2 text-caption text-text-muted">
+                {index + 1} de {total}
+              </figcaption>
+            </figure>
+          </li>
+        ))
+      }
+    </ol>
+  </dialog>
+</section>
+
+<script>
+  import { initGalleries } from "@/lib/media-gallery";
+
+  initGalleries();
+</script>

@@ -1,24 +1,80 @@
-// The default project image: our own drawing, decorative (alt=""), until there are photos.
+// A project's image: the developer's own photo or render, loaded from the developer's server
+// (SPEC 14), with our drawing behind it for when there is none or it fails. Never a copy: the
+// browser asks the developer for the file, and a failure is never retried nor sent elsewhere.
+import { useEffect, useRef } from "react";
 import placeholder from "@/assets/project-placeholder.svg?url";
+import { syncPulse } from "@/lib/media-reveal";
 import { cn } from "@/lib/utils";
 
 type Props = {
+  /** The frame's size: an aspect ratio (no layout shift) and its radius. */
   className?: string;
-  /** The first image on screen loads eagerly, the rest lazily. */
+  /** The developer's image; without one, our drawing. */
+  src?: string | null;
+  /** Its description; our drawing is decorative and always has alt="". */
+  alt?: string | undefined;
+  srcSet?: string | undefined;
+  sizes?: string | undefined;
+  /** Intrinsic size, for the browser's layout before the file arrives. */
+  width?: number | undefined;
+  height?: number | undefined;
+  /** cover crops to fill the frame (cards); contain shows it whole (floor plans). */
+  fit?: "cover" | "contain";
+  /** The page's likely largest image: eager and fetchpriority="high". */
   priority?: boolean;
+  /** Without priority: eager for what shows on opening, lazy for the rest (the default). */
+  loading?: "eager" | "lazy";
 };
 
-export default function ProjectImage({ className, priority = false }: Props) {
+export default function ProjectImage({
+  className,
+  src,
+  alt = "",
+  srcSet,
+  sizes,
+  width = 704,
+  height = 400,
+  fit = "cover",
+  priority = false,
+  loading = "lazy",
+}: Props) {
+  const frame = useRef<HTMLDivElement>(null);
+  // An island's frame mounts after the page's: put its pulse in step with the others.
+  useEffect(() => {
+    if (src && frame.current) syncPulse(frame.current);
+  }, [src]);
+
+  if (!src) {
+    return (
+      <img
+        src={placeholder}
+        alt=""
+        width="704"
+        height="400"
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        className={cn("block w-full bg-bg-selected object-cover", className)}
+      />
+    );
+  }
   return (
-    <img
-      src={placeholder}
-      alt=""
-      width="704"
-      height="400"
-      loading={priority ? "eager" : "lazy"}
-      decoding="async"
-      fetchPriority={priority ? "high" : "auto"}
-      className={cn("block w-full bg-bg-selected object-cover", className)}
-    />
+    <div ref={frame} data-media-frame="" aria-busy="true" className={cn("media-frame block w-full", className)}>
+      <img src={placeholder} alt="" width="704" height="400" decoding="async" className="media-fallback object-cover" />
+      <img
+        data-media=""
+        src={src}
+        srcSet={srcSet}
+        sizes={srcSet ? sizes : undefined}
+        alt={alt}
+        width={width}
+        height={height}
+        loading={priority ? "eager" : loading}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        referrerPolicy="strict-origin-when-cross-origin"
+        className={cn("media-photo", fit === "contain" ? "object-contain" : "object-cover")}
+      />
+    </div>
   );
 }

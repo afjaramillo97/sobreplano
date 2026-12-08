@@ -1,0 +1,47 @@
+---
+// The project's virtual tours (SPEC 14): links to the developer's own tour, in a new tab, never
+// embedded (Matterport's terms do not let third parties frame it). Only the project's; each
+// unit type's tour is in the unit types table.
+import { buttonVariants } from "@/components/ui/button-variants";
+import Icon from "@/components/Icon";
+import type { ProjectView } from "@/lib/projects";
+
+interface Props {
+  project: ProjectView;
+}
+
+const { project } = Astro.props;
+const tours = project.media.tours;
+const unitTours = project.unitTypes.some((unit) => unit.tourUrl !== null);
+---
+
+{
+  (tours.length > 0 || unitTours) && (
+    <div class="flex flex-col gap-3">
+      {tours.length > 0 && (
+        <ul class="flex flex-wrap gap-3">
+          {tours.map((url, index) => (
+            <li>
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener"
+                class={buttonVariants({ variant: "soft", size: "sm" })}
+              >
+                <Icon name="tour-virtual-outline" />
+                Recorrido virtual{tours.length > 1 && ` ${index + 1} de ${tours.length}`}
+                <span aria-hidden="true">↗</span>
+                <span class="sr-only">(se abre en otra pestaña)</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {unitTours && (
+        <p class="text-body-sm text-text-secondary">
+          Los recorridos de cada apartamento están en la tabla de tipologías.
+        </p>
+      )}
+    </div>
+  )
+}

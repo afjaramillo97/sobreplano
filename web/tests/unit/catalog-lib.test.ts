@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiClient, type ProjectOut } from "../../src/lib/api/client";
 import { catalogStats, fetchAllProjects, listed, mostRisen, sortByFrom } from "../../src/lib/catalog";
+import { NO_MEDIA } from "../../src/lib/media";
 import type { ProjectView, UnitTypeView } from "../../src/lib/projects";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -22,6 +23,8 @@ function view(name: string, price: number | null, change: number | null = null, 
     firstPrice: price === null ? null : { priceCop: price, observedOn: first },
     changePct: change,
     status: price === null ? "no-price" : "current",
+    floorPlan: null,
+    tourUrl: null,
   };
   return {
     slug: name.toLowerCase().replace(/\s+/g, "-"),
@@ -36,6 +39,8 @@ function view(name: string, price: number | null, change: number | null = null, 
     from: price === null ? null : unit,
     lastSeen: null,
     unitTypes: [unit],
+    coverImageUrl: null,
+    media: NO_MEDIA,
   };
 }
 

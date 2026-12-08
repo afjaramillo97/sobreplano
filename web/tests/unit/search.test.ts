@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NO_MEDIA } from "../../src/lib/media";
 import type { ProjectView, UnitTypeView } from "../../src/lib/projects";
 import {
   activeChips,
@@ -50,6 +51,7 @@ function item(name: string, units: SearchUnit[], extra: Partial<SearchItem> = {}
     location: { lat: 6.2, lon: -75.6 },
     status: units.length > 0 ? ("current" as const) : ("no-price" as const),
     lastObservedOn: units.length > 0 ? "2026-11-02" : null,
+    coverImageUrl: null,
     units: [...units].sort((a, b) => a.priceCop - b.priceCop),
     ...extra,
   };
@@ -84,6 +86,8 @@ describe("toSearchItem", () => {
     firstPrice: { priceCop, observedOn: "2026-07-01" },
     changePct: 4.2,
     status: "current",
+    floorPlan: null,
+    tourUrl: null,
     ...extra,
   });
   const project: ProjectView = {
@@ -104,6 +108,8 @@ describe("toSearchItem", () => {
       current("Viejo", 100, { status: "not-published", priceCop: null, observedOn: "2026-10-01" }),
       current("Sin precio", 0, { status: "no-price", priceCop: null, observedOn: null }),
     ],
+    coverImageUrl: null,
+    media: NO_MEDIA,
   };
 
   it("keeps only current unit types, cheapest first", () => {

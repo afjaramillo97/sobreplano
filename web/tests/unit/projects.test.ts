@@ -263,3 +263,46 @@ describe("project fields", () => {
     expect(Object.keys(MUNICIPALITY_NAMES)).toHaveLength(10);
   });
 });
+
+describe("media (SPEC 14)", () => {
+  const capital = "https://www.constructoracapital.com/proyecto/1/medellin-y-alrededores/envigado/262/axis";
+  const datas = "https://www.constructoracapital.com/web_datas";
+
+  it("keeps the cover, images, tours, videos and plans on the developer's own site", () => {
+    const plan = { kind: "floor_plan" as const, url: `${datas}/p.webp`, thumb_url: `${datas}/p_mini.webp`, width: null, thumb_width: null };
+    const view = toProjectView(
+      project([{ ...unit("Tipo A", { latest: [400_000_000, TODAY] }), floor_plan: plan, tour_url: "https://my.matterport.com/show/?m=iqH19cR3bgj" }], {
+        source_url: capital,
+        cover_image_url: `${datas}/a_mini.webp`,
+        media: [
+          { kind: "image", url: `${datas}/a.webp`, thumb_url: `${datas}/a_mini.webp`, width: 1000, thumb_width: 350 },
+          { kind: "image", url: "https://cdn.example.com/b.webp", thumb_url: null, width: null, thumb_width: null },
+          { kind: "tour", url: "https://visualid-arq.com/x/", thumb_url: null, width: null, thumb_width: null },
+          { kind: "video", url: "https://www.youtube.com/watch?v=J1X3F0aH4yI", thumb_url: null, width: null, thumb_width: null },
+          { kind: "video", url: "https://vimeo.com/1", thumb_url: null, width: null, thumb_width: null },
+        ],
+      }),
+    );
+    expect(view.coverImageUrl).toBe(`${datas}/a_mini.webp`);
+    expect(view.media).toEqual({
+      images: [{ url: `${datas}/a.webp`, thumbUrl: `${datas}/a_mini.webp`, width: 1000, thumbWidth: 350 }],
+      tours: ["https://visualid-arq.com/x/"],
+      videoIds: ["J1X3F0aH4yI"],
+    });
+    const [tipoA] = view.unitTypes;
+    expect(tipoA?.floorPlan).toEqual({ url: `${datas}/p.webp`, thumbUrl: `${datas}/p_mini.webp`, width: null, thumbWidth: null });
+    expect(tipoA?.tourUrl).toBe("https://my.matterport.com/show/?m=iqH19cR3bgj");
+  });
+
+  it("drops a cover or a small copy from another host", () => {
+    const view = toProjectView(
+      project([unit("Tipo A", { latest: [400_000_000, TODAY] })], {
+        source_url: capital,
+        cover_image_url: "https://cdn.example.com/a.webp",
+        media: [{ kind: "image", url: `${datas}/a.webp`, thumb_url: "https://cdn.example.com/m.webp", width: 1000, thumb_width: 350 }],
+      }),
+    );
+    expect(view.coverImageUrl).toBeNull();
+    expect(view.media.images).toEqual([{ url: `${datas}/a.webp`, thumbUrl: null, width: 1000, thumbWidth: null }]);
+  });
+});

@@ -6,8 +6,11 @@
  *   docs/schema.md, publication rule); the site never decides it on its own.
  * - A "not-published" unit type has no current price and does not count for the "desde".
  * - "Desde" is the cheapest current unit type; the project's change is that unit type's.
+ * - Media are URLs on the developer's own site (SPEC 14): an image whose host is not the one of
+ *   the project's source URL is dropped here, whatever the API sent.
  */
-import type { Municipality, ProjectOut, PublicationStatus, UnitTypeOut } from "./api/client";
+import type { MediaOut, Municipality, ProjectOut, PublicationStatus, UnitTypeOut } from "./api/client";
+import { type ImageView, type ProjectMediaView, safeLinkUrl, safeMediaUrl, sourceHosts, youtubeId } from "./media";
 
 export type UnitTypeStatus = "current" | "not-published" | "no-price";
 /** A project is current with one current unit type, else not-published with one priced. */
@@ -55,6 +58,9 @@ export type UnitTypeView = {
   /** As the API gives it, one decimal; null with a single day of prices. */
   changePct: number | null;
   status: UnitTypeStatus;
+  /** The developer's floor plan of this unit type, and its own tour (SPEC 14). */
+  floorPlan: ImageView | null;
+  tourUrl: string | null;
 };
 
 export type ProjectView = {
@@ -74,6 +80,10 @@ export type ProjectView = {
   lastSeen: UnitTypeView | null;
   /** Current ones first, by price; then the rest, by name. */
   unitTypes: UnitTypeView[];
+  /** The cover's small copy (or the cover), on the developer's site; null without images. */
+  coverImageUrl: string | null;
+  /** The project's own images, tours and videos (SPEC 14). */
+  media: ProjectMediaView;
 };
 
 /** Display names of the municipalities (the API sends slugs). */
@@ -120,7 +130,7 @@ function latestDay(unitTypes: UnitTypeOut[]): string | null {
  * Throws if the unit type has no area: the schema requires one (docs/schema.md), so a missing
  * area means the contract broke, and the build should stop rather than show "0 m²".
  */
-export function toUnitTypeView(unit: UnitTypeOut): UnitTypeView {
+export function toUnitTypeView(unit: UnitTypeOut, hosts: ReadonlySet<string> = new Set()): UnitTypeView {
   const areaM2 = unit.private_area_m2 ?? unit.built_area_m2;
   if (areaM2 === null) throw new Error(`unit type ${unit.id} (${unit.name}) has no area`);
   const latest = unit.latest_price;
@@ -144,7 +154,40 @@ export function toUnitTypeView(unit: UnitTypeOut): UnitTypeView {
       : null,
     changePct: unit.change_since_first_pct,
     status,
+    floorPlan: unit.floor_plan ? toImageView(unit.floor_plan, hosts) : null,
+    tourUrl: unit.tour_url ? safeLinkUrl(unit.tour_url) : null,
   };
+}
+
+/** An image whose URL is on `hosts`; its small copy is kept only if it is there too. */
+function toImageView(media: MediaOut, hosts: ReadonlySet<string>): ImageView | null {
+  const url = safeMediaUrl(media.url, hosts);
+  if (url === null) return null;
+  const thumbUrl = media.thumb_url ? safeMediaUrl(media.thumb_url, hosts) : null;
+  return {
+    url,
+    thumbUrl,
+    width: media.width,
+    thumbWidth: thumbUrl === null ? null : media.thumb_width,
+  };
+}
+
+/** The project's media, each URL checked; what fails a check is left out. */
+function toMediaView(media: readonly MediaOut[], hosts: ReadonlySet<string>): ProjectMediaView {
+  const view: ProjectMediaView = { images: [], tours: [], videoIds: [] };
+  for (const item of media) {
+    if (item.kind === "image") {
+      const image = toImageView(item, hosts);
+      if (image) view.images.push(image);
+    } else if (item.kind === "tour") {
+      const tour = safeLinkUrl(item.url);
+      if (tour) view.tours.push(tour);
+    } else if (item.kind === "video") {
+      const id = youtubeId(item.url);
+      if (id) view.videoIds.push(id);
+    }
+  }
+  return view;
 }
 
 /**
@@ -153,7 +196,8 @@ export function toUnitTypeView(unit: UnitTypeOut): UnitTypeView {
  */
 export function toProjectView(project: ProjectOut): ProjectView {
   const lastObservedOn = latestDay(project.unit_types);
-  const unitTypes = project.unit_types.map(toUnitTypeView).sort(compareUnitTypes);
+  const hosts = sourceHosts(project.source_url);
+  const unitTypes = project.unit_types.map((unit) => toUnitTypeView(unit, hosts)).sort(compareUnitTypes);
   const first = unitTypes[0];
   const status = viewStatus(project.status, `project ${project.slug}`);
   return {
@@ -170,6 +214,8 @@ export function toProjectView(project: ProjectOut): ProjectView {
     from: first?.status === "current" ? first : null,
     lastSeen: status === "not-published" ? cheapestSeenOn(unitTypes, lastObservedOn) : null,
     unitTypes,
+    coverImageUrl: project.cover_image_url ? safeMediaUrl(project.cover_image_url, hosts) : null,
+    media: toMediaView(project.media, hosts),
   };
 }
 

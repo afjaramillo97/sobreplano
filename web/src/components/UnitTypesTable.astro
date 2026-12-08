@@ -1,6 +1,9 @@
 ---
-// All unit types of a project: area with its basis, price, price per m², change and status.
-// A unit type that stopped being published shows since when, never a price of today.
+// All unit types of a project: its floor plan and tour, area with its basis, price, price per
+// m², change and status. A unit type that stopped being published shows since when, never a
+// price of today. The plan and the tour are the developer's own, on its site (SPEC 14).
+import ProjectImage from "@/components/ProjectImage";
+import { buttonVariants } from "@/components/ui/button-variants";
 import {
   Table,
   TableBody,
@@ -11,6 +14,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatArea, formatCop, formatDate, formatPct } from "@/lib/format";
+import { cardUrl } from "@/lib/media";
+import { cn } from "@/lib/utils";
 import type { ProjectView, UnitTypeView } from "@/lib/projects";
 
 interface Props {
@@ -29,14 +34,15 @@ const status = (unit: UnitTypeView) =>
 const dash = "—";
 ---
 
-<!-- Cells a little tighter than the kit's 24 px, so the eight columns fit in 1120 px. -->
-<Table label={`Tipologías de ${project.name}`} className="tabular-nums [&_td]:px-4 [&_th]:px-4">
+<!-- Cells tighter than the kit's 24 px (12), so the nine columns fit in 1120 px. -->
+<Table label={`Tipologías de ${project.name}`} className="tabular-nums [&_td]:px-3 [&_th]:px-3">
   <TableCaption className="sr-only">
     Tipologías de {project.name}, con su último precio publicado
   </TableCaption>
   <TableHeader>
     <TableRow>
       <TableHead>Tipología</TableHead>
+      <TableHead>Planta y recorrido</TableHead>
       <TableHead>Alcobas</TableHead>
       <TableHead>Baños</TableHead>
       <TableHead>Área</TableHead>
@@ -53,6 +59,38 @@ const dash = "—";
           <TableHead scope="row" className="h-auto font-bold">
             {unit.name}
           </TableHead>
+          <TableCell>
+            {unit.floorPlan === null && unit.tourUrl === null && dash}
+            {unit.floorPlan !== null && (
+              <a
+                href={unit.floorPlan.url}
+                target="_blank"
+                rel="noopener"
+                aria-label={`Ver planta de ${unit.name} en el sitio de ${project.developer.name}`}
+                class="group flex w-30 flex-col gap-1 rounded-md text-body-sm font-bold text-action-soft-text outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+              >
+                <ProjectImage
+                  className="h-20 w-30 rounded-md bg-bg-subtle"
+                  src={cardUrl(unit.floorPlan)}
+                  width={120}
+                  height={80}
+                  fit="contain"
+                />
+                <span class="group-hover:underline">Ver planta ↗</span>
+              </a>
+            )}
+            {unit.tourUrl !== null && (
+              <a
+                href={unit.tourUrl}
+                target="_blank"
+                rel="noopener"
+                aria-label={`Recorrido de ${unit.name} en el sitio de ${project.developer.name}`}
+                class={cn(buttonVariants({ variant: "soft", size: "sm" }), "mt-2")}
+              >
+                Recorrido ↗
+              </a>
+            )}
+          </TableCell>
           <TableCell>{unit.bedrooms ?? dash}</TableCell>
           <TableCell>{unit.bathrooms ?? dash}</TableCell>
           <TableCell>

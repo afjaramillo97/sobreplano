@@ -31,6 +31,8 @@ export type SearchItem = {
   status: ProjectStatus;
   /** The project's latest observation day: the day of its current prices. */
   lastObservedOn: string | null;
+  /** The cover's small copy on the developer's site (SPEC 14); null without images. */
+  coverImageUrl: string | null;
   /** Current unit types only, cheapest first. */
   units: SearchUnit[];
   /** Name, neighborhood, municipality and developer, lower case and without accents. */
@@ -123,6 +125,7 @@ export function toSearchItem(project: ProjectView): SearchItem {
     location: project.location ? { lat: project.location.lat, lon: project.location.lon } : null,
     status: project.status,
     lastObservedOn: project.lastObservedOn,
+    coverImageUrl: project.coverImageUrl,
     units,
     searchText: normalizeText(
       [

@@ -5,6 +5,9 @@ interface ImportMetaEnv {
   readonly PUBLIC_API_URL?: string;
   /** Turnstile site key of the advisor (SPEC 12); without it no token is asked for. */
   readonly PUBLIC_TURNSTILE_SITE_KEY?: string;
+  /** Origin of the fictitious catalog's local image server, http://127.0.0.1:4410, in test
+   *  builds only (SPEC 14); production leaves it unset, so no http image is accepted. */
+  readonly PUBLIC_MEDIA_TEST_ORIGIN?: string;
   /** "live" makes the build read the bank rate from datos.gov.co (SPEC 11d). */
   readonly REFERENCE_RATE?: string;
 }

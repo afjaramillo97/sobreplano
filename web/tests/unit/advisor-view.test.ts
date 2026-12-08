@@ -21,6 +21,7 @@ const item: SearchItem = {
   location: null,
   status: "current",
   lastObservedOn: "2026-11-02",
+  coverImageUrl: null,
   units: [
     {
       name: "Tipo A",

@@ -5,8 +5,11 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from sobreplano.domain.catalog import Developer, GeoPoint, Municipality, Project, UnitType
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.infrastructure.db.catalog_repository import SqlCatalogRepository
 
 pytestmark = pytest.mark.integration
@@ -74,3 +77,84 @@ def test_unit_types_of_another_project_are_not_listed(
 ) -> None:
     assert catalog.list_unit_types(uuid4()) == []
     assert catalog.list_unit_types(unit_type.project_id) == [unit_type]
+
+
+# Media (SPEC 14)
+
+IMAGE = ProjectMedia(
+    kind=MediaKind.IMAGE,
+    url="https://example.com/a.webp",
+    position=0,
+    thumb_url="https://example.com/a_mini.webp",
+    width=1000,
+    thumb_width=350,
+)
+
+
+def test_media_allowed_round_trips(catalog: SqlCatalogRepository, developer: Developer) -> None:
+    assert developer.media_allowed
+    hidden = replace(developer, id=uuid4(), slug=f"dev-{uuid4().hex[:8]}", media_allowed=False)
+    catalog.add_developer(hidden)
+    assert catalog.get_developer_by_slug(hidden.slug) == hidden
+
+
+def test_replace_project_media_deletes_and_inserts(
+    catalog: SqlCatalogRepository, project: Project, unit_type: UnitType
+) -> None:
+    plan = ProjectMedia(
+        kind=MediaKind.FLOOR_PLAN,
+        url="https://example.com/plan.webp",
+        position=0,
+        unit_type_id=unit_type.id,
+    )
+    assert catalog.replace_project_media(project.id, [IMAGE, plan]) == 0
+    assert catalog.replace_project_media(project.id, [IMAGE]) == 2
+    assert catalog.replace_project_media(project.id, []) == 1
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        replace(IMAGE, url="http://example.com/a.webp"),
+        replace(IMAGE, url="javascript:alert(1)"),
+        replace(IMAGE, url="https://example.com/" + "a" * 500),
+        replace(IMAGE, thumb_url="http://example.com/a.webp"),
+        replace(IMAGE, position=-1),
+        replace(IMAGE, width=0),
+        ProjectMedia(kind=MediaKind.FLOOR_PLAN, url="https://example.com/p.webp", position=0),
+        ProjectMedia(
+            kind=MediaKind.VIDEO,
+            url="https://www.youtube.com/watch?v=J1X3F0aH4yI",
+            position=0,
+            thumb_url="https://example.com/t.webp",
+        ),
+    ],
+)
+def test_the_table_refuses_unsafe_media(
+    session: Session, catalog: SqlCatalogRepository, project: Project, item: ProjectMedia
+) -> None:
+    with pytest.raises(IntegrityError), session.begin_nested():
+        catalog.replace_project_media(project.id, [item])
+
+
+def test_the_local_test_server_is_the_only_http_allowed(
+    catalog: SqlCatalogRepository, project: Project
+) -> None:
+    local = replace(IMAGE, url="http://127.0.0.1:4410/a.webp", thumb_url=None)
+    assert catalog.replace_project_media(project.id, [local]) == 0
+
+
+def test_a_unit_type_gets_one_floor_plan(
+    session: Session, catalog: SqlCatalogRepository, project: Project, unit_type: UnitType
+) -> None:
+    plans = [
+        ProjectMedia(
+            kind=MediaKind.FLOOR_PLAN,
+            url=f"https://example.com/plan-{i}.webp",
+            position=i,
+            unit_type_id=unit_type.id,
+        )
+        for i in range(2)
+    ]
+    with pytest.raises(IntegrityError), session.begin_nested():
+        catalog.replace_project_media(project.id, plans)

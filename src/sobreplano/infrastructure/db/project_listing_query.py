@@ -1,6 +1,7 @@
 """SQLAlchemy implementation of ProjectListingQuery: filters, sort, price windows and status."""
 
 from collections import defaultdict
+from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
 
@@ -30,22 +31,40 @@ from sobreplano.domain.listings import (
     ProjectListing,
     ProjectPage,
     ProjectSort,
+    PublicationStatus,
     UnitTypeDetail,
     UnitTypeListing,
     normalize_name,
     unit_type_status,
 )
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.infrastructure.db.geo import LAT, LON, to_geo_point
 from sobreplano.infrastructure.db.models import (
     DeveloperRow,
     PriceObservationRow,
+    ProjectMediaRow,
     ProjectRow,
     UnitTypeRow,
 )
 
+# Project media order in the API: images (cover first), then tours, then videos.
+_KIND_ORDER = {MediaKind.IMAGE: 0, MediaKind.TOUR: 1, MediaKind.VIDEO: 2}
+
+
+@dataclass
+class _Media:
+    """One project's media rows, split into the project's own and its unit types'."""
+
+    project: list[ProjectMedia] = field(default_factory=list[ProjectMedia])
+    floor_plans: dict[UUID, ProjectMedia] = field(default_factory=dict[UUID, ProjectMedia])
+    tours: dict[UUID, str] = field(default_factory=dict[UUID, str])
+
 
 class SqlProjectListingQuery:
-    """Lists projects with the latest and first price of each unit type, in at most 3 statements."""
+    """Lists projects with the latest and first price of each unit type, and their media.
+
+    At most 4 statements: count, page, unit types and media.
+    """
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -95,9 +114,14 @@ class SqlProjectListingQuery:
         if not page:
             return ProjectPage(items=[], total=total)
 
-        unit_types = self._unit_types_by_project([row.id for row, *_ in page], filters)
+        project_ids = [row.id for row, *_ in page]
+        unit_types = self._unit_types_by_project(project_ids, filters)
+        media = self._media_by_project(project_ids)
         items = [
-            _to_listing(row, developer_name, developer_slug, lat, lon, unit_types[row.id])
+            _with_media(
+                _to_listing(row, developer_name, developer_slug, lat, lon, unit_types[row.id]),
+                media.get(row.id),
+            )
             for row, developer_name, developer_slug, lat, lon in page
         ]
         return ProjectPage(items=items, total=total)
@@ -105,8 +129,8 @@ class SqlProjectListingQuery:
     def get_project(self, slug: str) -> ProjectDetail | None:
         """Return a project with the whole price history of each unit type, or None.
 
-        Three statements: the project, its unit types with latest and first price, and all
-        their observations (the last is skipped when the project has no unit types).
+        Four statements: the project, its unit types with latest and first price, its
+        media, and all the observations (the last is skipped without unit types).
         """
         found = self._session.execute(
             select(ProjectRow, DeveloperRow.name, DeveloperRow.slug, LAT, LON)
@@ -117,7 +141,18 @@ class SqlProjectListingQuery:
             return None
         row, developer_name, developer_slug, lat, lon = found
 
-        unit_types = self._unit_types_by_project([row.id], ProjectFilters())[row.id]
+        listing = _with_media(
+            _to_listing(
+                row,
+                developer_name,
+                developer_slug,
+                lat,
+                lon,
+                self._unit_types_by_project([row.id], ProjectFilters())[row.id],
+            ),
+            self._media_by_project([row.id]).get(row.id),
+        )
+        unit_types = listing.unit_types
         history: dict[UUID, list[PricePoint]] = defaultdict(list)
         if unit_types:
             observations = self._session.execute(
@@ -134,7 +169,7 @@ class SqlProjectListingQuery:
                 history[unit_type_id].append(PricePoint(observed_on, price_cop, source))
 
         return ProjectDetail(
-            project=_to_listing(row, developer_name, developer_slug, lat, lon, unit_types),
+            project=listing,
             unit_types=[UnitTypeDetail(unit, history[unit.id]) for unit in unit_types],
         )
 
@@ -155,6 +190,40 @@ class SqlProjectListingQuery:
             DeveloperSummary(slug=slug, name=name, website_url=website_url, projects=projects)
             for slug, name, website_url, projects in rows
         ]
+
+    def _media_by_project(self, project_ids: list[UUID]) -> dict[UUID, _Media]:
+        """Media of the given projects, in one statement, skipping media_allowed = false."""
+        rows = self._session.scalars(
+            select(ProjectMediaRow)
+            .join(ProjectRow, ProjectRow.id == ProjectMediaRow.project_id)
+            .join(DeveloperRow, DeveloperRow.id == ProjectRow.developer_id)
+            .where(ProjectMediaRow.project_id.in_(project_ids))
+            .where(DeveloperRow.media_allowed)
+            .order_by(ProjectMediaRow.position)
+        )
+        result: dict[UUID, _Media] = defaultdict(_Media)
+        for row in rows:
+            item = ProjectMedia(
+                kind=row.kind,
+                url=row.url,
+                position=row.position,
+                unit_type_id=row.unit_type_id,
+                thumb_url=row.thumb_url,
+                width=row.width,
+                thumb_width=row.thumb_width,
+            )
+            media = result[row.project_id]
+            if row.unit_type_id is None:
+                media.project.append(item)
+            elif row.kind is MediaKind.FLOOR_PLAN:
+                media.floor_plans[row.unit_type_id] = item
+            else:
+                media.tours[row.unit_type_id] = row.url
+        for media in result.values():
+            media.project.sort(
+                key=lambda m: (_KIND_ORDER.get(m.kind, len(_KIND_ORDER)), m.position)
+            )
+        return result
 
     @staticmethod
     def _latest_prices(project_ids: list[UUID] | None) -> Subquery:
@@ -353,6 +422,25 @@ def _to_listing(
         source_url=row.source_url,
         unit_types=unit_types,
     )
+
+
+def _with_media(listing: ProjectListing, media: _Media | None) -> ProjectListing:
+    """The listing with its media, or none for a project the developer no longer publishes.
+
+    A not_published project (SPEC 13) shows no media: the developer took its page down
+    and the image URLs usually break with it.
+    """
+    if media is None or listing.status is PublicationStatus.NOT_PUBLISHED:
+        return listing
+    unit_types = [
+        replace(
+            unit_type,
+            floor_plan=media.floor_plans.get(unit_type.id),
+            tour_url=media.tours.get(unit_type.id),
+        )
+        for unit_type in listing.unit_types
+    ]
+    return replace(listing, unit_types=unit_types, media=tuple(media.project))
 
 
 def _has_unit_type_filters(filters: ProjectFilters) -> bool:

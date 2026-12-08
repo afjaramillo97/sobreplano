@@ -4,6 +4,7 @@ import argparse
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
@@ -31,6 +32,7 @@ class SeedReport:
     projects_added: int = 0
     unit_types_added: int = 0
     observations_recorded: int = 0
+    media_saved: int = 0
 
 
 def load_seed(path: Path) -> SeedFile:
@@ -47,7 +49,8 @@ def run_seed(session: Session, seed: SeedFile) -> SeedReport:
     """Insert what is missing, matching developers and projects by slug.
 
     Does not commit. Observations go through the use case, so a second run on the same day
-    records nothing.
+    records nothing. A project whose seed has media gets exactly those (replaced each run);
+    one without keeps what it has.
     """
     catalog = SqlCatalogRepository(session)
     record = RecordPriceObservation(SqlPriceObservationRepository(session))
@@ -66,12 +69,14 @@ def run_seed(session: Session, seed: SeedFile) -> SeedReport:
             report.projects_added += 1
 
         existing = {unit_type.name: unit_type for unit_type in catalog.list_unit_types(project.id)}
+        unit_type_ids: dict[str, UUID] = {}
         for seed_unit_type in seed_project.unit_types:
             unit_type = existing.get(seed_unit_type.name)
             if unit_type is None:
                 unit_type = seed_unit_type.to_unit_type(project.id)
                 catalog.add_unit_type(unit_type)
                 report.unit_types_added += 1
+            unit_type_ids[unit_type.name] = unit_type.id
 
             for observation in seed_unit_type.observations():
                 result = record.execute(
@@ -83,6 +88,11 @@ def run_seed(session: Session, seed: SeedFile) -> SeedReport:
                 )
                 if result is RecordResult.RECORDED:
                     report.observations_recorded += 1
+
+        if seed_project.has_media():
+            media = seed_project.to_media(unit_type_ids)
+            catalog.replace_project_media(project.id, media)
+            report.media_saved += len(media)
     return report
 
 

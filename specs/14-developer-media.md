@@ -78,18 +78,18 @@ Londoño Gómez (WordPress desde el 26 nov., revisado en vivo el 6 dic.):
 Migración `migrations/versions/0010_project_media.py`:
 
 ```sql
-CREATE TYPE media_kind AS ENUM ('image', 'tour', 'video', 'floor_plan');
-
 CREATE TABLE project_media (
   id uuid PRIMARY KEY,
   project_id uuid NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
-  kind media_kind NOT NULL,
+  -- varchar con CHECK, como los demás enums del esquema (decisión de Andrés, 8 dic., paso 5)
+  kind varchar(16) NOT NULL CHECK (kind IN ('image', 'tour', 'video', 'floor_plan')),
   -- planta o recorrido de una tipología; null para los medios del proyecto
   unit_type_id uuid REFERENCES unit_types (id) ON DELETE CASCADE,
-  url text NOT NULL CHECK (length(url) <= 500 AND url LIKE 'https://%'),
+  -- http solo para el servidor local del catálogo ficticio (decisión de Andrés, 8 dic., paso 5)
+  url text NOT NULL CHECK (length(url) <= 500 AND (url LIKE 'https://%' OR url LIKE 'http://127.0.0.1:4410/%')),
   position smallint NOT NULL CHECK (position >= 0),
   -- variante pequeña que la misma constructora publica; solo imágenes
-  thumb_url text CHECK (thumb_url IS NULL OR (length(thumb_url) <= 500 AND thumb_url LIKE 'https://%')),
+  thumb_url text CHECK (thumb_url IS NULL OR (length(thumb_url) <= 500 AND (thumb_url LIKE 'https://%' OR thumb_url LIKE 'http://127.0.0.1:4410/%'))),
   width smallint CHECK (width IS NULL OR width > 0),             -- ancho en px de url, si la página lo dice
   thumb_width smallint CHECK (thumb_width IS NULL OR thumb_width > 0),
   CHECK (kind IN ('image', 'floor_plan') OR (thumb_url IS NULL AND width IS NULL AND thumb_width IS NULL)),

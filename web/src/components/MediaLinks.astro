@@ -1,0 +1,29 @@
+---
+// Under the photos (or our drawing): the project's tours, as links, and its videos, each behind
+// a button that loads YouTube only on a click (SPEC 14).
+import TourLinks from "@/components/TourLinks.astro";
+import YouTubeFacade from "@/components/YouTubeFacade";
+import type { ProjectView } from "@/lib/projects";
+
+interface Props {
+  project: ProjectView;
+}
+
+const { project } = Astro.props;
+const { videoIds } = project.media;
+---
+
+<div class="flex flex-col items-start gap-4">
+  <TourLinks project={project} />
+  {
+    videoIds.map((videoId, index) => (
+      <YouTubeFacade
+        client:visible
+        videoId={videoId}
+        projectName={project.name}
+        index={index + 1}
+        total={videoIds.length}
+      />
+    ))
+  }
+</div>

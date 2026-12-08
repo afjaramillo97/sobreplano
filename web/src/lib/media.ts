@@ -90,11 +90,15 @@ export function imageSrcSet(image: ImageView): string | undefined {
 }
 
 /**
- * The origins (scheme and host) the given projects' images come from, sorted: the CSP's
- * img-src and the preconnect links. Covers and gallery images, small copies included.
+ * The origins (scheme and host) the given projects' images come from, sorted, for the CSP's
+ * img-src: covers, gallery images and floor plans, small copies included.
  */
 export function mediaHostsFrom(
-  projects: readonly { coverImageUrl: string | null; media?: ProjectMediaView }[],
+  projects: readonly {
+    coverImageUrl: string | null;
+    media?: ProjectMediaView;
+    unitTypes?: readonly { floorPlan: ImageView | null }[];
+  }[],
 ): string[] {
   const origins = new Set<string>();
   const add = (url: string | null) => {
@@ -103,12 +107,30 @@ export function mediaHostsFrom(
   };
   for (const project of projects) {
     add(project.coverImageUrl);
-    for (const image of project.media?.images ?? []) {
+    const plans = (project.unitTypes ?? []).flatMap((unit) => (unit.floorPlan ? [unit.floorPlan] : []));
+    for (const image of [...(project.media?.images ?? []), ...plans]) {
       add(image.url);
       add(image.thumbUrl);
     }
   }
   return [...origins].sort();
+}
+
+/** At most this many preconnects: each one opens a connection, used or not (SPEC 14). */
+export const MAX_PRECONNECTS = 4;
+
+/**
+ * The origins to preconnect to, in the order the page shows their images: the first covers
+ * first. Duplicates and URLs that do not parse are skipped.
+ */
+export function preconnectOrigins(urls: readonly (string | null)[], max = MAX_PRECONNECTS): string[] {
+  const origins: string[] = [];
+  for (const url of urls) {
+    const parsed = url === null ? null : parse(url);
+    if (parsed !== null && !origins.includes(parsed.origin)) origins.push(parsed.origin);
+    if (origins.length === max) break;
+  }
+  return origins;
 }
 
 /** The developer's page of a project, tagged so the developer sees the visits came from here. */
@@ -134,4 +156,15 @@ function loopbackOrigin(value: string | undefined): string | null {
   if (!value) return null;
   const parsed = parse(value);
   return parsed !== null && parsed.protocol === "http:" && parsed.hostname === "127.0.0.1" ? parsed.origin : null;
+}
+
+/** The ficha's video player, the only frame the site loads (SPEC 14), and only on a click. */
+export const YOUTUBE_FRAME_ORIGIN = "https://www.youtube-nocookie.com";
+
+/**
+ * The img-src directive a page adds for these image origins, or null without any. Astro merges
+ * it with the config's img-src ('self' data: blob:), so the page allows only the catalog's hosts.
+ */
+export function imgSrcDirective(origins: readonly string[]): `img-src ${string}` | null {
+  return origins.length > 0 ? `img-src ${origins.join(" ")}` : null;
 }

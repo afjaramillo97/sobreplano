@@ -5,12 +5,19 @@
 import SearchPage from "@/components/search/SearchPage";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { listed, loadCatalog, sortByFrom } from "@/lib/catalog";
+import { imgSrcDirective, mediaHostsFrom, preconnectOrigins } from "@/lib/media";
 import { toSearchItem } from "@/lib/search";
 
 const items = sortByFrom(listed(await loadCatalog())).map(toSearchItem);
+// Every card shows its developer's cover (SPEC 14): the CSP lets in the catalog's image hosts,
+// and the first covers' hosts get a preconnect.
+const imgSrc = imgSrcDirective(mediaHostsFrom(items));
+if (imgSrc) Astro.csp?.insertDirective(imgSrc);
+const mediaHosts = preconnectOrigins(items.map((item) => item.coverImageUrl));
 ---
 
 <BaseLayout
+  mediaHosts={mediaHosts}
   title="Proyectos sobre plano"
   description="Todos los proyectos de vivienda nueva sobre plano que seguimos en el Valle de Aburrá, con su precio desde y cuánto ha cambiado. Filtra por municipio, precio y alcobas."
 >

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   cardUrl,
   imageSrcSet,
+  imgSrcDirective,
   mediaHostsFrom,
+  preconnectOrigins,
   referralUrl,
   safeLinkUrl,
   safeMediaUrl,
@@ -131,5 +133,41 @@ describe("referralUrl", () => {
     expect(referralUrl("https://londonogomez.com/proyecto/?x=1", "primavela")).toBe(
       "https://londonogomez.com/proyecto/?x=1&utm_source=sobreplano&utm_medium=referral&utm_campaign=primavela",
     );
+  });
+});
+
+describe("mediaHostsFrom with floor plans", () => {
+  it("adds the origins of the unit types' plans", () => {
+    const plan = { url: "https://planos.example.com/p.webp", thumbUrl: null, width: null, thumbWidth: null };
+    expect(mediaHostsFrom([{ coverImageUrl: null, unitTypes: [{ floorPlan: plan }, { floorPlan: null }] }])).toEqual([
+      "https://planos.example.com",
+    ]);
+  });
+});
+
+describe("preconnectOrigins", () => {
+  it("keeps the page's order, each origin once, at most four", () => {
+    const urls = [
+      "https://b.example/1.webp",
+      null,
+      "https://a.example/1.webp",
+      "https://b.example/2.webp",
+      "https://c.example/1.webp",
+      "https://d.example/1.webp",
+      "https://e.example/1.webp",
+    ];
+    expect(preconnectOrigins(urls)).toEqual([
+      "https://b.example",
+      "https://a.example",
+      "https://c.example",
+      "https://d.example",
+    ]);
+  });
+});
+
+describe("imgSrcDirective", () => {
+  it("lists the origins, or gives nothing to add without any", () => {
+    expect(imgSrcDirective(["https://a.example", "https://b.example"])).toBe("img-src https://a.example https://b.example");
+    expect(imgSrcDirective([])).toBeNull();
   });
 });

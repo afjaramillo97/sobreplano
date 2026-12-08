@@ -5,6 +5,9 @@ import { isComparisonFull } from "@/lib/compare-store";
 import type { SearchResult } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
+/** Cards that show on opening (SPEC 14): their covers load eagerly; only the first is high. */
+const EAGER_CARDS = 4;
+
 /** The "desde" a card shows: the unit type that passes the search, priced on its project's day. */
 export function cardUnit({ item, from }: SearchResult): CardUnit | null {
   return from ? { ...from, observedOn: item.lastObservedOn } : null;
@@ -16,7 +19,7 @@ type Props = {
   /** The project whose pill has the pointer or the focus: its card is outlined. */
   highlighted?: string | null;
   onHighlight?: ((slug: string | null) => void) | undefined;
-  /** Whether the first card's image loads eagerly. */
+  /** The list on opening: the first cover with high priority, the next three eager. */
   priority?: boolean;
   /** The "Comparar" checkbox of each card (SPEC 11d): the chosen slugs and how to toggle one. */
   compare?: { slugs: string[]; toggle: (slug: string) => void };
@@ -42,6 +45,8 @@ export function ResultCards({
               project={result.item}
               from={cardUnit(result)}
               priority={priority && i === 0}
+              // Up to the fourth card shows on opening: eager, at normal priority.
+              loading={priority && i < EAGER_CARDS ? "eager" : "lazy"}
               headingLevel={headingLevel}
               data-highlighted={highlighted === slug}
               className="data-[highlighted=true]:border-action"

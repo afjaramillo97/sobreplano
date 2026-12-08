@@ -28,7 +28,7 @@ export default function YouTubeFacade({ videoId, projectName, index = 1, total =
     );
   }
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-lg bg-bg-selected">
+    <div className="aspect-video w-full self-stretch overflow-hidden rounded-lg bg-bg-selected">
       <iframe
         src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`}
         title={`Video de ${projectName}${which}`}

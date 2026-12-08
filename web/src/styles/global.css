@@ -82,7 +82,7 @@
     overflow: hidden;
     background-color: var(--color-bg-selected);
   }
-  .media-frame > img {
+  .media-frame img {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -90,15 +90,15 @@
     /* 150 ms, the spec's fade: between --duration-fast and --duration-base. */
     transition: opacity 150ms ease-out;
   }
-  [data-js] .media-frame > .media-photo:not([data-state="loaded"]),
+  [data-js] .media-frame .media-photo:not([data-state="loaded"]),
   [data-js] .media-frame > .media-fallback {
     opacity: 0;
   }
-  [data-js] .media-frame:has(> .media-photo[data-state="failed"]) > .media-fallback {
+  [data-js] .media-frame:has(.media-photo[data-state="failed"]) > .media-fallback {
     opacity: 1;
   }
   /* A failed image leaves the accessibility tree too: what shows is the decorative drawing. */
-  .media-frame > .media-photo[data-state="failed"] {
+  .media-frame .media-photo[data-state="failed"] {
     visibility: hidden;
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -107,7 +107,7 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .media-frame > img {
+    .media-frame img {
       transition: none;
     }
   }

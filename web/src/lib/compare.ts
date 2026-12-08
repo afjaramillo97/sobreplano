@@ -35,6 +35,8 @@ export type CompareItem = {
   firstObservedOn: string | null;
   /** Current unit types, cheapest first. */
   units: CompareUnit[];
+  /** The cover's small copy on the developer's site (SPEC 14); our drawing without one. */
+  coverImageUrl: string | null;
 };
 
 /** Copies only what the table shows: never the history, which stays out of the static site. */
@@ -67,6 +69,7 @@ export function toCompareItem(project: ProjectView): CompareItem {
     changePct: from?.changePct ?? null,
     firstObservedOn: from?.firstPrice?.observedOn ?? null,
     units,
+    coverImageUrl: project.coverImageUrl,
   };
 }
 

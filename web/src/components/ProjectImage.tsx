@@ -1,16 +1,19 @@
 // A project's image: the developer's own photo or render, loaded from the developer's server
 // (SPEC 14), with our drawing behind it for when there is none or it fails. Never a copy: the
 // browser asks the developer for the file, and a failure is never retried nor sent elsewhere.
+//
+// Classes are joined with cx, not cn: the comparison island has a JavaScript budget (SPEC 11d),
+// so the caller gives the frame its width and nothing here competes with it.
+import { cx } from "class-variance-authority";
 import { useEffect, useRef } from "react";
 import placeholder from "@/assets/project-placeholder.svg?url";
 import { syncPulse } from "@/lib/media-reveal";
-import { cn } from "@/lib/utils";
 
 type Props = {
-  /** The frame's size: an aspect ratio (no layout shift) and its radius. */
+  /** The frame's size: its width, an aspect ratio or height (no layout shift), its radius. */
   className?: string;
   /** The developer's image; without one, our drawing. */
-  src?: string | null;
+  src?: string | null | undefined;
   /** Its description; our drawing is decorative and always has alt="". */
   alt?: string | undefined;
   srcSet?: string | undefined;
@@ -54,27 +57,32 @@ export default function ProjectImage({
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         fetchPriority={priority ? "high" : "auto"}
-        className={cn("block w-full bg-bg-selected object-cover", className)}
+        className={cx("block bg-bg-selected object-cover", className)}
       />
     );
   }
   return (
-    <div ref={frame} data-media-frame="" aria-busy="true" className={cn("media-frame block w-full", className)}>
+    <div ref={frame} data-media-frame="" aria-busy="true" className={cx("media-frame block", className)}>
       <img src={placeholder} alt="" width="704" height="400" decoding="async" className="media-fallback object-cover" />
-      <img
-        data-media=""
-        src={src}
-        srcSet={srcSet}
-        sizes={srcSet ? sizes : undefined}
-        alt={alt}
-        width={width}
-        height={height}
-        loading={priority ? "eager" : loading}
-        decoding="async"
-        fetchPriority={priority ? "high" : "auto"}
-        referrerPolicy="strict-origin-when-cross-origin"
-        className={cn("media-photo", fit === "contain" ? "object-contain" : "object-cover")}
-      />
+      {/* Inside <picture>, React does not add a <link rel="preload"> for the image: the spec
+          rules out image preloads (with srcset the browser may fetch twice), and the page keeps
+          a single fetchpriority="high". */}
+      <picture className="contents">
+        <img
+          data-media=""
+          src={src}
+          srcSet={srcSet}
+          sizes={srcSet ? sizes : undefined}
+          alt={alt}
+          width={width}
+          height={height}
+          loading={priority ? "eager" : loading}
+          decoding="async"
+          fetchPriority={priority ? "high" : "auto"}
+          referrerPolicy="strict-origin-when-cross-origin"
+          className={cx("media-photo", fit === "contain" ? "object-contain" : "object-cover")}
+        />
+      </picture>
     </div>
   );
 }

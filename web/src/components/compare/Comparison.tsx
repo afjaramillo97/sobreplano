@@ -11,6 +11,7 @@ import Assumptions from "@/components/finance/Assumptions";
 import NativeSelect from "@/components/finance/NativeSelect";
 import RateNote from "@/components/finance/RateNote";
 import { useFinances } from "@/components/finance/useFinances";
+import ProjectImage from "@/components/ProjectImage";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { type ProjectFit, projectFit } from "@/lib/affordability";
 import { localStorageOrNull } from "@/lib/browser-storage";
@@ -141,6 +142,12 @@ function Table({ projects, reference }: { projects: CompareItem[]; reference: Re
             {isDesktop && <td className="w-48" />}
             {shown.map((project) => (
               <th key={project.slug} scope="col" className={headerClass}>
+                <ProjectImage
+                  className="mb-3 aspect-video w-full rounded-md"
+                  src={project.coverImageUrl}
+                  width={352}
+                  height={198}
+                />
                 <a
                   href={`/proyectos/${project.slug}/`}
                   className="text-body font-bold break-words text-text-primary underline underline-offset-4 hover:text-action"

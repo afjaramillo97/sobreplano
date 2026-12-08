@@ -244,7 +244,7 @@ test.describe("without JavaScript", () => {
   });
 });
 
-test("the CSP adds only what the map needs", async ({ page }) => {
+test("the CSP adds only what the map and the covers need", async ({ page }) => {
   await page.goto("/proyectos/");
   const policy = (await page.locator('meta[http-equiv="content-security-policy"]').getAttribute("content")) ?? "";
   const directive = (name: string) =>
@@ -252,7 +252,9 @@ test("the CSP adds only what the map needs", async ({ page }) => {
       .split(";")
       .map((d) => d.trim())
       .find((d) => d.startsWith(`${name} `));
-  expect(directive("img-src")).toBe("img-src 'self' data: blob:");
+  // The covers come from the developers' hosts (SPEC 14): in the fictitious catalog, only the
+  // local image server.
+  expect(directive("img-src")).toMatch(/^img-src 'self' data: blob:( http:\/\/127\.0\.0\.1:4410)?$/);
   expect(directive("worker-src")).toBe("worker-src 'self'");
   expect(directive("connect-src")).toMatch(/^connect-src 'self'( \S+)? https:\/\/tiles\.openfreemap\.org$/);
   expect(directive("default-src")).toBe("default-src 'self'");

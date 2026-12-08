@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { catalogStats, listed, loadCatalog, mostRisen } from "@/lib/catalog";
 import { formatDate, formatMillions } from "@/lib/format";
+import { imgSrcDirective, mediaHostsFrom } from "@/lib/media";
 import type { IconName } from "@/lib/icons";
 import { MUNICIPALITY_NAMES } from "@/lib/projects";
 import { municipalityOptions } from "@/lib/search";
@@ -23,6 +24,10 @@ const featuredFrom = featured?.from;
 // The hero search: the municipalities that have projects, and budget caps (SPEC 11b).
 const municipalities = municipalityOptions(projects);
 const budgets = [250, 300, 400, 500, 700].map((millions) => millions * 1_000_000);
+// The most risen cards show their developers' covers (SPEC 14). They sit below the hero, so they
+// load lazily and get no preconnect; the hero keeps its drawing as the page's priority image.
+const imgSrc = imgSrcDirective(mediaHostsFrom(top));
+if (imgSrc) Astro.csp?.insertDirective(imgSrc);
 
 const advantages: { icon: IconName; title: string; text: string }[] = [
   {
@@ -121,7 +126,7 @@ const advantages: { icon: IconName; title: string; text: string }[] = [
       </div>
 
       <div class="flex flex-col gap-4 lg:relative">
-        <ProjectImage className="aspect-[4/3] rounded-lg" priority />
+        <ProjectImage className="aspect-[4/3] w-full rounded-lg" priority />
         {
           stats.lastObservedOn && (
             <p class="flex flex-col gap-1 self-start rounded-md bg-bg-night px-6 py-4 text-text-on-night lg:absolute lg:top-6 lg:right-6">

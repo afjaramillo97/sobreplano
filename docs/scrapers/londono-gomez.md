@@ -29,12 +29,56 @@ Londoño Gómez replaced its Drupal site with WordPress and Elementor around 202
 | Coordinates | `location_from_links` (`geo_links.py`) after removing `<header>` and `<footer>`: the project's Waze link `ul.waze.com/ul?…&ll={lat}%2C{lon}`, latitude first; else `MANUAL_LOCATIONS`; else no location |
 | Removed before the clean text | `<header>`, `<footer>` (as for every site), `.elementor-widget-loop-grid` and the price list items labelled `USD` or `EURO` |
 | Unit types | cards with "Apartamento tipo B", "Área total", "Desde"; read by the LLM from the clean text, not by selector |
+| Cover candidate | `meta[property="og:image"]` (Yoast, absolute, with `og:image:width`): one of the gallery images on 17 of 23 pages |
+| Gallery image | `.elementor-widget-image-carousel .swiper-slide:not(.swiper-slide-duplicate) a[href]`, `href` = the original upload `/wp-content/uploads/AAAA/MM/{name}.webp`. Usually two or three carousels in tabs ("Zonas comunes", "Apartamento modelo", …), in page order |
+| Gallery small image | the slide's `img[src]`: an Elementor crop `/wp-content/uploads/elementor/thumbs/{name}-{hash}.webp`, 420 × 280. **No `srcset`** on any gallery image, and only 35 of 672 gallery images have a `-{W}x{H}` file of the same name anywhere on the page |
+| Unit type block | the grandparent container of an `.elementor-widget-image` whose link goes to `/wp-content/uploads/` and whose text has "Área total:" (always two levels up, on all 143 blocks) |
+| Unit type area | inside the block, the text right after "Área total:": `143.7 m²`, `51,70 m²` (comma decimals on some pages), `194` (no unit), `76,2 m² Interior` (Ezzenti). The area is in the block on every page; the file name is not needed. "Área privada" appears in 1 block |
+| Floor plan | the block's `.elementor-widget-image a[href]` (the original) and its `img[srcset]` (WordPress sizes `-300x…`, `-768x…`, `-1024x…`, `-1536x…`, `-1920x…` with `w` descriptors), on all 143 blocks |
+| Unit type tour | none: no block has a tour link |
+| Project tours | `iframe[src]` in the "Video 360°" and "Experiencia 360°" tabs: `onelinkapps.com/LondonoGomez/{Name}` (16 pages), `visualid-arq.com/public/…` (Parc Avignon), `my.matterport.com/show/?m=…` (Madero de los Bosques) and `360.tres31.com/share/collection/…` (Reserva de los Bosques) |
+| Videos | `img[src^="https://img.youtube.com/vi/"]` (`…/vi/{id}/maxresdefault.jpg`) in an `.elementor-widget-shortcode`, on 10 pages; no YouTube iframe or link in the server HTML. Ferrara and Florencia show the same video, as do Graz and Linz |
+| `<meta name="robots">` | Yoast's `index, follow, max-image-preview:large, …` on every page, with no `noimageindex`: image URLs are kept |
 
 Why the removals:
 
 - The header menu and the footer link the company's offices on Google Maps (`@6.2085163,-75.5775259`, a sales room in Barranquilla). They come before the project's own map, so without removing them every project would get the office as its location. The project's Google links are short `maps.app.goo.gl` links with no coordinates; only Waze carries them.
 - Two loop grids at the end of each page show other projects (with their prices) and blog posts. They would put another project's prices in this page's text.
 - The `USD` and `EURO` references next to each price follow the exchange rate, so they change every business day and would make the clean-text hash never repeat (the same reason as Capital's dollar reference).
+
+## Media (SPEC 14, step 1, 2026-12-08)
+
+The selectors above were fixed from the 23 project pages stored in S3 on 2026-12-08 (`londono-gomez/2026-12-08/`), without visiting the pages. `<header>`, `<footer>` and the loop grids are removed first, as for the location: they carry logos and other projects' images.
+
+| On 2026-12-08 | Count |
+| --- | --- |
+| Pages with gallery images | 23 of 23, 7 to 60 images each (672 in total) |
+| Gallery images with a WordPress size variant (`srcset` or `-{W}x{H}`) | 35 of 672; every one has an Elementor crop |
+| Unit type blocks | 143, all with a floor plan with `srcset` and the total area in the block |
+| Pages with two blocks of the same total area | 8 (Graz, Cristtali, Ezzenti, Verdeventura, River Park, Parc Avignon, Reserva de los Bosques, Poblado Central): those plans are not assigned. Parc Avignon repeats every area across towers 2 and 3 |
+| Blocks marked "Vendido" | 79 of 143, with no price: a plan is assigned only if a unit type with its area was stored while it still had one |
+| Pages with a project tour | 16 |
+| Pages with a YouTube video | 10 |
+| Image hosts | `londonogomez.com` only |
+| Tour hosts | `onelinkapps.com`, `visualid-arq.com`, `my.matterport.com`, `360.tres31.com` |
+
+**Hotlink and sizes**, checked by hand once on 2026-12-08 with a browser user agent and `Referer: https://viviendasobreplano.com/proyectos/x/` (a `HEAD` and the first 64 bytes of each file, read in memory, nothing saved). Every image answered `200` (`206` for the range), `image/webp`, with no `Access-Control-Allow-Origin` nor `Cross-Origin-Resource-Policy`: hotlinking is allowed. `robots.txt` still allows everything.
+
+| Gallery image | Original (`width`, KB) | Elementor crop (`width`, KB) |
+| --- | --- | --- |
+| Avenida Central, facade | 4072, 337.6 | 420, 31.7 |
+| Salón social (`-scaled`) | 2560, 499.1 | 420, 22.5 |
+| `Foto-1` | 5981, 481.0 | 420, 19.0 |
+| Vittrio, coffee | 1920, 521.5 | 420, 33.9 |
+| Linz, padel court | 2519, 461.1 | 420, 34.6 |
+| Average | 3410, 460.1 | 420, 28.3 |
+
+The originals are 16 times heavier than the crops and up to 5981 px wide: a card that loads the original downloads about 460 KB for a 352 px box.
+
+- **The gallery's small variant is the Elementor crop** (owner's decision, 2026-12-08): the slide's `img[src]` under `/wp-content/uploads/elementor/thumbs/`, a fixed 420 px wide, so `MediaPolicy(thumb_width=420)`. It is the developer's own file on its own host, like Capital's `mini_`, and the 35 WordPress sizes would cover 5 % of the gallery. A crop (3:2) fits the cards, which crop with `object-cover` anyway; the gallery dialog shows the original.
+- The originals have no fixed width (1920 to 5981 px), so `MediaPolicy.image_width` stays null and the gallery has no `srcset`: the project page's collage loads the originals, about 460 KB each. Cards, the map, the advisor and the comparison use the crop.
+- Floor plans use their own `srcset`: the smallest size of at least 640 px is the `-768x…` one.
+- `THUMB_BUDGET_KB = 60` for both developers (owner's decision, 2026-12-08): the average crop is 28.3 KB, the heaviest 34.6 KB.
 
 ## Filters
 

@@ -44,7 +44,7 @@ Londoño Gómez (WordPress desde el 26 nov., revisado en vivo el 6 dic.):
 
 **Entra:**
 
-- El scraper lee de cada ficha, sin pedir ninguna URL adicional, hasta 8 imágenes (portada primero), hasta 3 recorridos y hasta 2 videos de YouTube. Guarda **solo las URLs**, validadas en el dominio. De cada imagen guarda también su **variante pequeña**, si la constructora la publica en la misma ficha: `mini_` en Capital y los tamaños del `srcset` de WordPress en Londoño Gómez.
+- El scraper lee de cada ficha, sin pedir ninguna URL adicional, hasta 8 imágenes (portada primero), hasta 3 recorridos y hasta 2 videos de YouTube. Guarda **solo las URLs**, validadas en el dominio. De cada imagen guarda también su **variante pequeña**, si la constructora la publica en la misma ficha: `mini_` en Capital; en Londoño Gómez, el recorte de Elementor en la galería y los tamaños del `srcset` de WordPress en las plantas (paso 1).
 - **Plantas y recorridos por tipología:** de cada bloque de tipología de la ficha (`#p_plantas` en Capital; el equivalente de Londoño Gómez, que se fija en el paso 1) el scraper toma la imagen de la planta (con su variante pequeña) y, si lo tiene, el recorrido propio. Los relaciona con la tipología guardada **por área**, sin el modelo de IA: si el área del bloque coincide con una sola tipología se asigna; si coincide con varias o con ninguna, no se asigna y queda en el log.
 - Las tarjetas, el mapa, el asesor y el comparador usan la variante pequeña. La galería le pasa al navegador las dos con `srcset` para que elija según la pantalla. Sin variante, se usa la original.
 - Tabla `project_media` y columna `developers.media_allowed` (migración `0010`).
@@ -126,7 +126,7 @@ THUMB_MIN_WIDTH = 640  # la tarjeta mide 352 px: 640 cubre pantallas 2x sin baja
 @dataclass(frozen=True)
 class ImageVariant:
     url: str
-    width: int | None  # del descriptor `w` del srcset, del sufijo `-{W}x{H}` o de la MediaPolicy
+    width: int | None  # del descriptor `w` del srcset, del sufijo `-{W}x{H}` o de la MediaPolicy (solo galería)
 
 @dataclass(frozen=True)
 class MediaCandidate:
@@ -150,7 +150,9 @@ class ProjectMedia:
 class MediaPolicy:
     image_hosts: frozenset[str]   # por sitio, p. ej. {"www.constructoracapital.com"}
     tour_hosts: frozenset[str]    # p. ej. {"my.matterport.com", "visualid-arq.com"}
-    thumb_width: int | None = None  # ancho fijo de las miniaturas del sitio, si el paso 1 lo encuentra (p. ej. los mini_ de Capital)
+    # anchos fijos que la página no dice, medidos en el paso 1; solo para las imágenes de la galería, nunca para las plantas
+    image_width: int | None = None  # la imagen grande (Capital: 1000; Londoño Gómez: no es fijo)
+    thumb_width: int | None = None  # la variante pequeña (Capital: 350 los mini_; Londoño Gómez: 420 los recortes de Elementor)
 
 def media_from_candidates(candidates: Iterable[MediaCandidate], policy: MediaPolicy) -> tuple[ProjectMedia, ...]
 def unit_type_for_areas(areas: tuple[Decimal | None, Decimal | None], stored: Iterable[UnitType]) -> UnitType | None
@@ -171,10 +173,11 @@ def unit_type_for_areas(areas: tuple[Decimal | None, Decimal | None], stored: It
 - Video: id de YouTube `[A-Za-z0-9_-]{11}` sacado de `youtube.com/embed/{id}`, `youtube.com/watch?v={id}`, `youtu.be/{id}` o `img.youtube.com/vi/{id}/…`. Se guarda como `https://www.youtube.com/watch?v={id}`.
 - Sin repetidos, en el orden de la página.
 - **Planta de tipología:** mismas reglas que una imagen (host, extensión, variante pequeña). Una por tipología; la del bloque, nunca una de la galería. Tope de 12 plantas por ficha.
-- **Recorrido de tipología:** el enlace de recorrido que está dentro del bloque de la tipología (en Capital, `a[href*="matterport.com/show"]` cuyo texto es el nombre del bloque). Uno por tipología; no cuenta para `MAX_TOURS`, que es solo de los recorridos del proyecto. Un mismo recorrido nunca queda a la vez en el proyecto y en una tipología.
+- **Recorrido de tipología:** el enlace de recorrido que está dentro del bloque de la tipología (en Capital, `.planta_r360 a[href]` dentro del bloque; Londoño Gómez no tiene; selectores en `docs/scrapers/`). Uno por tipología; no cuenta para `MAX_TOURS`, que es solo de los recorridos del proyecto. Un mismo recorrido nunca queda a la vez en el proyecto y en una tipología.
 - **Variante pequeña:** cumple las mismas reglas que la imagen (host, extensión, largo) y debe ser distinta de la grande. Se elige la variante más pequeña con ancho ≥ `THUMB_MIN_WIDTH`. Si ninguna llega, la más ancha de las menores; si no se conoce ningún ancho, la única publicada (el `mini_` de Capital). Sin variante válida, `thumb_url` queda nulo.
   - Capital: el `background-image` del enlace de la galería (`…/1780672495_mini_0032-cw2.jpg.webp` junto a `href="…/1780672495_0032-cw2.jpg.webp"` en el HTML crudo del 4 nov.).
-  - WordPress: los candidatos del `srcset` de la `<img>` de la galería con su descriptor `w`. Si no hay `srcset`, los archivos con sufijo `-{W}x{H}` del mismo nombre que aparezcan en la ficha.
+  - WordPress: los candidatos del `srcset` de la `<img>` con su descriptor `w` (las plantas de Londoño Gómez). Si no hay `srcset`, los archivos con sufijo `-{W}x{H}` del mismo nombre que aparezcan en la ficha.
+  - Elementor: en la galería de Londoño Gómez, el `img[src]` de la diapositiva bajo `/wp-content/uploads/elementor/thumbs/` (recorte de 420 × 280). Su galería no tiene `srcset` y solo 35 de 672 imágenes tienen un `-{W}x{H}` (paso 1, decisión de Andrés, 8 dic.).
 - **Portada:**
   - el `og:image`, si es válido y coincide con una imagen de la galería que tenga variante pequeña;
   - si no, la primera imagen de la galería con variante pequeña;
@@ -357,8 +360,8 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [ ] `grep -rn "astro:assets\|getImage\|<Image" web/src` no encuentra usos con URLs remotas, y ninguna ruta del scraper escribe imágenes (test del paso 4).
 - [ ] La primera corrida programada después del despliegue termina `succeeded` en las dos constructoras con `extractions_new` igual a lo que habría sido sin este spec (el texto limpio no cambió), y `media_saved > 0`.
 - [ ] En producción, `GET /api/projects?limit=50` trae `cover_image_url` no nulo en al menos el 80 % de los proyectos vigentes de cada constructora con hotlink permitido (paso 1); todas empiezan por `https://` y su host es el de la constructora.
-- [ ] Las portadas usan la variante pequeña: en producción, al menos el 80 % de los `cover_image_url` de Capital contienen `mini_` y los de Londoño Gómez llevan un sufijo `-{W}x{H}`. Si el paso 1 encontró que alguna no publica variantes, este criterio no aplica a ella y queda anotado.
-- [ ] En el sitio publicado, la primera vista de `/proyectos/` en un celular (Lighthouse móvil) descarga en promedio menos de `THUMB_BUDGET_KB` por portada.
+- [ ] Las portadas usan la variante pequeña: en producción, al menos el 80 % de los `cover_image_url` de Capital contienen `mini_` y los de Londoño Gómez contienen `/elementor/thumbs/`. Si el paso 1 encontró que alguna no publica variantes, este criterio no aplica a ella y queda anotado.
+- [ ] En el sitio publicado, la primera vista de `/proyectos/` en un celular (Lighthouse móvil) descarga en promedio menos de `THUMB_BUDGET_KB` (60 KB, fijado en el paso 1) por portada.
 - [ ] Lighthouse móvil sobre `/proyectos/` y sobre una ficha de cada constructora:
   - pasan las auditorías `lcp-lazy-loaded` (la imagen del LCP no es diferida) y `prioritize-lcp-image`;
   - `uses-rel-preconnect` no señala ningún host de constructora;
@@ -377,6 +380,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 
 - **Sí:** guardar solo URLs y que el navegador pida la imagen a su origen. **No:** copiar, cachear u optimizar (S3, Cloudflare Images, `astro:assets`, satori). Es reproducción sin autorización, con indemnización preestablecida por obra.
 - **Sí:** usar las variantes pequeñas que la constructora ya publica en su ficha. Siguen siendo sus archivos, servidos desde su origen. **No:** redimensionarlas nosotros, que es una copia transformada; **no:** achicarlas con CSS, porque el navegador igual descarga el archivo completo.
+- **Sí:** en Londoño Gómez, el recorte de Elementor como variante de la galería (420 px, unos 28 KB, contra unos 460 KB del original), y anchos fijos por sitio en `MediaPolicy` (`image_width`, `thumb_width`) para que la galería de Capital tenga `srcset` (decisiones de Andrés, 8 dic., paso 1). **No:** exigir el sufijo `-{W}x{H}`: dejaría el 95 % de las portadas de Londoño Gómez con el original.
 - **Sí:** respaldo silencioso con nuestro dibujo cuando una imagen falla. **No:** proxy ni `Referer` falsificado ante un `403`. Eludir una medida técnica es justo lo que convierte el enlace en infracción en la jurisprudencia europea, y en Colombia podría tratarse como elusión de una medida tecnológica.
 - **Sí:** leer los medios del HTML que ya se descarga, sin pedidos nuevos. **No:** visitar las imágenes ni hacer un chequeo diario automático (regla de una visita por sitio al día).
 - **Sí:** recorridos de Matterport y 360 como enlaces. **No:** iframe: los términos de Matterport (ago. 2026) no autorizan expresamente a terceros y prohíben "deep link". Queda para la licencia.

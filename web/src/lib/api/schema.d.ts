@@ -248,6 +248,31 @@ export interface components {
             lon: number;
         };
         /**
+         * MediaKind
+         * @description What a media URL points to.
+         * @enum {string}
+         */
+        MediaKind: "image" | "tour" | "video" | "floor_plan";
+        /**
+         * MediaOut
+         * @description An image, tour, video or floor plan URL on the developer's own site (SPEC 14).
+         *
+         *     Sobreplano stores no file: the browser loads each URL from the developer. thumb_url is
+         *     the smaller copy the developer publishes, only for images and floor plans; the widths
+         *     are in pixels, null when the page does not say them.
+         */
+        MediaOut: {
+            kind: components["schemas"]["MediaKind"];
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Thumb Width */
+            thumb_width: number | null;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number | null;
+        };
+        /**
          * Municipality
          * @description Municipalities of the Aburrá Valley; values are the slugs stored in the database.
          * @enum {string}
@@ -278,6 +303,8 @@ export interface components {
          * @description A project with all its unit types and their price history.
          */
         ProjectDetailOut: {
+            /** Cover Image Url */
+            cover_image_url: string | null;
             developer: components["schemas"]["DeveloperOut"];
             /**
              * Id
@@ -285,6 +312,8 @@ export interface components {
              */
             id: string;
             location: components["schemas"]["LocationOut"] | null;
+            /** Media */
+            media: components["schemas"]["MediaOut"][];
             municipality: components["schemas"]["Municipality"];
             /** Name */
             name: string;
@@ -317,6 +346,8 @@ export interface components {
          * @description A project in the listing. With unit type filters, only the unit types that match.
          */
         ProjectOut: {
+            /** Cover Image Url */
+            cover_image_url: string | null;
             developer: components["schemas"]["DeveloperOut"];
             /**
              * Id
@@ -324,6 +355,8 @@ export interface components {
              */
             id: string;
             location: components["schemas"]["LocationOut"] | null;
+            /** Media */
+            media: components["schemas"]["MediaOut"][];
             municipality: components["schemas"]["Municipality"];
             /** Name */
             name: string;
@@ -364,6 +397,7 @@ export interface components {
             /** Change Since First Pct */
             change_since_first_pct: number | null;
             first_price: components["schemas"]["PricePointOut"] | null;
+            floor_plan: components["schemas"]["MediaOut"] | null;
             /** History */
             history: components["schemas"]["PricePointOut"][];
             /**
@@ -379,6 +413,8 @@ export interface components {
             /** Private Area M2 */
             private_area_m2: number | null;
             status: components["schemas"]["PublicationStatus"];
+            /** Tour Url */
+            tour_url: string | null;
         };
         /**
          * UnitTypeOut
@@ -386,6 +422,8 @@ export interface components {
          *
          *     status says whether the developer still publishes it: not_published keeps the last
          *     price seen, so read it as "last seen on observed_on", never as a current price.
+         *     floor_plan and tour_url are null without one, for a project the developer no longer
+         *     publishes, and for a developer that asked to take its media down.
          */
         UnitTypeOut: {
             area_basis: components["schemas"]["AreaBasis"];
@@ -398,6 +436,7 @@ export interface components {
             /** Change Since First Pct */
             change_since_first_pct: number | null;
             first_price: components["schemas"]["PricePointOut"] | null;
+            floor_plan: components["schemas"]["MediaOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -411,6 +450,8 @@ export interface components {
             /** Private Area M2 */
             private_area_m2: number | null;
             status: components["schemas"]["PublicationStatus"];
+            /** Tour Url */
+            tour_url: string | null;
         };
         /** ValidationError */
         ValidationError: {

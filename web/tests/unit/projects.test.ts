@@ -40,6 +40,8 @@ function unit(
     price_per_m2_cop: latest ? Math.round(latest[0] / areaM2) : null,
     area_basis: basis,
     status: prices.status ?? (latest ? "current" : "no_price"),
+    floor_plan: null,
+    tour_url: null,
   };
 }
 
@@ -65,6 +67,8 @@ function project(unitTypes: UnitTypeOut[], extra: Partial<ProjectOut> = {}): Pro
     source_url: "https://example.com/torre-ejemplo",
     unit_types: unitTypes,
     status: projectStatus(unitTypes),
+    cover_image_url: null,
+    media: [],
     ...extra,
   };
 }

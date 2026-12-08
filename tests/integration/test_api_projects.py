@@ -1,5 +1,7 @@
 """Integration tests for GET /projects."""
 
+from uuid import UUID
+
 import pytest
 from factories import (
     MUNICIPALITY,
@@ -9,8 +11,11 @@ from factories import (
     add_unit_type,
 )
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from sobreplano.domain.catalog import Developer
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.infrastructure.db.catalog_repository import SqlCatalogRepository
 from sobreplano.infrastructure.db.price_observation_repository import (
     SqlPriceObservationRepository,
@@ -186,3 +191,102 @@ def test_retired_project_keeps_its_page_and_leaves_current_only(
     assert unit["status"] == "not_published"
     assert unit["latest_price"]["price_cop"] == 300_000_000
     assert [point["observed_on"] for point in unit["history"]] == ["2026-10-25"]
+
+
+def add_media(catalog: SqlCatalogRepository, project_id: UUID, unit_type_id: UUID) -> None:
+    catalog.replace_project_media(
+        project_id,
+        [
+            ProjectMedia(
+                kind=MediaKind.IMAGE,
+                url="https://example.com/a.webp",
+                position=0,
+                thumb_url="https://example.com/a_mini.webp",
+                width=1000,
+                thumb_width=350,
+            ),
+            ProjectMedia(
+                kind=MediaKind.VIDEO, url="https://www.youtube.com/watch?v=J1X3F0aH4yI", position=0
+            ),
+            ProjectMedia(
+                kind=MediaKind.FLOOR_PLAN,
+                url="https://example.com/plan.webp",
+                position=0,
+                unit_type_id=unit_type_id,
+            ),
+            ProjectMedia(
+                kind=MediaKind.TOUR,
+                url="https://my.matterport.com/show/?m=iqH19cR3bgj",
+                position=0,
+                unit_type_id=unit_type_id,
+            ),
+        ],
+    )
+
+
+def test_listing_and_detail_carry_the_media_contract(
+    client: TestClient,
+    catalog: SqlCatalogRepository,
+    observations: SqlPriceObservationRepository,
+    developer: Developer,
+) -> None:
+    project = add_project(catalog, developer, "Con fotos")
+    unit_type = add_unit_type(catalog, project, "Tipo A")
+    add_price(observations, unit_type, 28, 400_000_000)
+    add_media(catalog, project.id, unit_type.id)
+
+    [item] = client.get("/projects", params={"developer": developer.slug}).json()["items"]
+    detail = client.get(f"/projects/{project.slug}").json()
+
+    for body in (item, detail):
+        assert body["cover_image_url"] == "https://example.com/a_mini.webp"
+        assert body["media"] == [
+            {
+                "kind": "image",
+                "url": "https://example.com/a.webp",
+                "thumb_url": "https://example.com/a_mini.webp",
+                "width": 1000,
+                "thumb_width": 350,
+            },
+            {
+                "kind": "video",
+                "url": "https://www.youtube.com/watch?v=J1X3F0aH4yI",
+                "thumb_url": None,
+                "width": None,
+                "thumb_width": None,
+            },
+        ]
+        [unit] = body["unit_types"]
+        assert unit["floor_plan"] == {
+            "kind": "floor_plan",
+            "url": "https://example.com/plan.webp",
+            "thumb_url": None,
+            "width": None,
+            "thumb_width": None,
+        }
+        assert unit["tour_url"] == "https://my.matterport.com/show/?m=iqH19cR3bgj"
+
+
+def test_media_allowed_false_empties_media_in_listing_and_detail(
+    client: TestClient,
+    session: Session,
+    catalog: SqlCatalogRepository,
+    observations: SqlPriceObservationRepository,
+    developer: Developer,
+) -> None:
+    project = add_project(catalog, developer, "Retiro pedido")
+    unit_type = add_unit_type(catalog, project, "Tipo A")
+    add_price(observations, unit_type, 28, 400_000_000)
+    add_media(catalog, project.id, unit_type.id)
+    # What docs/deploy.md tells to run when a developer asks to take its images down.
+    session.execute(
+        text("UPDATE developers SET media_allowed = false WHERE slug = :slug"),
+        {"slug": developer.slug},
+    )
+
+    [item] = client.get("/projects", params={"developer": developer.slug}).json()["items"]
+    detail = client.get(f"/projects/{project.slug}").json()
+
+    for body in (item, detail):
+        assert (body["media"], body["cover_image_url"]) == ([], None)
+        assert [(u["floor_plan"], u["tour_url"]) for u in body["unit_types"]] == [(None, None)]

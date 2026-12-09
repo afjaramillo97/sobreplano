@@ -208,6 +208,12 @@ class Embedder(Protocol):
     def embed(self, texts: Sequence[str]) -> EmbeddingBatch: ...  # EmbeddingError
 
 
+class RegulationCatalog(Protocol):
+    """Read-only list of the corpus documents, without their text (GET /regulations)."""
+
+    def list_documents(self) -> list[LegalDocument]: ...
+
+
 class RegulationCorpusRepository(Protocol):
     """Storage for the regulations corpus and the minimum wages. Flushes, never commits."""
 

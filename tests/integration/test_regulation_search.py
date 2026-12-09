@@ -18,7 +18,7 @@ from sobreplano.domain.regulations import (
 )
 from sobreplano.infrastructure.db.models import LegalPassageRow
 from sobreplano.infrastructure.db.regulation_repository import SqlRegulationCorpusRepository
-from sobreplano.infrastructure.db.regulation_search import SqlRegulationSearch
+from sobreplano.infrastructure.db.regulation_search import SqlRegulationCatalog, SqlRegulationSearch
 
 pytestmark = pytest.mark.integration
 
@@ -164,3 +164,15 @@ def test_mixed_embedding_models_are_refused(search: SqlRegulationSearch, session
 def test_a_vector_mode_needs_a_query_vector(search: SqlRegulationSearch) -> None:
     with pytest.raises(RegulationSearchError, match="needs a query vector"):
         run(search, "tope", None)
+
+
+def test_the_catalog_lists_documents_newest_first(
+    search: SqlRegulationSearch, session: Session
+) -> None:
+
+    slugs = [
+        d.slug
+        for d in SqlRegulationCatalog(session).list_documents()
+        if d.slug.startswith("test-search-")
+    ]
+    assert set(slugs) == {"test-search-decreto", "test-search-proyecto", "test-search-ficha"}

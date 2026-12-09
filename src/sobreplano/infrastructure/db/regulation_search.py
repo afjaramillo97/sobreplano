@@ -125,6 +125,22 @@ class SqlRegulationSearch:
             )
 
 
+class SqlRegulationCatalog:
+    """Lists the corpus documents in one session."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_documents(self) -> list[LegalDocument]:
+        """Every document, newest first; fichas and documents without a date last."""
+        rows = self._session.scalars(
+            select(LegalDocumentRow).order_by(
+                LegalDocumentRow.issued_on.desc().nulls_last(), LegalDocumentRow.title
+            )
+        ).all()
+        return [_document(row) for row in rows]
+
+
 def _in_force(as_of: date) -> ColumnElement[bool]:
     """Same rule as domain.regulations.is_in_force, in SQL."""
     open_ended = LegalPassageRow.valid_to.is_(None)

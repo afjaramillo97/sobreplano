@@ -69,11 +69,11 @@ Cada documento se verifica en el paso 1: número, fecha, estado y URL oficial. L
 2. Decreto 1077 de 2015: solo los artículos de subsidio familiar de vivienda, cobertura de tasa (FRECH) y Mi Casa Ya, con sus versiones vigentes y las de 2025.
 3. Decretos 1467 de 2019 y 1607 de 2022: los municipios con tope de 150 SMMLV (Medellín y su área).
 4. Decreto 0583 de 2025: la primera cuota hasta el 40 % del ingreso (ya la usa `finance.py`).
-5. Decretos del salario mínimo de 2024, 2025 y 2026 (cargan `minimum_wages`).
+5. Decretos del salario mínimo de 2024, 2025 y 2026 (cargan `minimum_wages`). El de 2026 es el Decreto 1469 de 2025; el 0159 de 2026 fue transitorio mientras estuvo suspendido (paso 1).
 6. El proyecto de decreto del tope VIS de 135 SMMLV y del precio en pesos (enero y febrero de 2026), o el decreto expedido si existe.
 7. Circular 012 de 2024 de Fonvivienda (suspensión de Mi Casa Ya) y las circulares de 2025 y 2026 sobre el cierre de los preasignados.
-8. Decreto 1379 de 2026 (Fondo Milagro) y el anuncio oficial de Mi Casa Milagro, con estado `announced`.
-9. Ley 546 de 1999: leasing habitacional, UVR y prepago.
+8. El anuncio oficial de Mi Casa Milagro, con estado `announced`, como ficha propia: el comunicado no es un acto administrativo. El Decreto 1379 de 2026 sale de la lista: crea el Fondo Milagro para la reconstrucción tras el sismo y no regula subsidios (paso 1).
+9. Ley 546 de 1999: UVR, condiciones de los créditos y prepago. El leasing habitacional no está en esta ley (viene de la Ley 795 de 2003); entra por el artículo 2.1.11.1 del Decreto 1077 (paso 1).
 10. Ley 1796 de 2016 (vivienda segura): lo que protege a quien compra sobre plano.
 11. Circular Externa 004 de 2024 de la SIC: qué debe informar la publicidad de vivienda.
 12. Fichas propias:
@@ -147,8 +147,9 @@ Un commit por paso, en inglés.
    - Commit `feat:`.
 4. **Ingesta.** CLI `sobreplano.interface.cli.ingest_regulations`:
    - Lee el manifiesto, las fichas y las filas de `minimum_wages`.
-   - Descarga cada fuente oficial con `httpx` (user-agent de Sobreplano, `robots.txt`, 2 s entre peticiones), extrae el texto del PDF o del HTML y se queda con los artículos del manifiesto.
-   - Trocea por artículo (`ARTÍCULO`, `PARÁGRAFO`). Si un artículo pasa de unos 400 tokens, lo parte por párrafos, con una oración de solapamiento. Las fichas se trocean por encabezado.
+   - Descarga cada fuente oficial con `httpx` (user-agent de Sobreplano, `robots.txt`, 2 s entre peticiones) y guarda su `source_sha256`. Para `minvivienda.gov.co` y `funcionpublica.gov.co`, que envían la cadena TLS incompleta, el cliente suma a certifi los dos certificados intermedios públicos que faltan, guardados en el repo; nunca desactiva la verificación.
+   - **El texto de cada versión sale de una transcripción revisada** en `corpus/texts/`, cotejada a mano con la fuente oficial: varios PDF oficiales son escaneos con OCR defectuoso (0583 y 0775 de 2025, la Circular SIC) y el proyecto del tope VIS es un `.doc`. La ingesta extrae el texto de la fuente (PDF o HTML) solo para comprobar que las palabras de la transcripción aparecen en ella, y falla si no.
+   - Las transcripciones ya van por artículo. Si un artículo pasa de unos 400 tokens, lo parte por párrafos, con una oración de solapamiento. Las fichas se trocean por encabezado.
    - Valida cada pasaje con el validador de textos del SPEC 10.
    - **Por defecto corre en seco** e imprime, por documento, los pasajes nuevos, los que cambian y los que reciben `valid_to`. Con `--apply` calcula los embeddings solo de lo que cambió y escribe. Es idempotente por `source_sha256` y `text_sha256`.
    - `--check`: informa las fuentes cuyo hash cambió y los documentos con `review_by` vencido, sin escribir nada.
@@ -236,6 +237,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** medir tres variantes y elegir con una regla escrita. **No:** suponer que el RAG es necesario: con unas 10 fichas, ponerlas todas en el contexto puede bastar para las preguntas comunes.
 - **Sí:** pgvector en el mismo Supabase y búsqueda híbrida con RRF. **No:** un servicio vectorial aparte para unos 1.000 pasajes, ni solo vectores (fallan con números de artículo y siglas).
 - **Sí:** corpus curado a mano con fichas propias. **No:** raspar todo `minvivienda.gov.co` (la mayoría son resoluciones de asignación con datos de hogares) ni copiar cajas, bancos o prensa.
+- **Sí:** transcripciones revisadas en el repo, con el hash de la fuente oficial y una comprobación de palabras contra ella. **No:** tomar el texto del OCR de los PDF escaneados, que pierde palabras y números de artículo, ni de compilaciones como sisjur (decidido en el paso 1).
 - **Sí:** ingesta manual con corrida en seco. **No:** ingesta automática en este spec. La detección y el PR automático van en el 15c, y la aprobación sigue siendo de una persona.
 - **Sí:** el asesor da reglas generales y remite. **No:** decidir si un hogar califica, ni pedir datos sensibles antes de que exista la autorización del 15b.
 

@@ -21,7 +21,8 @@ API_ROLES = "anon, authenticated"
 NEW_TABLES = ("legal_documents", "legal_passages", "minimum_wages")
 # Must match PASSAGE_TSV in infrastructure/db/models.py and the search query.
 PASSAGE_TSV = (
-    "to_tsvector('spanish'::regconfig, extensions.immutable_unaccent(heading || ' ' || text))"
+    "setweight(to_tsvector('spanish'::regconfig, extensions.immutable_unaccent(heading)), 'A')"
+    " || setweight(to_tsvector('spanish'::regconfig, extensions.immutable_unaccent(text)), 'B')"
 )
 
 

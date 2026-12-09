@@ -102,10 +102,12 @@ def run(
 
 
 def test_an_article_number_is_found_by_full_text_only(search: SqlRegulationSearch) -> None:
-    # The question's vector points at Artículo 12; only the full text knows "9137".
-    query = "¿Qué dice la norma 9137?"
-    assert run(search, query, axis(2), mode=SearchMode.VECTOR)[0].passage.heading == "Artículo 12"
-    assert run(search, query, axis(2))[0].passage.heading == "Artículo 9137"
+    # The question's vector points mostly at Artículo 12 and a little at Artículo 9137, so the
+    # vectors alone rank Artículo 12 first; the full text, which knows "9137", turns it around.
+    # Real corpus vectors in a local database are dense, so they stay far from both axes.
+    vector = [a + 0.5 * b for a, b in zip(axis(2), axis(1), strict=True)]
+    assert run(search, "9137", vector, mode=SearchMode.VECTOR)[0].passage.heading == "Artículo 12"
+    assert run(search, "9137", vector)[0].passage.heading == "Artículo 9137"
 
 
 def test_a_paraphrase_is_found_by_vectors_only(

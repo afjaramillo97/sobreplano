@@ -22,7 +22,7 @@ from sobreplano.domain.regulations import (
     PassageVersion,
 )
 from sobreplano.infrastructure.db.llm_usage_repository import SqlLlmUsageRepository
-from sobreplano.infrastructure.db.models import LegalPassageRow, LlmUsageRow
+from sobreplano.infrastructure.db.models import LegalDocumentRow, LegalPassageRow, LlmUsageRow
 from sobreplano.infrastructure.db.regulation_repository import SqlRegulationCorpusRepository
 
 pytestmark = pytest.mark.integration
@@ -112,7 +112,17 @@ def corpus(document: LegalDocument, *passages: PassageVersion) -> CorpusDocument
     return CorpusDocument(document, "a" * 64, date(2026, 12, 8), passages)
 
 
+def embedding_calls(session: Session) -> int:
+    return (
+        session.scalar(
+            select(func.count()).select_from(LlmUsageRow).where(LlmUsageRow.feature == "embedding")
+        )
+        or 0
+    )
+
+
 def test_the_corpus_round_trips_and_a_second_run_embeds_nothing(session: Session) -> None:
+    calls_before = embedding_calls(session)  # the local database may hold the real corpus
     documents = (
         corpus(DOCUMENT, replace(OLD, valid_to=date(2025, 5, 30)), NEW),
         corpus(FICHA, SECTION),
@@ -126,10 +136,7 @@ def test_the_corpus_round_trips_and_a_second_run_embeds_nothing(session: Session
     old = stored[DOCUMENT.slug].passages[("Artículo 2.1.11.1", 1, 1)].passage
     assert (old.valid_to, old.source_url) == (date(2025, 5, 30), OLD.source_url)
     assert SqlRegulationCorpusRepository(session).stored_wages()[2026] == WAGE
-    usage = session.scalar(
-        select(func.count()).select_from(LlmUsageRow).where(LlmUsageRow.feature == "embedding")
-    )
-    assert usage == 2
+    assert embedding_calls(session) - calls_before == 2
 
     embedded, embedder = ingest(session, *documents)
     assert (embedded, embedder.calls) == (0, 0)
@@ -176,12 +183,14 @@ def test_the_full_text_column_matches_without_accents(session: Session) -> None:
     found = session.scalar(
         select(func.count())
         .select_from(LegalPassageRow)
+        .join(LegalDocumentRow, LegalDocumentRow.id == LegalPassageRow.document_id)
         .where(
+            LegalDocumentRow.slug == DOCUMENT.slug,
             LegalPassageRow.tsv.op("@@")(
                 func.websearch_to_tsquery(
                     "spanish", func.extensions.immutable_unaccent("cuota cuarenta ingresos")
                 )
-            )
+            ),
         )
     )
     assert found == 1

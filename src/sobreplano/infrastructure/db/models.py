@@ -322,9 +322,12 @@ class ProjectMediaRow(IdMixin, CreatedAtMixin, Base):
 
 
 EMBEDDING_DIMENSIONS = 1536  # text-embedding-3-small
-# Same expression as migration 0011; unaccent is wrapped because it is not IMMUTABLE.
+# Same expression as migration 0011; unaccent is wrapped because it is not IMMUTABLE. The
+# heading weighs more (A) than the text (B): ts_rank has no IDF, so without the weight a ficha
+# that repeats "Decreto 1077" outranks the article whose heading is the number asked for.
 PASSAGE_TSV = (
-    "to_tsvector('spanish'::regconfig, extensions.immutable_unaccent(heading || ' ' || text))"
+    "setweight(to_tsvector('spanish'::regconfig, extensions.immutable_unaccent(heading)), 'A')"
+    " || setweight(to_tsvector('spanish'::regconfig, extensions.immutable_unaccent(text)), 'B')"
 )
 
 

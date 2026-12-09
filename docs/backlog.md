@@ -173,6 +173,14 @@ Raised in the review of SPEC 11 (2026-11-26).
 - Needs its own spec: Supabase Auth, tables with row-level security per user, what moves from the
   browser to the account on the first sign-in, and the privacy notice under Ley 1581 (income
   becomes personal data stored by Sobreplano).
+- Added on 2026-12-08: the accounts will also keep the whole subsidy profile of SPEC 15b, with
+  consent, to characterize customers and evaluate future lines of business. That is a new purpose
+  of the processing, so it needs its own authorization (Decreto 1377 de 2013, art. 5): SPEC 15b
+  records consent per purpose and version (`consent_records`) so it can be asked for later without
+  reinterpreting earlier consents. Sensitive data can never be a condition of the service; its
+  commercial use should be a separate, optional consent and, where possible, aggregated or
+  anonymized. If Sobreplano becomes a company with total assets above 100,000 UVT, its databases
+  must be registered in the SIC's Registro Nacional de Bases de Datos (Decreto 090 de 2018).
 
 ## Strip Unicode direction characters from advisor answers
 

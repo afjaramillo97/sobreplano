@@ -140,7 +140,8 @@ Un commit por paso, en inglés.
    - Commit `feat:`.
 3. **Esquema.** Migración `0011_regulations`:
    - `create extension if not exists vector` en el esquema `extensions`;
-   - las tablas `legal_documents`, `legal_passages` (única por `document_id`, `heading` y `version`) y `minimum_wages` (`year` como llave, `amount_cop`, `decree`, `source_url`);
+   - las tablas `legal_documents`, `legal_passages` (única por `document_id`, `heading`, `version` y `part`: una versión larga se guarda en partes, paso 4) y `minimum_wages` (`year` como llave, `amount_cop`, `decree`, `source_url`);
+   - `'embedding'` entre las funciones de `llm_usage`, para registrar modelo y tokens de cada llamada de embeddings (constitución, principio 5);
    - la función `IMMUTABLE` para `unaccent`, la columna `tsv` con su índice GIN y `embedding vector(1536)`;
    - RLS sin políticas en las tres tablas y `test_supabase_api_closed.py` con ellas;
    - `alembic check` sin diferencias.
@@ -150,7 +151,7 @@ Un commit por paso, en inglés.
    - Descarga cada fuente oficial con `httpx` (user-agent de Sobreplano, `robots.txt`, 2 s entre peticiones) y guarda su `source_sha256`. Para `minvivienda.gov.co` y `funcionpublica.gov.co`, que envían la cadena TLS incompleta, el cliente suma a certifi los dos certificados intermedios públicos que faltan, guardados en el repo; nunca desactiva la verificación.
    - **El texto de cada versión sale de una transcripción revisada** en `corpus/texts/`, cotejada a mano con la fuente oficial: varios PDF oficiales son escaneos con OCR defectuoso (0583 y 0775 de 2025, la Circular SIC) y el proyecto del tope VIS es un `.doc`. La ingesta extrae el texto de la fuente (PDF o HTML) solo para comprobar que las palabras de la transcripción aparecen en ella, y falla si no.
    - Las transcripciones ya van por artículo. Si un artículo pasa de unos 400 tokens, lo parte por párrafos, con una oración de solapamiento. Las fichas se trocean por encabezado.
-   - Valida cada pasaje con el validador de textos del SPEC 10.
+   - Valida cada pasaje con `validate_passage`: las reglas del validador de textos del SPEC 10 (sin marcado, enlaces ni correos), pero con frases de inyección en lugar de palabras sueltas y con saltos de línea, porque las normas dicen "sistema" e "instrucciones" (decidido en el paso 4).
    - **Por defecto corre en seco** e imprime, por documento, los pasajes nuevos, los que cambian y los que reciben `valid_to`. Con `--apply` calcula los embeddings solo de lo que cambió y escribe. Es idempotente por `source_sha256` y `text_sha256`.
    - `--check`: informa las fuentes cuyo hash cambió y los documentos con `review_by` vencido, sin escribir nada.
    - La extracción de PDF va en un grupo de dependencias `ingest`, fuera de las imágenes de Lambda.

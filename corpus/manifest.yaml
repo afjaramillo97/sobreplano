@@ -1,0 +1,282 @@
+# Regulations corpus (SPEC 15a): the documents the advisor may answer from.
+#
+# Each official document lists only the articles that enter, one entry per
+# version. A version's text comes from the norm that wrote it (`amended_by`,
+# with its own `source_url`); the previous version gets `valid_to`.
+# Fichas are our own text in corpus/fichas/, with their metadata in front matter.
+# Amounts are always in SMMLV: pesos come from minimum_wages at answer time.
+#
+# Verified by hand on `consulted_on`; see docs/regulations.md for the evidence,
+# the open points and what changed from the spec's initial list.
+
+consulted_on: 2026-12-08
+
+minimum_wages:
+  - year: 2024
+    amount_cop: 1300000
+    decree: Decreto 2292 de 2023
+    source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=227530
+  - year: 2025
+    amount_cop: 1423500
+    decree: Decreto 1572 de 2024
+    source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=257156
+  - year: 2026
+    amount_cop: 1750905
+    # Suspended by the Consejo de Estado on 2026-02-12, replaced meanwhile by the
+    # transitory Decreto 0159 de 2026 (same amount), suspension revoked in July 2026.
+    decree: Decreto 1469 de 2025
+    source_url: https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=191925
+
+documents:
+  # --- VIS and VIP caps -------------------------------------------------------
+  - slug: ley-2294-2023
+    kind: law
+    title: Ley 2294 de 2023, Plan Nacional de Desarrollo 2022-2026
+    number: "2294"
+    issuer: Congreso de la República
+    issued_on: 2023-05-19
+    status: in_force
+    source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=209510
+    format: html
+    # The 2026-2030 development plan may replace article 293 once Congress passes it.
+    review_by: 2027-06-30
+    passages:
+      - heading: Artículo 293
+        versions:
+          - version: 1
+            valid_from: 2023-05-19
+
+  - slug: decreto-1077-2015
+    kind: decree
+    title: Decreto 1077 de 2015, Único Reglamentario del Sector Vivienda, Ciudad y Territorio
+    number: "1077"
+    issuer: Presidencia de la República, Ministerio de Vivienda, Ciudad y Territorio
+    issued_on: 2015-05-26
+    status: in_force
+    # Función Pública's compiled text does not include the 2025 changes
+    # (0583, 0584, 0775): every version below takes its text from its own decree.
+    source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=77216
+    format: html
+    review_by: 2027-03-31
+    passages:
+      - heading: Artículo 2.1.9.1
+        # Municipalities with the 150 SMMLV VIS cap (Medellín and its area).
+        versions:
+          - version: 1
+            valid_from: 2022-08-05
+            valid_to: 2025-05-30
+            amended_by: Decreto 1607 de 2022, art. 1
+            source_url: https://minvivienda.gov.co/sites/default/files/normativa/decreto-1607-del-05-de-agosto-de-2022.pdf
+            format: pdf
+          - version: 2
+            valid_from: 2025-05-30
+            amended_by: Decreto 0584 de 2025, art. 1
+            source_url: https://minvivienda.gov.co/sites/default/files/normativa/0584_2025.pdf
+            format: pdf
+      - heading: Artículo 2.1.11.1
+        # Share of the price a loan may finance and the 40 % first-payment cap.
+        versions:
+          - version: 1
+            valid_from: 2021-03-09
+            valid_to: 2025-05-30
+            amended_by: Decreto 257 de 2021
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-257-del-9-de-marzo-de-2021.pdf
+            format: pdf
+          - version: 2
+            valid_from: 2025-05-30
+            amended_by: Decreto 0583 de 2025, art. 1
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/0583_2025.pdf
+            format: pdf
+      - heading: Artículo 2.1.1.1.1.1.8, numeral 2
+        # Caja subsidy caps by household income, in SMMLV.
+        versions:
+          - version: 1
+            valid_from: 2019-08-26
+            valid_to: 2025-07-08
+            amended_by: Decreto 1533 de 2019
+            source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=99716
+            format: html
+          - version: 2
+            valid_from: 2025-07-08
+            amended_by: Decreto 0775 de 2025, art. 3
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
+            format: pdf
+      - heading: Artículo 2.1.1.4.1.2.1
+        # Mi Casa Ya subsidy amount by SISBÉN IV group.
+        versions:
+          - version: 1
+            valid_from: 2023-04-04
+            valid_to: 2025-07-08
+            amended_by: Decreto 490 de 2023, art. 1
+            source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=205943
+            format: html
+          - version: 2
+            valid_from: 2025-07-08
+            amended_by: Decreto 0775 de 2025, art. 8
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
+            format: pdf
+      - heading: Artículo 2.1.1.4.1.3.1
+        # Mi Casa Ya beneficiaries and their priority groups.
+        versions:
+          - version: 1
+            valid_from: 2023-04-04
+            valid_to: 2025-07-08
+            amended_by: Decreto 490 de 2023, art. 3
+            source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=205943
+            format: html
+          - version: 2
+            valid_from: 2025-07-08
+            amended_by: Decreto 0775 de 2025
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
+            format: pdf
+      - heading: Artículo 2.1.1.4.1.4.2
+        # Maximum value of a home bought with Mi Casa Ya.
+        versions:
+          - version: 1
+            valid_from: 2023-04-04
+            valid_to: 2025-07-08
+            amended_by: Decreto 490 de 2023, art. 5
+            source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=205943
+            format: html
+          - version: 2
+            valid_from: 2025-07-08
+            amended_by: Decreto 0775 de 2025, art. 15
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
+            format: pdf
+      - heading: Artículo 2.1.1.4.2.3
+        # The interest-rate coverage depends on available coverages at disbursement.
+        versions:
+          - version: 1
+            valid_from: 2025-07-08
+            amended_by: Decreto 0775 de 2025
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
+            format: pdf
+
+  # --- Mi Casa Ya: suspension and closing --------------------------------------
+  - slug: circular-fonvivienda-0012-2024
+    kind: circular
+    title: Circular 0012 de 2024 de Fonvivienda, cobertura de tasa y preasignaciones de Mi Casa Ya
+    number: "0012"
+    issuer: Fondo Nacional de Vivienda (Fonvivienda)
+    issued_on: 2024-12-16
+    status: in_force
+    source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/circular-0012-16-12-2024.pdf
+    format: pdf
+    review_by: 2027-03-31
+    passages:
+      - heading: Numeral 1
+        versions: [{version: 1, valid_from: 2024-12-16}]
+      - heading: Numeral 2
+        versions: [{version: 1, valid_from: 2024-12-16}]
+      - heading: Numeral 3
+        versions: [{version: 1, valid_from: 2024-12-16}]
+
+  - slug: circular-fonvivienda-0005-2026
+    kind: circular
+    title: Circular 0005 de 2026 de Fonvivienda, cierre de la plataforma de preasignación de 2026
+    number: "0005"
+    issuer: Fondo Nacional de Vivienda (Fonvivienda)
+    issued_on: 2026-08-25
+    status: in_force
+    source_url: https://minvivienda.gov.co/sites/default/files/normativa/circular-0005-2026.pdf
+    format: pdf
+    review_by: 2027-01-31
+    passages:
+      - heading: Numeral 1
+        versions: [{version: 1, valid_from: 2026-08-25}]
+      - heading: Numeral 3
+        versions: [{version: 1, valid_from: 2026-08-25}]
+      - heading: Numeral 4
+        versions: [{version: 1, valid_from: 2026-08-25}]
+
+  # --- VIS cap draft of January 2026 (not issued) -----------------------------
+  - slug: proyecto-decreto-tope-vis-2026
+    kind: draft
+    title: Proyecto de decreto del tope general de la VIS (135 SMMLV) y del precio en pesos
+    issuer: Ministerio de Vivienda, Ciudad y Territorio
+    issued_on: 2026-01-09
+    status: draft
+    source_url: https://www.minvivienda.gov.co/system/files/consultasp/decreto-tope-general-valor-vis-9-01-2026-limpio-5-pm-8-articulos.doc
+    format: doc
+    review_by: 2027-01-31
+    passages:
+      - heading: Artículo 1
+        versions: [{version: 1, valid_from: 2026-01-09}]
+      - heading: Artículo 2
+        versions: [{version: 1, valid_from: 2026-01-09}]
+      - heading: Artículo 7
+        versions: [{version: 1, valid_from: 2026-01-09}]
+
+  # --- Buying off-plan: finance and protection ---------------------------------
+  - slug: ley-546-1999
+    kind: law
+    title: Ley 546 de 1999, sistema especializado de financiación de vivienda
+    number: "546"
+    issuer: Congreso de la República
+    issued_on: 1999-12-23
+    status: in_force
+    source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=180
+    format: html
+    review_by: 2027-12-31
+    passages:
+      - heading: Artículo 3
+        versions: [{version: 1, valid_from: 1999-12-23}]
+      - heading: Artículo 17
+        versions: [{version: 1, valid_from: 1999-12-23}]
+      - heading: Artículo 21
+        versions: [{version: 1, valid_from: 1999-12-23}]
+
+  - slug: ley-1796-2016
+    kind: law
+    title: Ley 1796 de 2016, vivienda segura
+    number: "1796"
+    issuer: Congreso de la República
+    issued_on: 2016-07-13
+    status: in_force
+    source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=78234
+    format: html
+    review_by: 2027-12-31
+    passages:
+      - heading: Artículo 6
+        versions: [{version: 1, valid_from: 2016-07-13}]
+      - heading: Artículo 8
+        versions: [{version: 1, valid_from: 2016-07-13}]
+      - heading: Artículo 9
+        versions: [{version: 1, valid_from: 2016-07-13}]
+
+  - slug: circular-externa-sic-004-2024
+    kind: circular
+    title: Circular Externa 004 de 2024 de la SIC, publicidad y venta de proyectos de vivienda
+    number: "004"
+    issuer: Superintendencia de Industria y Comercio
+    issued_on: 2024-11-12
+    status: in_force
+    source_url: https://sedeelectronica.sic.gov.co/sites/default/files/normativa/Circular%20Externa%20No.%20004%20del%2012%20de%20noviembre%20de%202024%20%281%29.pdf
+    format: pdf
+    review_by: 2027-06-30
+    passages:
+      # In force three months after its publication in the Diario Oficial.
+      - heading: Numeral 2.16.1
+        versions: [{version: 1, valid_from: 2025-02-12}]
+      - heading: Numeral 2.16.2
+        versions: [{version: 1, valid_from: 2025-02-12}]
+
+  # --- Own fichas (corpus/fichas/*.md) ------------------------------------------
+  - slug: ficha-que-es-vis-y-vip
+    kind: ficha
+    path: corpus/fichas/que-es-vis-y-vip.md
+  - slug: ficha-subsidio-cajas-antioquia
+    kind: ficha
+    path: corpus/fichas/subsidio-cajas-antioquia.md
+  - slug: ficha-credito-vivienda-fna
+    kind: ficha
+    path: corpus/fichas/credito-vivienda-fna.md
+  - slug: ficha-cesantias-vivienda
+    kind: ficha
+    path: corpus/fichas/cesantias-vivienda.md
+  - slug: ficha-condiciones-especiales
+    kind: ficha
+    path: corpus/fichas/condiciones-especiales.md
+  - slug: ficha-mi-casa-milagro
+    kind: announcement
+    path: corpus/fichas/mi-casa-milagro.md

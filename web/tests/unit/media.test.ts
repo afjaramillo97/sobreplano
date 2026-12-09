@@ -3,6 +3,7 @@ import {
   cardUrl,
   imageSrcSet,
   imgSrcDirective,
+  loopbackOrigin,
   mediaHostsFrom,
   preconnectOrigins,
   referralUrl,
@@ -45,9 +46,23 @@ describe("safeMediaUrl", () => {
     expect(safeMediaUrl("http://127.0.0.1:8000/a.webp", CAPITAL, TEST_ORIGIN)).toBeNull();
   });
 
-  it("refuses the local test server in a production build", () => {
-    // MEDIA_TEST_ORIGIN is unset in the unit tests, as in production.
-    expect(safeMediaUrl(`${TEST_ORIGIN}/portada.webp`, CAPITAL)).toBeNull();
+  // Not through MEDIA_TEST_ORIGIN itself: CI sets PUBLIC_MEDIA_TEST_ORIGIN for the whole job.
+  it("a production build, without PUBLIC_MEDIA_TEST_ORIGIN, has no test server", () => {
+    expect(loopbackOrigin(undefined)).toBeNull();
+    expect(loopbackOrigin("")).toBeNull();
+  });
+
+  it.each([
+    ["https", "https://127.0.0.1:4410"],
+    ["another host", "http://localhost:4410"],
+    ["a public host", "http://cdn.example.com"],
+    ["not a URL", "127.0.0.1:4410"],
+  ])("the test server must be http on 127.0.0.1, not %s", (_, value) => {
+    expect(loopbackOrigin(value)).toBeNull();
+  });
+
+  it("the test server is the named origin, without its path", () => {
+    expect(loopbackOrigin("http://127.0.0.1:4410/")).toBe(TEST_ORIGIN);
   });
 });
 

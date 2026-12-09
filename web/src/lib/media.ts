@@ -152,7 +152,8 @@ function parse(url: string): URL | null {
 }
 
 /** The origin of an http loopback address, or null: anything else is never a test server. */
-function loopbackOrigin(value: string | undefined): string | null {
+/** The origin PUBLIC_MEDIA_TEST_ORIGIN names, if it is http on 127.0.0.1; null otherwise or unset. */
+export function loopbackOrigin(value: string | undefined): string | null {
   if (!value) return null;
   const parsed = parse(value);
   return parsed !== null && parsed.protocol === "http:" && parsed.hostname === "127.0.0.1" ? parsed.origin : null;

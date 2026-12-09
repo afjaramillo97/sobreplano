@@ -293,3 +293,20 @@ def passage_key(passage: PassageVersion) -> PassageKey:
 def embedding_input(document: LegalDocument, passage: PassageVersion) -> str:
     """The text that is embedded for a passage: document title and heading give it context."""
     return f"{document.title}. {passage.heading}\n\n{passage.text}"
+
+
+class SearchMode(StrEnum):
+    """How the corpus is searched; the three variants SPEC 15a compares."""
+
+    CONTEXT = "context"  # every ficha in force, whatever the question
+    VECTOR = "vector"
+    HYBRID = "hybrid"  # vectors and full text, fused by reciprocal rank
+
+
+@dataclass(frozen=True)
+class RetrievedPassage:
+    """A passage found for a question, with its document and its fused score."""
+
+    document: LegalDocument
+    passage: PassageVersion
+    score: float

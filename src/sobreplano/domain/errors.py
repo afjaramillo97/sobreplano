@@ -27,6 +27,10 @@ class EmbeddingError(Exception):
     """Raised when texts cannot be embedded: no API key, the provider fails or a size mismatch."""
 
 
+class RegulationSearchError(Exception):
+    """Raised when the corpus cannot answer a search: its vectors come from another model."""
+
+
 class SourceCheckError(Exception):
     """Raised when a corpus text does not match its official source or fails validation."""
 

@@ -10,7 +10,6 @@ const ONE = "/proyectos/parque-central-sabaneta/";
 const TWO = "/proyectos/torres-del-ancon/";
 const FOUR = "/proyectos/altos-de-niquia/";
 const BROKEN = "/proyectos/distrito-laureles/";
-const IMAGE_HOST = "http://127.0.0.1:4410/**";
 const GOOGLE = /youtube|ytimg|googlevideo|doubleclick/;
 
 /** The boxes of the collage's visible cells, in order. */

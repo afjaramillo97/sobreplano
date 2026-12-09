@@ -82,6 +82,7 @@ export const PAGES = {
   projectWithMap: "/proyectos/mirador-de-los-guaduales/",
   projectWithoutMap: "/proyectos/bosque-de-ditaires/",
   terms: "/terminos/",
+  developers: "/constructoras/",
   advisor: "/asesor/",
   calculator: "/calculadora/",
   // Three projects: one without private area, one without built area, one with both.

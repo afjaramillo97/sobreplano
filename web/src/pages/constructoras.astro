@@ -1,0 +1,77 @@
+---
+// For developers (SPEC 14): what Sobreplano reads, that their images load from their own site and
+// are never copied, and how to have them taken down within 48 hours.
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+const CONTACT = "contacto@viviendasobreplano.com";
+const linkClass = "font-bold text-action-soft-text underline underline-offset-4 hover:text-action";
+---
+
+<BaseLayout
+  title="Para constructoras"
+  description="Cómo Sobreplano muestra los proyectos de las constructoras: lee sus fichas una vez al día, las cita y las enlaza, y carga sus imágenes desde su sitio sin copiarlas."
+>
+  <article class="page max-w-3xl py-12 lg:py-20">
+    <h1 class="text-h1 text-text-primary">Para constructoras</h1>
+    <p class="mt-4 text-body-lg text-text-secondary">
+      Sobreplano es una vitrina de tus proyectos: quien busca vivienda sobre plano en el Valle de
+      Aburrá los encuentra aquí y llega a tu sitio para conocerlos y comprar.
+    </p>
+
+    <section aria-labelledby="que-hacemos" class="mt-12">
+      <h2 id="que-hacemos" class="text-h3 text-text-primary">Qué hacemos</h2>
+      <ul class="mt-4 flex list-disc flex-col gap-3 pl-6 text-body text-text-secondary">
+        <li>
+          Leemos una vez al día las fichas públicas de tus proyectos, con un user-agent que nos
+          identifica (<code class="rounded-sm bg-bg-subtle px-1">SobreplanoBot</code>) y respetando
+          tu <code class="rounded-sm bg-bg-subtle px-1">robots.txt</code>.
+        </li>
+        <li>
+          Guardamos el precio desde, las áreas y la ubicación, y con ellos el histórico de precios
+          de cada proyecto.
+        </li>
+        <li>
+          Cada ficha dice que la información es tuya y enlaza a la ficha del proyecto en tu sitio.
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="tus-imagenes" class="mt-12">
+      <h2 id="tus-imagenes" class="text-h3 text-text-primary">Tus imágenes nunca se copian</h2>
+      <ul class="mt-4 flex list-disc flex-col gap-3 pl-6 text-body text-text-secondary">
+        <li>
+          Solo guardamos la dirección de cada imagen. El navegador de quien visita la ficha la pide
+          a tu servidor: no la descargamos, no la guardamos y no la transformamos.
+        </li>
+        <li>
+          Si cambias o quitas una imagen de tu sitio, cambia o desaparece también aquí.
+        </li>
+        <li>
+          Junto a las imágenes van tu nombre, un enlace a tu sitio y la leyenda de que son imágenes
+          de referencia publicadas por ti.
+        </li>
+        <li>
+          Los recorridos virtuales se abren en tu sitio, y los videos usan el reproductor de
+          YouTube, que solo se carga cuando la persona hace clic.
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="retiro" class="mt-12">
+      <h2 id="retiro" class="text-h3 text-text-primary">Cómo pedir el retiro</h2>
+      <p class="mt-4 text-body text-text-secondary">
+        Escribe a <a href={`mailto:${CONTACT}`} class={linkClass}>{CONTACT}</a> con el nombre de
+        tu constructora. En menos de 48 horas dejamos de mostrar sus imágenes, recorridos y videos.
+        También puedes escribir para corregir un dato.
+      </p>
+    </section>
+
+    <section aria-labelledby="pronto" class="mt-12">
+      <h2 id="pronto" class="text-h3 text-text-primary">Pronto, una vitrina mejor</h2>
+      <p class="mt-4 text-body text-text-secondary">
+        Estamos preparando una forma de mostrar mejor tus proyectos con tu autorización. Si te
+        interesa, escríbenos al mismo correo.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

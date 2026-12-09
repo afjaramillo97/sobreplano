@@ -12,6 +12,7 @@ dependencies = [
     "geoalchemy2>=0.20.0",
     "httpx>=0.28.1",
     "openai>=3.41.0",
+    "pgvector>=0.5.1",
     "psycopg[binary]>=3.3.6",
     "pydantic>=2.14.1",
     "pydantic-settings>=2.16.2",

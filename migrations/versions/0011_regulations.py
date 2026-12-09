@@ -28,6 +28,7 @@ PASSAGE_TSV = (
 def upgrade() -> None:
     """Apply this revision.
 
+    A version longer than about 400 tokens is stored in parts, hence `part` in the key.
     unaccent is STABLE, so a generated column cannot call it: the IMMUTABLE wrapper pins the
     dictionary by name. Exact vector search needs no index at ~1,000 passages (SPEC 15a).
     """
@@ -121,6 +122,7 @@ def upgrade() -> None:
         sa.Column("document_id", sa.Uuid(), nullable=False),
         sa.Column("heading", sa.Text(), nullable=False),
         sa.Column("version", sa.SmallInteger(), nullable=False),
+        sa.Column("part", sa.SmallInteger(), nullable=False),
         sa.Column("text", sa.Text(), nullable=False),
         sa.Column("valid_from", sa.Date(), nullable=False),
         sa.Column("valid_to", sa.Date(), nullable=True),
@@ -155,6 +157,7 @@ def upgrade() -> None:
             "valid_to IS NULL OR valid_to > valid_from", name=op.f("ck_legal_passages_valid_range")
         ),
         sa.CheckConstraint("version >= 1", name=op.f("ck_legal_passages_version_positive")),
+        sa.CheckConstraint("part >= 1", name=op.f("ck_legal_passages_part_positive")),
         sa.ForeignKeyConstraint(
             ["document_id"],
             ["legal_documents.id"],
@@ -167,7 +170,8 @@ def upgrade() -> None:
             "document_id",
             "heading",
             "version",
-            name=op.f("uq_legal_passages_document_id_heading_version"),
+            "part",
+            name=op.f("uq_legal_passages_document_id_heading_version_part"),
         ),
     )
     op.create_index("ix_legal_passages_tsv", "legal_passages", ["tsv"], postgresql_using="gin")
@@ -196,6 +200,11 @@ def upgrade() -> None:
         sa.CheckConstraint("year BETWEEN 2000 AND 2100", name=op.f("ck_minimum_wages_year_range")),
         sa.PrimaryKeyConstraint("year", name=op.f("pk_minimum_wages")),
     )
+    # Embedding calls are recorded like the advisor's (constitution, principle 5).
+    op.drop_constraint(op.f("ck_llm_usage_feature_known"), "llm_usage", type_="check")
+    op.create_check_constraint(
+        op.f("ck_llm_usage_feature_known"), "llm_usage", "feature IN ('advisor', 'embedding')"
+    )
     # Same rule as 0009: RLS on with no policies, and no grant to the Supabase API roles.
     for table in NEW_TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
@@ -207,6 +216,11 @@ def downgrade() -> None:
 
     The vector and unaccent extensions stay: dropping them is not needed to undo the tables.
     """
+    op.execute("DELETE FROM llm_usage WHERE feature = 'embedding'")
+    op.drop_constraint(op.f("ck_llm_usage_feature_known"), "llm_usage", type_="check")
+    op.create_check_constraint(
+        op.f("ck_llm_usage_feature_known"), "llm_usage", "feature IN ('advisor')"
+    )
     op.drop_table("minimum_wages")
     op.drop_index("ix_legal_passages_tsv", table_name="legal_passages", postgresql_using="gin")
     op.drop_table("legal_passages")

@@ -1,0 +1,36 @@
+# Test corpus: one decree with an article in two versions, and one ficha.
+consulted_on: 2026-12-08
+
+minimum_wages:
+  - year: 2025
+    amount_cop: 1423500
+    decree: Decreto 1572 de 2024
+    source_url: https://example.gov.co/decreto-1572-2024
+
+documents:
+  - slug: decreto-prueba-2025
+    kind: decree
+    title: Decreto 9999 de 2025, condiciones de prueba de los créditos de vivienda
+    number: "9999"
+    issuer: Ministerio de Prueba
+    issued_on: 2025-01-02
+    status: in_force
+    source_url: https://example.gov.co/decreto-prueba.pdf
+    format: pdf
+    review_by: 2027-01-31
+    passages:
+      - heading: Artículo de prueba
+        versions:
+          - version: 1
+            valid_from: 2021-03-09
+            valid_to: 2025-01-03
+            amended_by: Decreto 257 de 2021
+            source_url: https://example.gov.co/decreto-257.html
+            format: html
+          - version: 2
+            valid_from: 2025-01-03
+            amended_by: Decreto 9999 de 2025, art. 1
+
+  - slug: ficha-prueba
+    kind: ficha
+    path: corpus/fichas/ficha-prueba.md

@@ -88,30 +88,25 @@ documents:
             source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/0583_2025.pdf
             format: pdf
       - heading: Artículo 2.1.1.1.1.1.8, numeral 2
-        # Caja subsidy caps by household income, in SMMLV.
+        # Caja subsidy caps by household income, in SMMLV. Decreto 0775 de 2025, art. 3,
+        # restated the article with this numeral unchanged, so it is one version.
         versions:
           - version: 1
             valid_from: 2019-08-26
-            valid_to: 2025-07-08
             amended_by: Decreto 1533 de 2019
             source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=99716
             format: html
-          - version: 2
-            valid_from: 2025-07-08
-            amended_by: Decreto 0775 de 2025, art. 3
-            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
-            format: pdf
       - heading: Artículo 2.1.1.4.1.2.1
         # Mi Casa Ya subsidy amount by SISBÉN IV group.
         versions:
           - version: 1
             valid_from: 2023-04-04
-            valid_to: 2025-07-08
+            valid_to: 2025-07-09
             amended_by: Decreto 490 de 2023, art. 1
-            source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=205943
-            format: html
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0490_2023.pdf
+            format: pdf
           - version: 2
-            valid_from: 2025-07-08
+            valid_from: 2025-07-09
             amended_by: Decreto 0775 de 2025, art. 8
             source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
             format: pdf
@@ -120,12 +115,12 @@ documents:
         versions:
           - version: 1
             valid_from: 2023-04-04
-            valid_to: 2025-07-08
+            valid_to: 2025-07-09
             amended_by: Decreto 490 de 2023, art. 3
-            source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=205943
-            format: html
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0490_2023.pdf
+            format: pdf
           - version: 2
-            valid_from: 2025-07-08
+            valid_from: 2025-07-09
             amended_by: Decreto 0775 de 2025
             source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
             format: pdf
@@ -134,12 +129,12 @@ documents:
         versions:
           - version: 1
             valid_from: 2023-04-04
-            valid_to: 2025-07-08
+            valid_to: 2025-07-09
             amended_by: Decreto 490 de 2023, art. 5
-            source_url: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=205943
-            format: html
+            source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0490_2023.pdf
+            format: pdf
           - version: 2
-            valid_from: 2025-07-08
+            valid_from: 2025-07-09
             amended_by: Decreto 0775 de 2025, art. 15
             source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
             format: pdf
@@ -147,7 +142,7 @@ documents:
         # The interest-rate coverage depends on available coverages at disbursement.
         versions:
           - version: 1
-            valid_from: 2025-07-08
+            valid_from: 2025-07-09
             amended_by: Decreto 0775 de 2025
             source_url: https://www.minvivienda.gov.co/sites/default/files/normativa/decreto-0775-del-07-de-julio-de-2025.pdf
             format: pdf
@@ -219,10 +214,11 @@ documents:
     format: html
     review_by: 2027-12-31
     passages:
-      - heading: Artículo 3
-        versions: [{version: 1, valid_from: 1999-12-23}]
+      # Article 3 (UVR) is left out: part of it was struck down (C-955 de 2000) and the
+      # official compilation does not mark which.
       - heading: Artículo 17
-        versions: [{version: 1, valid_from: 1999-12-23}]
+        # Numeral 3 as modified by Ley 2079 de 2021, art. 9 (2021-01-14).
+        versions: [{version: 1, valid_from: 2021-01-14, amended_by: "Ley 2079 de 2021, art. 9"}]
       - heading: Artículo 21
         versions: [{version: 1, valid_from: 1999-12-23}]
 

@@ -1,5 +1,6 @@
 """Polite HTTP fetcher: project user-agent, robots.txt, a pause between requests, one client."""
 
+import ssl
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -11,7 +12,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 from sobreplano.domain.errors import FetchError
-from sobreplano.domain.scraping import FetchedPage
+from sobreplano.domain.scraping import FetchedFile, FetchedPage
 
 USER_AGENT = "SobreplanoBot/0.1 (+https://github.com/afjaramillo97/sobreplano)"
 DELAY_SECONDS = 2.0
@@ -32,10 +33,13 @@ class HttpFetcher:
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
+        verify: ssl.SSLContext | None = None,
     ) -> None:
         # transport, sleep and monotonic are injectable so tests neither hit the network nor wait.
+        # verify replaces the default trust store (the regulations ingestion adds intermediates).
         self._client = httpx.Client(
             transport=transport,
+            verify=verify if verify is not None else True,
             headers={"User-Agent": USER_AGENT},
             follow_redirects=True,
             max_redirects=MAX_REDIRECTS,
@@ -65,6 +69,26 @@ class HttpFetcher:
             url=final_url,
             status=response.status_code,
             html=response.text,
+            fetched_at=datetime.now(UTC),
+        )
+
+    def fetch_file(self, url: str) -> FetchedFile:
+        """GET url and return its bytes, under the same rules as fetch.
+
+        Raises:
+            FetchError: as fetch.
+        """
+        self._ensure_allowed(url)
+        response = self._get(url)
+        final_url = str(response.url)
+        if final_url != url:
+            self._ensure_allowed(final_url)
+        content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
+        return FetchedFile(
+            url=final_url,
+            status=response.status_code,
+            content=response.content,
+            content_type=content_type,
             fetched_at=datetime.now(UTC),
         )
 

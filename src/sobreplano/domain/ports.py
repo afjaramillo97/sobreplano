@@ -1,6 +1,7 @@
 """Ports: the repository interfaces that infrastructure implements."""
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
@@ -18,6 +19,13 @@ from sobreplano.domain.listings import (
 from sobreplano.domain.media import ProjectMedia
 from sobreplano.domain.pricing import PriceObservation
 from sobreplano.domain.rate_limit import ClientUsage, WindowCounts
+from sobreplano.domain.regulations import (
+    LegalDocument,
+    MinimumWage,
+    PassageKey,
+    PassageVersion,
+    StoredDocument,
+)
 from sobreplano.domain.scraping import (
     ExtractionResult,
     FetchedPage,
@@ -182,3 +190,40 @@ class RateLimitRepository(Protocol):
     def usage_since(self, since: datetime) -> list[ClientUsage]:
         """Each client's usage per group in the windows started at or after since."""
         ...
+
+
+@dataclass(frozen=True)
+class EmbeddingBatch:
+    """Vectors for a list of texts, in the same order, and the call that made them."""
+
+    vectors: list[list[float]]
+    call: LlmCall
+
+
+class Embedder(Protocol):
+    """Turns texts into vectors with one model (SPEC 15a)."""
+
+    @property
+    def model(self) -> str: ...  # "provider:model", stored next to every vector
+    def embed(self, texts: Sequence[str]) -> EmbeddingBatch: ...  # EmbeddingError
+
+
+class RegulationCorpusRepository(Protocol):
+    """Storage for the regulations corpus and the minimum wages. Flushes, never commits."""
+
+    def stored_documents(self) -> dict[str, StoredDocument]: ...  # by slug
+    def stored_wages(self) -> dict[int, MinimumWage]: ...  # by year
+    def save_document(
+        self, document: LegalDocument, source_sha256: str | None, retrieved_on: date | None
+    ) -> None: ...  # insert or update by slug
+    def delete_document(self, slug: str) -> None: ...  # with its passages
+    def save_passage(
+        self,
+        document_slug: str,
+        passage: PassageVersion,
+        text_sha256: str,
+        embedding: list[float] | None,  # None keeps the stored vector: only dates changed
+        embedding_model: str,
+    ) -> None: ...  # insert or update by (document, heading, version, part)
+    def delete_passage(self, document_slug: str, key: PassageKey) -> None: ...
+    def save_wage(self, wage: MinimumWage) -> None: ...  # insert or update by year

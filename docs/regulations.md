@@ -1,6 +1,6 @@
 # Regulations corpus
 
-The advisor answers questions about VIS and VIP caps, housing subsidies, credit and buyer protection only from this corpus (SPEC 15a). The list lives in [`corpus/manifest.yaml`](../corpus/manifest.yaml); our own explanations live in [`corpus/fichas/`](../corpus/fichas/). This page records where every text comes from, how it was verified, and what is still open.
+The advisor answers questions about VIS and VIP caps, housing subsidies, credit and buyer protection only from this corpus (SPEC 15a). The list lives in [`corpus/manifest.yaml`](../corpus/manifest.yaml), the text of every official passage version in [`corpus/texts/`](../corpus/texts/) and our own explanations in [`corpus/fichas/`](../corpus/fichas/). This page records where every text comes from, how it was verified, and what is still open.
 
 Everything below was checked by hand on **2026-12-08**.
 
@@ -20,7 +20,7 @@ Everything below was checked by hand on **2026-12-08**.
 | `circular-fonvivienda-0012-2024` | Coverage quotas exhausted; VIP pre-assignment closed; new Mi Casa Ya applications suspended | in force | [MinVivienda](https://www.minvivienda.gov.co/sites/default/files/normativa/circular-0012-16-12-2024.pdf) |
 | `circular-fonvivienda-0005-2026` | Last dates for the 2026 pre-assigned households (15 Oct, 22 Oct, 23 Nov 2026) | in force, its dates have passed | [MinVivienda](https://minvivienda.gov.co/sites/default/files/normativa/circular-0005-2026.pdf) |
 | `proyecto-decreto-tope-vis-2026` | Draft: 135 SMMLV nationwide, price fixed in pesos from the reservation, repeal of the 150 SMMLV lists | draft, not issued | [MinVivienda (.doc)](https://www.minvivienda.gov.co/system/files/consultasp/decreto-tope-general-valor-vis-9-01-2026-limpio-5-pm-8-articulos.doc) |
-| `ley-546-1999` | Arts. 3 (UVR), 17 (loan conditions, prepayment without penalty), 21 (duty to inform) | in force | [Función Pública](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=180) |
+| `ley-546-1999` | Arts. 17 (loan conditions, prepayment without penalty; numeral 3 as modified by Ley 2079 de 2021) and 21 (duty to inform). Art. 3 (UVR) is out: part of it was struck down (C-955 de 2000) and the compilation does not mark which | in force | [Función Pública](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=180) |
 | `ley-1796-2016` | Arts. 6 (occupancy certificate), 8 and 9 (cover for the buyer's patrimonial damages) | in force | [Función Pública](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=78234) |
 | `circular-externa-sic-004-2024` | Num. 2.16.1 and 2.16.2: what housing advertising and sales must disclose; price in pesos | in force since 2025-02-12 | [SIC](https://sedeelectronica.sic.gov.co/sites/default/files/normativa/Circular%20Externa%20No.%20004%20del%2012%20de%20noviembre%20de%202024%20%281%29.pdf) |
 | 6 fichas | VIS and VIP, caja subsidy, credit and FNA, cesantías, special conditions, Mi Casa Milagro | see each ficha | `corpus/fichas/` |
@@ -35,15 +35,16 @@ Each version takes its text from the decree that wrote it, because Función Púb
 | | 2 | from 2025-05-30 | Decreto 0584 de 2025, art. 1 (same nine municipalities, adds San Andrés rural VIS at 280 SMMLV) |
 | 2.1.11.1 (financing share, first payment) | 1 | 2021-03-09 to 2025-05-29 | Decreto 257 de 2021 (first payment 40 % for VIS, 30 % otherwise) |
 | | 2 | from 2025-05-30 | Decreto 0583 de 2025, art. 1 (40 % for all) |
-| 2.1.1.1.1.1.8, num. 2 (caja subsidy caps) | 1 | 2019-08-26 to 2025-07-07 | Decreto 1533 de 2019 |
-| | 2 | from 2025-07-08 | Decreto 0775 de 2025, art. 3 (same caps: 30 and 20 SMMLV for new homes) |
-| 2.1.1.4.1.2.1 (Mi Casa Ya amount) | 1 | 2023-04-04 to 2025-07-07 | Decreto 490 de 2023, art. 1 |
-| | 2 | from 2025-07-08 | Decreto 0775 de 2025, art. 8 (adds used homes for special groups) |
-| 2.1.1.4.1.3.1 (beneficiaries) | 1 | 2023-04-04 to 2025-07-07 | Decreto 490 de 2023, art. 3 |
-| | 2 | from 2025-07-08 | Decreto 0775 de 2025 |
-| 2.1.1.4.1.4.2 (home value) | 1 | 2023-04-04 to 2025-07-07 | Decreto 490 de 2023, art. 5 |
-| | 2 | from 2025-07-08 | Decreto 0775 de 2025, art. 15 |
-| 2.1.1.4.2.3 (coverage subject to availability) | 1 | from 2025-07-08 | Decreto 0775 de 2025 |
+| 2.1.1.1.1.1.8, num. 2 (caja subsidy caps) | 1 | from 2019-08-26 | Decreto 1533 de 2019; Decreto 0775 de 2025, art. 3, restated it unchanged (30 and 20 SMMLV for new homes) |
+| 2.1.1.4.1.2.1 (Mi Casa Ya amount) | 1 | 2023-04-04 to 2025-07-08 | Decreto 490 de 2023, art. 1 |
+| | 2 | from 2025-07-09 | Decreto 0775 de 2025, art. 8 (adds used homes for special groups) |
+| 2.1.1.4.1.3.1 (beneficiaries) | 1 | 2023-04-04 to 2025-07-08 | Decreto 490 de 2023, art. 3 |
+| | 2 | from 2025-07-09 | Decreto 0775 de 2025, art. 11 (adds parágrafos 3 and 4) |
+| 2.1.1.4.1.4.2 (home value) | 1 | 2023-04-04 to 2025-07-08 | Decreto 490 de 2023, art. 5 |
+| | 2 | from 2025-07-09 | Decreto 0775 de 2025, art. 15 (drops the definition of a new home) |
+| 2.1.1.4.2.3 (coverage subject to availability) | 1 | from 2025-07-09 | Decreto 0775 de 2025, art. 19 |
+
+Decreto 0775 de 2025 was published in Diario Oficial 53.175 on 2025-07-08 and applies from the next day; Decretos 0583 and 0584 de 2025 in Diario Oficial 53.132 on 2025-05-29, also from the next day.
 
 Barbosa was on the 150 SMMLV list of Decreto 1467 de 2019 and left it with Decreto 1607 de 2022; the 2019 version is not in the corpus.
 
@@ -68,12 +69,18 @@ The 2026 decree was suspended by the Consejo de Estado on 2026-02-12. The transi
 - **FRECH coverage:** Resolutions 0695, 0696, 0927 and 0928 de 2026 only adjust the coverages of 2012-2022 cohorts. No new coverage is open; Circular 0012 de 2024 states the Mi Casa Ya coverages ran out. No FRECH resolution enters the corpus.
 - **Ley 546 de 1999 has no leasing article:** leasing habitacional comes from Ley 795 de 2003 and Decreto 2555 de 2010. The corpus covers leasing through article 2.1.11.1 (its paragraph applies the 40 % cap to leasing); Ley 795 is left out.
 
-## Open points before ingestion (step 4)
+## How texts enter (decided in step 4)
 
-1. **Several official PDFs are scans with OCR errors.** Decreto 0583 de 2025 loses whole words, Decreto 0775 de 2025 has damaged article numbers ("21.1.4.1.a3") and a running header on every page, and the SIC circular drops accents. Taking these texts as they come would put broken passages in the corpus.
-2. **Two official hosts send an incomplete TLS chain.** `www.minvivienda.gov.co` does not send the GlobalSign GCC R46 AlphaSSL CA 2025 intermediate, and `www.funcionpublica.gov.co` sends a Sectigo intermediate for a Let's Encrypt certificate. Python's `httpx` fails with `CERTIFICATE_VERIFY_FAILED` on both; curl on macOS completes the chain itself. `sedeelectronica.sic.gov.co` works.
-3. **The VIS draft is a Word 97 `.doc`.** It needs a converter that the ingestion image does not have yet.
-4. **Dates to confirm against the Diario Oficial:** publication of Decreto 0775 de 2025 (it applies from the day after; the manifest assumes 2025-07-08), Decreto 1607 de 2022 (assumed 2022-08-05), Decreto 1533 de 2019 (assumed 2019-08-26) and Decreto 490 de 2023 (assumed 2023-04-04).
+- **Reviewed transcriptions.** Several official PDFs are scans with bad OCR (Decreto 0583 de 2025 loses whole words, Decreto 0775 de 2025 damages article numbers, the SIC circular drops accents), and Función Pública's compiled texts drop words too (its Decreto 490 de 2023 reads "Para todos los el valor la vivienda el establecido…"). So the text of every version is a file in `corpus/texts/<document>/<heading>.v<version>.txt`, transcribed from the cleanest copy available (the Diario Oficial pages hosted by the Rama Judicial, the Alcaldía de Bogotá's compilation, the born-digital PDFs) and reviewed against the official source. Notes of the compilations (vigencias, "Ver…", "Declarado EXEQUIBLE…") and footnotes are left out.
+- **Word check.** The ingestion downloads each official source, keeps its fingerprint and fails if fewer than 90 % of a transcription's words (three letters or more, without accents) appear in its source plus the sources of the article's earlier versions. Two sources cannot be compared and are listed on every dry run, so their transcriptions are reviewed by eye: the ministry's PDF of Decreto 490 de 2023 (a scan without a text layer) and the VIS draft (a Word file).
+- **Passage validation.** `validate_passage` keeps the SPEC 10 rules (no markup, links or e-mails) but matches injection by phrase, because legal text says "sistema" and "instrucciones" plainly.
+- **TLS.** `www.minvivienda.gov.co` does not send the GlobalSign GCC R46 AlphaSSL CA 2025 intermediate, and `www.funcionpublica.gov.co` sends a Sectigo intermediate for a Let's Encrypt certificate. Both public intermediates are in `src/sobreplano/infrastructure/regulations/intermediates.pem` (with their origin, fingerprint and expiry) and are added to certifi for the ingestion only. When a host renews its certificate under another intermediate, the ingestion fails with `CERTIFICATE_VERIFY_FAILED` and the bundle needs that intermediate.
+- **Parts.** A version longer than about 400 tokens is stored in parts (`part` 1, 2, …) cut between paragraphs, each opening with the last sentence of the one before.
+
+## Open points
+
+- **Dates to confirm against the Diario Oficial:** Decreto 1607 de 2022 (assumed 2022-08-05) and Decreto 1533 de 2019 (assumed 2019-08-26); both apply from their publication.
+- **Circular 0016 de 2025** (a call for subsidies in new VIS and VIP projects, modified by Circular 0004 de 2026) is not in the corpus yet.
 
 ## Stack checks
 

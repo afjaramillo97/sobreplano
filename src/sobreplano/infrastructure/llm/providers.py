@@ -56,6 +56,8 @@ MODEL_PRICES_USD_PER_MILLION: dict[str, tuple[float, float]] = {
     "openai:gpt-6.1-sol": (2.00, 10.00),
     # Extraction candidate (SPEC 09); OpenRouter's listed price on 2026-11-13.
     "openrouter:qwen/qwen3.7-flash": (0.03, 0.13),
+    # Regulations corpus and queries (SPEC 15a); developers.openai.com, 2026-12-08.
+    "openai:text-embedding-3-small": (0.02, 0.0),
 }
 
 

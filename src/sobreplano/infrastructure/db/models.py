@@ -211,11 +211,12 @@ class PageExtractionRow(IdMixin, CreatedAtMixin, Base):
 
 
 class LlmUsageRow(IdMixin, CreatedAtMixin, Base):
-    """Row of `llm_usage`: one advisor LLM call with its tokens and cost (migration 0007)."""
+    """Row of `llm_usage`: one LLM or embedding call with its tokens and cost (migration 0007)."""
 
     __tablename__ = "llm_usage"
     __table_args__ = (
-        CheckConstraint("feature IN ('advisor')", name="feature_known"),
+        # "embedding": corpus and query embeddings (SPEC 15a, migration 0011).
+        CheckConstraint("feature IN ('advisor', 'embedding')", name="feature_known"),
         CheckConstraint("input_tokens >= 0 AND output_tokens >= 0", name="tokens_non_negative"),
         Index("ix_llm_usage_created_at", "created_at"),
     )
@@ -353,16 +354,18 @@ class LegalDocumentRow(IdMixin, TimestampsMixin, Base):
 
 
 class LegalPassageRow(IdMixin, TimestampsMixin, Base):
-    """Row of `legal_passages`: one version of an article or section, in force on a range of days.
+    """Row of `legal_passages`: one part of a version of an article, in force on a range of days.
 
     valid_to is exclusive and null while the version still rules; a new version closes the
-    previous one, so rows are updated, not only inserted.
+    previous one, so rows are updated, not only inserted. A version longer than about 400
+    tokens is stored in parts that share its heading, version and dates.
     """
 
     __tablename__ = "legal_passages"
     __table_args__ = (
-        UniqueConstraint("document_id", "heading", "version"),
+        UniqueConstraint("document_id", "heading", "version", "part"),
         CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint("part >= 1", name="part_positive"),
         CheckConstraint("valid_to IS NULL OR valid_to > valid_from", name="valid_range"),
         CheckConstraint(
             "source_url IS NULL OR source_url LIKE 'https://%'", name="source_url_https"
@@ -373,6 +376,7 @@ class LegalPassageRow(IdMixin, TimestampsMixin, Base):
     document_id: Mapped[UUID] = mapped_column(ForeignKey("legal_documents.id", ondelete="CASCADE"))
     heading: Mapped[str] = mapped_column(Text)
     version: Mapped[int] = mapped_column(SmallInteger)
+    part: Mapped[int] = mapped_column(SmallInteger)
     text: Mapped[str] = mapped_column(Text)
     valid_from: Mapped[date] = mapped_column(Date)
     valid_to: Mapped[date | None] = mapped_column(Date)

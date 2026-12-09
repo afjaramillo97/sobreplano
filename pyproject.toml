@@ -33,10 +33,17 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.1.1",
     "ruff>=0.17.3",
+    "types-pyyaml>=6.0.12.20261206",
+]
+# Regulations ingestion only (SPEC 15a): PDF text and the YAML manifest. Run by hand, never
+# in a Lambda image (both Dockerfiles export --no-default-groups).
+ingest = [
+    "pypdf>=7.3.1",
+    "pyyaml>=6.0.3",
 ]
 
 [tool.uv]
-default-groups = ["dev", "advisor"]
+default-groups = ["dev", "advisor", "ingest"]
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14"]

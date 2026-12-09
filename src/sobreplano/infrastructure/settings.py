@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # 0.20 USD a day caps the worst month at 6 USD, inside the project's 20 USD budget.
     advisor_daily_budget_usd: Decimal = Decimal("0.20")
     advisor_max_turns: int = Field(default=20, gt=0)
+    # Regulations corpus (SPEC 15a): OpenAI's cheapest embedding model, checked on 2026-12-08.
+    # Changing it re-embeds the whole corpus; the search never mixes models.
+    embedding_model: str = "openai:text-embedding-3-small"
     # Langfuse Cloud (SPEC 09): optional; without both keys there are no traces.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

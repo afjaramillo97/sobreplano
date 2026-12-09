@@ -1,6 +1,6 @@
 # SPEC 15a — Normas y subsidios con RAG fechado
 
-> **Estado:** borrador
+> **Estado:** aprobado
 > **Depende de:** SPEC 08, SPEC 09, SPEC 10, SPEC 11c, SPEC 12
 > **Fecha:** 2026-12-09
 > **Objetivo:** Que el asesor responda preguntas sobre normas, topes y subsidios de vivienda (VIS y VIP, subsidios de las cajas, Mi Casa Ya, Mi Casa Milagro, crédito y leasing) **solo con pasajes de documentos oficiales o de fichas propias, con la vigencia de cada artículo y su fuente**. Debe decir con claridad qué está vigente, qué es un proyecto y qué solo se anunció, y convertir salarios mínimos a pesos sin hacer aritmética. Es el primer RAG de Sobreplano: búsqueda híbrida (pgvector y texto completo) en Supabase, verificación de citas en código y una comparación medida contra alternativas más simples.

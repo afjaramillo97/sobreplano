@@ -125,6 +125,36 @@ export async function saveFinances(
 export async function settle(page: Page, path: string) {
   if (isProjectPage(path)) await loadHistory(page);
   if (path.startsWith("/comparar/")) await expect(page.getByRole("table")).toBeVisible();
+  await mediaSettled(page);
+}
+
+/**
+ * Waits until every developer image on the page has loaded or failed (SPEC 14), so a capture
+ * never depends on the moment of the pulse. Scrolls down the page first, so the lazy ones start.
+ * Images outside the phone's strip (to the right) or in a closed dialog never start: skipped.
+ */
+export async function mediaSettled(page: Page) {
+  // One screen at a time: a jump to the bottom would skip the lazy images in the middle.
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight) {
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    window.scrollTo(0, 0);
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLImageElement>("img[data-media]")]
+          .filter((image) => {
+            const box = image.getBoundingClientRect();
+            const shown = image.offsetParent !== null && !image.closest("dialog:not([open])");
+            return shown && box.left < window.innerWidth && box.right > 0;
+          })
+          .every((image) => image.dataset.state === "loaded" || image.dataset.state === "failed"),
+      ),
+    )
+    .toBe(true);
 }
 
 /** Brings the history into view, which loads the island, and waits until it settles. */

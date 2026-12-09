@@ -621,7 +621,9 @@
             "price_cop": 445000000,
             "observed_at": "2026-11-02T08:00:00-05:00",
             "source_url": "https://example.com/altamira/mirador-de-los-guaduales"
-          }
+          },
+          "floor_plan": "http://127.0.0.1:4410/planta.png?tipo=a",
+          "tour_url": "https://example.com/altamira/mirador-de-los-guaduales/recorrido-tipo-a/"
         },
         {
           "name": "Tipo B",
@@ -646,6 +648,48 @@
             "observed_at": "2026-11-02T08:00:00-05:00",
             "source_url": "https://example.com/altamira/mirador-de-los-guaduales"
           }
+        }
+      ],
+      "media": [
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/fachada.png?mirador=1"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/interior.png?mirador=2"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/fachada.png?mirador=3"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/interior.png?mirador=4"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/fachada.png?mirador=5"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/interior.png?mirador=6"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/fachada.png?mirador=7"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/interior.png?mirador=8"
+        },
+        {
+          "kind": "tour",
+          "url": "https://example.com/altamira/mirador-de-los-guaduales/recorrido/"
+        },
+        {
+          "kind": "video",
+          "url": "https://www.youtube.com/watch?v=J1X3F0aH4yI"
         }
       ]
     },
@@ -704,6 +748,12 @@
             "source_url": "https://example.com/ceiba/parque-central-sabaneta"
           }
         }
+      ],
+      "media": [
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/fachada.png?parque=1"
+        }
       ]
     },
     {
@@ -741,6 +791,16 @@
             "observed_at": "2026-11-02T08:00:00-05:00",
             "source_url": "https://example.com/piedra/torres-del-ancon"
           }
+        }
+      ],
+      "media": [
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/fachada.png?ancon=1"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/interior.png?ancon=2"
         }
       ]
     },
@@ -793,6 +853,24 @@
             "observed_at": "2026-11-02T08:00:00-05:00",
             "source_url": "https://example.com/ceiba/altos-de-niquia"
           }
+        }
+      ],
+      "media": [
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/fachada.png?niquia=1"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/interior.png?niquia=2"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/fachada.png?niquia=3"
+        },
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/interior.png?niquia=4"
         }
       ]
     },
@@ -863,6 +941,12 @@
             "observed_at": "2026-11-02T08:00:00-05:00",
             "source_url": "https://example.com/altamira/distrito-laureles"
           }
+        }
+      ],
+      "media": [
+        {
+          "kind": "image",
+          "url": "http://127.0.0.1:4410/no-existe.png"
         }
       ]
     },

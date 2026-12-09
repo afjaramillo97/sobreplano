@@ -20,11 +20,21 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    // Straight from node_modules: the Playwright image that runs the captures has no pnpm.
-    // --ignore-lock: a preview left running in the background must not stop the test server.
-    command: `node_modules/.bin/astro preview --port ${port} --ignore-lock`,
-    url: `http://localhost:${port}/`,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      // Straight from node_modules: the Playwright image that runs the captures has no pnpm.
+      // --ignore-lock: a preview left running in the background must not stop the test server.
+      command: `node_modules/.bin/astro preview --port ${port} --ignore-lock`,
+      url: `http://localhost:${port}/`,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // The fictitious catalog's "developer images" (SPEC 14): our own gradients, served the way
+      // a developer's server would. The site must be built with PUBLIC_MEDIA_TEST_ORIGIN set to
+      // this origin. CI starts it on the host before the Playwright container, so it is reused.
+      command: "python3 -m http.server 4410 --bind 127.0.0.1 --directory tests/fixtures/media",
+      url: "http://127.0.0.1:4410/fachada.png",
+      reuseExistingServer: true,
+    },
+  ],
 });

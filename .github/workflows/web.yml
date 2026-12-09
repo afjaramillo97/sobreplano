@@ -25,6 +25,9 @@ jobs:
       # script with a fake, except one that loads the real one.
       PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000BB
       PUBLIC_SITE_URL: http://localhost:4321
+      # The fictitious catalog's images (SPEC 14), served by the step below; production builds
+      # leave it unset, so they accept no http image.
+      PUBLIC_MEDIA_TEST_ORIGIN: http://127.0.0.1:4410
       # Only whether the secret exists, so the token itself never reaches the environment.
       HAS_KIT_TOKEN: ${{ secrets.KIT_REPO_TOKEN != '' }}
     steps:
@@ -103,6 +106,19 @@ jobs:
       - name: build
         working-directory: web
         run: pnpm build
+
+      # Our own test images (web/tests/fixtures/media), for Playwright and Lighthouse. On the
+      # host, so the container (--network host) and Lighthouse both reach it.
+      - name: test images server
+        working-directory: web
+        run: |
+          python3 -m http.server 4410 --bind 127.0.0.1 --directory tests/fixtures/media > media.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:4410/fachada.png > /dev/null && exit 0
+            sleep 1
+          done
+          cat media.log
+          exit 1
 
       # The browser tests run in the official Playwright image, where the reference screenshots
       # were made: fonts render differently on every system. Its version must match

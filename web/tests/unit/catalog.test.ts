@@ -46,10 +46,16 @@ describe("fictitious catalog", () => {
     expect(new Set(projects.map((p) => p.developer.slug)).size).toBe(3);
   });
 
-  it("only links to example.com", () => {
+  it("only links to example.com, the local image server and one YouTube video", () => {
+    // SPEC 14: the images come from `python3 -m http.server 4410` (tests/fixtures/media), and the
+    // video is played only on a click, which the e2e tests intercept.
     const urls = JSON.stringify(catalog).match(/https?:\/\/[^"]+/g) ?? [];
     expect(urls.length).toBeGreaterThan(0);
-    for (const url of urls) expect(new URL(url).hostname).toBe("example.com");
+    const others = urls.filter((url) => {
+      const { hostname, origin } = new URL(url);
+      return hostname !== "example.com" && origin !== "http://127.0.0.1:4410";
+    });
+    expect(others).toEqual(["https://www.youtube.com/watch?v=J1X3F0aH4yI"]);
   });
 
   it("has a long history: 6 changes or more over 4 months or more, with repeated days", () => {

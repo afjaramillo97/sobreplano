@@ -91,7 +91,7 @@ uv run --env-file .env python -m sobreplano.interface.cli.ingest_regulations --a
 uv run --env-file .env python -m sobreplano.interface.cli.ingest_regulations --check    # sources and reviews
 ```
 
-Use `--env-file .env.cloud` for the cloud database. The dry run downloads every official source
+For the cloud database use `--env-file .env --env-file .env.cloud`: `.env.cloud` sets the database and `.env` the `OPENAI_API_KEY` that `--apply` needs (the later file wins). The cloud corpus was first loaded on 2026-12-09 (85 passages, 23,476 tokens). The dry run downloads every official source
 (user agent `SobreplanoBot/0.1`, `robots.txt`, 2 s between requests), checks every transcription
 against its source, lists the sources it cannot compare word by word, and prints the plan: new
 passages, passages whose text changes, passages whose dates or origin change, passages that get

@@ -82,6 +82,54 @@ The 2026 decree was suspended by the Consejo de Estado on 2026-02-12. The transi
 - **Dates to confirm against the Diario Oficial:** Decreto 1607 de 2022 (assumed 2022-08-05) and Decreto 1533 de 2019 (assumed 2019-08-26); both apply from their publication.
 - **Circular 0016 de 2025** (a call for subsidies in new VIS and VIP projects, modified by Circular 0004 de 2026) is not in the corpus yet.
 
+## Ingesting
+
+```bash
+uv run --env-file .env python -m sobreplano.interface.cli.ingest_regulations            # dry run
+uv run --env-file .env python -m sobreplano.interface.cli.ingest_regulations --apply    # write
+uv run --env-file .env python -m sobreplano.interface.cli.ingest_regulations --check    # sources and reviews
+```
+
+Use `--env-file .env.cloud` for the cloud database. The dry run downloads every official source
+(user agent `SobreplanoBot/0.1`, `robots.txt`, 2 s between requests), checks every transcription
+against its source, lists the sources it cannot compare word by word, and prints the plan: new
+passages, passages whose text changes, passages whose dates or origin change, passages that get
+`valid_to`, and what is deleted. It writes nothing and embeds nothing. `--apply` writes the same
+plan and embeds only new or changed text (title and heading included), so a second `--apply`
+embeds nothing. `--check` exits 1 when a source's fingerprint changed since the last ingestion or
+a document reached its `review_by`.
+
+### Adding a document
+
+1. Find the official source (the issuing authority or the Diario Oficial) and check its status,
+   number, date and amendments (SUIN-Juriscol; Croma only to discover amendments).
+2. Add the document to `corpus/manifest.yaml` with the articles that enter.
+3. Write each version's transcription in `corpus/texts/<slug>/<heading>.v<version>.txt`: the
+   article as published, without the compilations' notes or footnotes, compared by eye with the
+   official text. Amounts stay in SMMLV.
+4. Run the dry run; fix whatever it reports; read the plan; then `--apply`.
+
+### A new version of an article
+
+Add the version to the passage in the manifest with its `valid_from`, `amended_by` and the
+`source_url` of the amending norm (its text comes from that norm: "el artículo X quedará así"),
+give the previous version a `valid_to` equal to the new `valid_from`, and write the new
+transcription. The dry run shows the old version under "gets valid_to".
+
+### A ficha
+
+Write it in `corpus/fichas/` with its front matter (sources with their consultation date) and
+list it in the manifest. Our own words, amounts in SMMLV, never in pesos; each `## ` section is a
+passage.
+
+### January: the new minimum wage
+
+As soon as the decree of the year's minimum wage is published (usually in the last days of
+December), add its row to `minimum_wages` in the manifest (year, amount, decree, official
+`source_url`) and run the dry run and `--apply` against the cloud database. Until then
+`smmlv_to_cop` answers that the year's wage is not loaded, and the advisor gives no peso amounts
+for the new year. SPEC 15c automates the detection.
+
 ## Stack checks
 
 - **Embeddings:** `text-embedding-3-small` remains OpenAI's cheapest embedding model, at 0,02 USD per million tokens (0,01 with the Batch API), 1.536 dimensions.

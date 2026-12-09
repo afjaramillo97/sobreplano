@@ -183,6 +183,26 @@ still stores the URLs, but `GET /projects` and `GET /projects/{slug}` return no 
 developer, so the next build shows our drawing (`docs/deploy.md`, *Taking down a developer's
 media*). A `not_published` project (SPEC 13) returns no media either.
 
+## Regulations corpus (SPEC 15a)
+
+Migration `0011`. Three tables, all with RLS and no grants, like the rest:
+
+- **`legal_documents`**: a norm or one of our fichas, without text. `kind` (`law`, `decree`,
+  `resolution`, `circular`, `draft`, `announcement`, `ficha`), `status` (`in_force`, `repealed`,
+  `draft`, `announced`), `source_url` (https), `source_sha256` (fingerprint of the official
+  source at the last ingestion), `reviewed_on`, `review_by`, and the cited `sources` of a ficha.
+- **`legal_passages`**: one part of one version of an article or section. Unique by
+  `(document_id, heading, version, part)`. `valid_from` and `valid_to` (exclusive, null while it
+  rules) say when that version applied; `amended_by` and `source_url` name the norm that wrote
+  it. `tsv` is generated: `to_tsvector('spanish', extensions.immutable_unaccent(heading || ' ' ||
+  text))` with a GIN index (`unaccent` is not `IMMUTABLE`, hence the wrapper in `extensions`).
+  `embedding vector(1536)` with `embedding_model` and `text_sha256`, without a vector index: at
+  about 1,000 rows an exact scan is fast and loses nothing (add HNSW past ~20,000).
+- **`minimum_wages`**: the SMMLV of each year (`year` is the key) with its decree and link.
+
+Not append-only: an ingestion closes old versions (`valid_to`) and replaces corrected text.
+`llm_usage.feature` also accepts `embedding`.
+
 ## Conventions
 
 - Ids are UUIDs generated in the domain (`uuid4`), so an entity has an identity before it is saved.
@@ -194,4 +214,4 @@ media*). A `not_published` project (SPEC 13) returns no media either.
 
 ## Not in the schema yet
 
-Users and saved projects, pgvector embeddings, VIS/VIP classification, project stage, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.
+Users and saved projects, VIS/VIP classification, project stage, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.

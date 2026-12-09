@@ -1,4 +1,4 @@
-"""Amounts in COP and percentages written in an answer, and whether each has a source."""
+"""Figures, SMMLV amounts, norm citations and links in an answer, and whether each has a source."""
 
 import re
 from collections.abc import Sequence
@@ -110,3 +110,87 @@ def _read(match: re.Match[str]) -> tuple[Decimal, str]:
         return value, "%"
     multiplier = _MULTIPLIERS.get(unit.lower())
     return (value * multiplier, unit) if multiplier is not None else (value, "")
+
+
+# --- SPEC 15a: amounts in minimum wages, citations of norms and links ---
+
+# "150 SMMLV", "30 salarios mínimos", "135 SMLMV", "20 minimum wages"; "(150)" before the
+# words, as norms write it, counts too.
+_SMMLV = re.compile(
+    r"(?<![\w.,])\(?(?P<number>\d+(?:[.,]\d+)?)\)?\s*"
+    r"(?:SMMLV|SMLMV|SMMLMV|SMLV|salarios?\s+m[ií]nimos?|minimum\s+wages?)\b",
+    re.IGNORECASE,
+)
+_CITATION = re.compile(
+    r"\b(?P<kind>Ley|Law|Decreto(?:\s+Legislativo|\s+Ley)?|Decree|Circular(?:\s+Externa)?"
+    r"|Resoluci[oó]n|Resolution)"
+    r"\s+(?:No\.?\s*|n[uú]mero\s+|nro\.?\s*)?(?P<number>\d{1,5})"
+    r"\s+(?:de|of|del)\s+(?:\d{1,2}\s+de\s+\w+\s+de\s+)?(?P<year>(?:19|20)\d{2})\b",
+    re.IGNORECASE,
+)
+_LINK = re.compile(r"https?://[^\s)\]>\"'<]+", re.IGNORECASE)
+_KIND_NAMES = {
+    "ley": "law",
+    "law": "law",
+    "decree": "decree",
+    "circular": "circular",
+    "resolucion": "resolution",
+    "resolución": "resolution",
+    "resolution": "resolution",
+}
+
+
+@dataclass(frozen=True)
+class Citation:
+    """A norm cited in a text, as type, number (without leading zeros) and year."""
+
+    kind: str  # law, decree, circular or resolution
+    number: int
+    year: int
+    raw: str
+
+
+def find_smmlv_amounts(text: str) -> list[Figure]:
+    """Every amount written in minimum wages (SMMLV) in text, in order."""
+    return [
+        Figure("amount", parse_number(match.group("number")), match.group(0).strip())
+        for match in _SMMLV.finditer(text)
+    ]
+
+
+def ungrounded_smmlv(reply: str, sources: Sequence[Decimal]) -> list[Figure]:
+    """SMMLV amounts of reply whose number is not exactly one of the source numbers."""
+    return [f for f in find_smmlv_amounts(reply) if not near_any(f.value, sources, Decimal(0))]
+
+
+def find_citations(text: str) -> list[Citation]:
+    """Every citation of a law, decree, circular or resolution with number and year."""
+    citations: list[Citation] = []
+    for match in _CITATION.finditer(text):
+        first = match.group("kind").split()[0].casefold()
+        kind = "decree" if first.startswith("decret") else _KIND_NAMES.get(first, first)
+        citations.append(
+            Citation(kind, int(match.group("number")), int(match.group("year")), match.group(0))
+        )
+    return citations
+
+
+def ungrounded_citations(reply: str, sources: Sequence[str]) -> list[Citation]:
+    """Citations of reply that match no citation of the source texts in type, number and year."""
+    known = {(c.kind, c.number, c.year) for text in sources for c in find_citations(text)}
+    return [c for c in find_citations(reply) if (c.kind, c.number, c.year) not in known]
+
+
+def find_links(text: str) -> list[str]:
+    """Every http(s) URL in text, without trailing punctuation."""
+    return [_clean_link(match.group(0)) for match in _LINK.finditer(text)]
+
+
+def ungrounded_links(reply: str, sources: Sequence[str]) -> list[str]:
+    """URLs of reply that appear in none of the source texts (trailing slash ignored)."""
+    known = {link.rstrip("/") for text in sources for link in find_links(text)}
+    return [link for link in find_links(reply) if link.rstrip("/") not in known]
+
+
+def _clean_link(link: str) -> str:
+    return link.rstrip(".,;:!?*_")

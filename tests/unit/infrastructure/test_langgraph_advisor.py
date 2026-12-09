@@ -1,6 +1,8 @@
 """Unit tests for the advisor graph and adapter with a scripted model and in-memory memory."""
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -24,10 +26,19 @@ from sobreplano.domain.listings import (
     ProjectPage,
     ProjectSort,
 )
+from sobreplano.domain.regulations import (
+    DocumentKind,
+    DocumentStatus,
+    LegalDocument,
+    MinimumWage,
+    PassageVersion,
+    RetrievedPassage,
+    SearchMode,
+)
 from sobreplano.infrastructure.advisor.chat_models import build_chat_model
 from sobreplano.infrastructure.advisor.graph import MAX_TOOL_ROUNDS, SYSTEM_PROMPT, recent_messages
 from sobreplano.infrastructure.advisor.langgraph_advisor import UNVERIFIED_ANSWER, LangGraphAdvisor
-from sobreplano.infrastructure.advisor.tools import build_tools
+from sobreplano.infrastructure.advisor.tools import RegulationTools, build_tools
 from sobreplano.infrastructure.advisor.usage_callback import UsageCallback
 from sobreplano.infrastructure.settings import Settings
 
@@ -493,3 +504,130 @@ def test_the_detail_limit_is_reported_and_each_message_starts_at_zero() -> None:
 
     model.script = [four_details, answer("Hola.")]
     assert advisor.reply(thread_id, "Gracias").guardrails == []  # a new message, a new count
+
+
+# SPEC 15a: citations of norms, SMMLV amounts and links need a source too.
+
+CIRCULAR_DOC = LegalDocument(
+    slug="circular-fonvivienda-0012-2024",
+    kind=DocumentKind.CIRCULAR,
+    title="Circular 0012 de 2024 de Fonvivienda",
+    issuer="Fonvivienda",
+    status=DocumentStatus.IN_FORCE,
+    source_url="https://www.minvivienda.gov.co/c0012.pdf",
+    reviewed_on=date(2026, 12, 8),
+    number="0012",
+    issued_on=date(2024, 12, 16),
+)
+VIS_DOC = replace(
+    CIRCULAR_DOC,
+    slug="ley-2294-2023",
+    kind=DocumentKind.LAW,
+    title="Ley 2294 de 2023",
+    number="2294",
+    source_url="https://www.funcionpublica.gov.co/ley2294",
+)
+
+
+class RegulationsRetriever:
+    def retrieve(
+        self, query: str, as_of: date, mode: SearchMode = SearchMode.HYBRID
+    ) -> list[RetrievedPassage]:
+        return [
+            RetrievedPassage(
+                CIRCULAR_DOC,
+                PassageVersion(
+                    "Numeral 3", 1, "Se suspenden las postulaciones.", date(2024, 12, 16)
+                ),
+                0.03,
+            ),
+            RetrievedPassage(
+                VIS_DOC,
+                PassageVersion(
+                    "Artículo 293",
+                    1,
+                    "El precio máximo de la VIS será de ciento cincuenta (150) SMMLV.",
+                    date(2023, 5, 19),
+                ),
+                0.02,
+            ),
+        ]
+
+
+class Wages:
+    def get_wage(self, year: int) -> MinimumWage | None:
+        return MinimumWage(year, 1_750_905, "Decreto 1469 de 2025", "https://x.gov.co/1469")
+
+
+def regulations_advisor(model: ScriptedChatModel) -> LangGraphAdvisor:
+    regulations = RegulationTools(
+        retriever=RegulationsRetriever(), wages=Wages(), today=lambda: date(2026, 12, 10)
+    )
+    return LangGraphAdvisor(
+        chat_model=lambda: model,
+        model_name=MODEL,
+        tools=lambda: build_tools(EmptyQuery(), regulations),
+        checkpointer=InMemorySaver(),
+    )
+
+
+def test_citations_amounts_and_links_from_the_passages_pass() -> None:
+    model = ScriptedChatModel(
+        script=[
+            tool_call("search_regulations", query="Mi Casa Ya tope VIS"),
+            tool_call("smmlv_to_cop", amount=150),
+            answer(
+                "La Circular 0012 de 2024 suspendió Mi Casa Ya "
+                "(https://www.minvivienda.gov.co/c0012.pdf). Según la Ley 2294 de 2023, el tope "
+                "es de 150 SMMLV: $262.635.750 con el Decreto 1469 de 2025."
+            ),
+        ]
+    )
+    reply = regulations_advisor(model).reply(uuid4(), "¿Mi Casa Ya sigue abierto?")
+    assert reply.guardrails == []
+    assert len(model.seen) == 3
+
+
+@pytest.mark.parametrize(
+    ("invented", "event"),
+    [
+        ("Lo dice el Decreto 9999 de 2025.", "ungrounded_citation"),
+        ("El subsidio llega a 45 SMMLV.", "ungrounded_smmlv"),
+        ("Más en https://www.minvivienda.gov.co/inventado.pdf.", "ungrounded_link"),
+    ],
+)
+def test_an_invented_citation_amount_or_link_triggers_the_rewrite(
+    invented: str, event: str
+) -> None:
+    model = ScriptedChatModel(
+        script=[
+            tool_call("search_regulations", query="subsidio"),
+            answer(f"Según la Circular 0012 de 2024, no hay postulaciones. {invented}"),
+            answer("Según la Circular 0012 de 2024, no hay postulaciones nuevas."),
+        ]
+    )
+    reply = regulations_advisor(model).reply(uuid4(), "¿Hay subsidio?")
+    assert reply.guardrails == [event, "ungrounded_retry"]
+    assert reply.text == "Según la Circular 0012 de 2024, no hay postulaciones nuevas."
+    assert isinstance(model.seen[-1][-1], SystemMessage)
+
+
+def test_the_smmlv_echo_of_smmlv_to_cop_grounds_nothing() -> None:
+    model = ScriptedChatModel(
+        script=[
+            tool_call("smmlv_to_cop", amount=45),
+            answer("El subsidio es de 45 SMMLV, $78.790.725."),
+            answer("No tengo esa información."),
+        ]
+    )
+    reply = regulations_advisor(model).reply(uuid4(), "¿Cuánto es el subsidio?")
+    assert reply.guardrails == ["ungrounded_smmlv", "ungrounded_retry"]
+
+
+def test_a_rewrite_that_still_invents_a_norm_leaves_the_fixed_answer() -> None:
+    model = ScriptedChatModel(
+        script=[answer("Lo dice la Ley 1 de 2030."), answer("Insisto: Ley 1 de 2030.")]
+    )
+    reply = regulations_advisor(model).reply(uuid4(), "¿Qué ley aplica?")
+    assert reply.text == UNVERIFIED_ANSWER["es"]
+    assert reply.guardrails == ["ungrounded_citation", "ungrounded_retry", "ungrounded_fallback"]

@@ -7,9 +7,15 @@ import pytest
 from sobreplano.domain.figures import (
     Figure,
     all_numbers,
+    find_citations,
     find_figures,
+    find_links,
+    find_smmlv_amounts,
     parse_number,
+    ungrounded_citations,
     ungrounded_figures,
+    ungrounded_links,
+    ungrounded_smmlv,
 )
 
 
@@ -110,3 +116,59 @@ def test_ungrounded_figures_accepts_a_rounded_amount_within_tolerance() -> None:
     assert ungrounded_figures("Unos 445,5 millones", sources) == []
     assert ungrounded_figures("Unos 450 millones", sources) != []
     assert ungrounded_figures("Unos 450 millones", sources, tolerance=Decimal("0.02")) == []
+
+
+# SPEC 15a: SMMLV amounts, citations of norms and links.
+
+
+def test_smmlv_amounts_in_their_usual_spellings() -> None:
+    text = "Hasta 30 SMMLV, 135 SMLMV, ciento cincuenta (150) salarios mínimos o 0,6 SMMLV."
+    assert [f.value for f in find_smmlv_amounts(text)] == [
+        Decimal(30),
+        Decimal(135),
+        Decimal(150),
+        Decimal("0.6"),
+    ]
+    assert find_smmlv_amounts("20 minimum wages")[0].value == Decimal(20)
+
+
+def test_an_smmlv_amount_needs_the_exact_number_in_a_source() -> None:
+    sources = [Decimal(150), Decimal(30)]
+    assert ungrounded_smmlv("Tope de 150 SMMLV y subsidio de 30 SMMLV.", sources) == []
+    [invented] = ungrounded_smmlv("Subsidio de 31 SMMLV.", sources)
+    assert invented.raw == "31 SMMLV"
+
+
+def test_citations_compare_type_number_without_zeros_and_year() -> None:
+    sources = ["Decreto 0583 de 2025, art. 1", "artículo 33 de la Ley 546 de 1999"]
+    assert ungrounded_citations("El Decreto 583 de 2025 y la Ley 546 de 1999.", sources) == []
+    assert ungrounded_citations("Decree 583 of 2025", sources) == []
+    invented = ungrounded_citations(
+        "La Ley 583 de 2025, el Decreto 583 de 2024 y la Circular Externa 004 de 2024.", sources
+    )
+    assert [c.raw for c in invented] == [
+        "Ley 583 de 2025",
+        "Decreto 583 de 2024",
+        "Circular Externa 004 de 2024",
+    ]
+
+
+def test_citation_kinds_and_long_dates() -> None:
+    [resolution, legislative] = find_citations(
+        "la Resolución 0101 del 16 de febrero de 2024 y el Decreto Legislativo 1379 de 2026"
+    )
+    assert (resolution.kind, resolution.number, resolution.year) == ("resolution", 101, 2024)
+    assert (legislative.kind, legislative.number, legislative.year) == ("decree", 1379, 2026)
+
+
+def test_links_must_come_from_a_source() -> None:
+    sources = ['{"source_url":"https://www.minvivienda.gov.co/c0012.pdf"}']
+    reply = (
+        "Ver [la circular](https://www.minvivienda.gov.co/c0012.pdf). "
+        "Y https://www.minvivienda.gov.co/otra.pdf."
+    )
+    assert find_links(reply) == [
+        "https://www.minvivienda.gov.co/c0012.pdf",
+        "https://www.minvivienda.gov.co/otra.pdf",
+    ]
+    assert ungrounded_links(reply, sources) == ["https://www.minvivienda.gov.co/otra.pdf"]

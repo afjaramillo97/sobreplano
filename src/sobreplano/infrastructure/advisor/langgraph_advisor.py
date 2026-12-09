@@ -1,6 +1,7 @@
 """LangGraph implementation of the AdvisorAgent port."""
 
 from collections.abc import Callable, Sequence
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -19,7 +20,13 @@ from openai import APIError
 
 from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, ToolCallRecord
 from sobreplano.domain.errors import AdvisorLimitError, AdvisorUnavailableError
-from sobreplano.domain.figures import ungrounded_figures
+from sobreplano.domain.figures import (
+    all_numbers,
+    ungrounded_citations,
+    ungrounded_figures,
+    ungrounded_links,
+    ungrounded_smmlv,
+)
 from sobreplano.domain.language import Language, detect_language
 from sobreplano.domain.privacy import redact_personal_data
 from sobreplano.infrastructure.advisor.graph import (
@@ -30,7 +37,9 @@ from sobreplano.infrastructure.advisor.graph import (
     recent_messages,
 )
 from sobreplano.infrastructure.advisor.grounding import (
+    SMMLV_ECHO_TOOLS,
     thread_source_numbers,
+    thread_source_texts,
     tool_definition_numbers,
 )
 from sobreplano.infrastructure.advisor.mentions import mentioned_projects
@@ -38,10 +47,11 @@ from sobreplano.infrastructure.advisor.step_callback import StepCallback
 from sobreplano.infrastructure.advisor.tools import DETAIL_LIMIT_RESULT
 from sobreplano.infrastructure.advisor.usage_callback import UsageCallback
 
+FIGURE_PROBLEM = "ungrounded_figure"
 ORPHAN_TOOL_RESULT = '{"error": "tool round limit reached"}'
 REWRITE_NOTE = (
-    "These figures are not in any tool result: {figures}. Rewrite the answer using only "
-    "figures from tool results, or say you do not have them."
+    "Rewrite the answer using only figures, norms and links from tool results, or say you "
+    "do not have them. Without a source in this conversation: {problems}."
 )
 # The answer when the rewrite still has figures with no source, in the user's language.
 UNVERIFIED_ANSWER: dict[Language, str] = {
@@ -197,11 +207,13 @@ class LangGraphAdvisor:
 
         Returns the text to keep and the guardrail events that fired.
         """
-        sources = [*thread_source_numbers(messages), *self._known_numbers]
-        ungrounded = ungrounded_figures(text, sources)
-        if not ungrounded:
+        check = _Grounding(messages, self._known_numbers)
+        problems = check.problems(text)
+        if not problems:
             return text, []
-        note = REWRITE_NOTE.format(figures=", ".join(f.raw for f in ungrounded))
+        note = REWRITE_NOTE.format(problems="; ".join(problems.values()))
+        # Figures keep their SPEC 10 events (the retry ones); the SPEC 15a kinds add their own.
+        events = [kind for kind in problems if kind != FIGURE_PROBLEM]
         context = recent_messages(messages, MAX_QUESTIONS_IN_CONTEXT)
         # Tools stay declared, because some providers reject a history with tool calls and
         # no tools, but tool_choice="none" forbids calling them: the rewrite can only use
@@ -213,11 +225,34 @@ class LangGraphAdvisor:
             )
         except APIError:
             # The answer was already there; a failed rewrite is not a failed turn.
-            return _unverified(messages), ["ungrounded_retry", "ungrounded_fallback"]
+            return _unverified(messages), [*events, "ungrounded_retry", "ungrounded_fallback"]
         rewritten = rewrite.text
-        if rewritten.strip() and not ungrounded_figures(rewritten, sources):
-            return rewritten, ["ungrounded_retry"]
-        return _unverified(messages), ["ungrounded_retry", "ungrounded_fallback"]
+        if rewritten.strip() and not check.problems(rewritten):
+            return rewritten, [*events, "ungrounded_retry"]
+        return _unverified(messages), [*events, "ungrounded_retry", "ungrounded_fallback"]
+
+
+class _Grounding:
+    """What an answer may quote: figures, SMMLV amounts, citations and links with a source."""
+
+    def __init__(self, messages: Sequence[AnyMessage], known_numbers: Sequence[Decimal]) -> None:
+        self._numbers = [*thread_source_numbers(messages), *known_numbers]
+        self._texts = thread_source_texts(messages)
+        smmlv_texts = thread_source_texts(messages, exclude_tools=SMMLV_ECHO_TOOLS)
+        self._smmlv_numbers = [n for text in smmlv_texts for n in all_numbers(text)]
+
+    def problems(self, text: str) -> dict[str, str]:
+        """Event name -> what is wrong, for each kind of item without a source; empty if none."""
+        found: dict[str, str] = {}
+        if figures := ungrounded_figures(text, self._numbers):
+            found[FIGURE_PROBLEM] = "figures " + ", ".join(f.raw for f in figures)
+        if amounts := ungrounded_smmlv(text, self._smmlv_numbers):
+            found["ungrounded_smmlv"] = "SMMLV amounts " + ", ".join(a.raw for a in amounts)
+        if citations := ungrounded_citations(text, self._texts):
+            found["ungrounded_citation"] = "norms " + ", ".join(c.raw for c in citations)
+        if links := ungrounded_links(text, self._texts):
+            found["ungrounded_link"] = "links " + ", ".join(links)
+        return found
 
 
 def _unverified(messages: Sequence[AnyMessage]) -> str:

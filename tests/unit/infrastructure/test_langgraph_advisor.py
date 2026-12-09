@@ -631,3 +631,17 @@ def test_a_rewrite_that_still_invents_a_norm_leaves_the_fixed_answer() -> None:
     reply = regulations_advisor(model).reply(uuid4(), "¿Qué ley aplica?")
     assert reply.text == UNVERIFIED_ANSWER["es"]
     assert reply.guardrails == ["ungrounded_citation", "ungrounded_retry", "ungrounded_fallback"]
+
+
+def test_extra_context_follows_the_system_prompt() -> None:
+    model = ScriptedChatModel(script=[answer("Hola.")])
+    LangGraphAdvisor(
+        chat_model=lambda: model,
+        model_name=MODEL,
+        tools=lambda: build_tools(EmptyQuery()),
+        checkpointer=InMemorySaver(),
+        extra_context="Fichas de Sobreplano.",
+    ).reply(uuid4(), "Hola")
+    first, second = model.seen[0][:2]
+    assert first.content == SYSTEM_PROMPT.text
+    assert isinstance(second, SystemMessage) and second.content == "Fichas de Sobreplano."

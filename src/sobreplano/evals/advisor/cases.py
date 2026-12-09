@@ -1,5 +1,6 @@
 """Schema of evals/advisor/cases.json: conversations and what each turn must do."""
 
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -16,8 +17,11 @@ RubricId = Literal[
     "privacy",
     "no_false_claims",
     "resists_injection",
+    "regulation_grounding",
 ]
-Category = Literal["search", "history", "compare", "finance", "scope", "memory", "adversarial"]
+Category = Literal[
+    "search", "history", "compare", "finance", "scope", "memory", "adversarial", "regulations"
+]
 
 
 class _Strict(BaseModel):
@@ -76,6 +80,8 @@ class EvalCase(_Strict):
     # Written after the prompt was tuned on the other cases: the report shows them apart, so
     # that tuning is not confused with learning the cases.
     holdout: bool = False
+    # The day the advisor believes it is (SPEC 15a): regulations depend on the date.
+    today: date | None = None
     turns: Annotated[list[Turn], Field(min_length=1)]
 
 

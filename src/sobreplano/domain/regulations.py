@@ -6,7 +6,8 @@ document. Drafts and announcements are not law: they are always shown, labelled 
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
 from datetime import date
 from enum import StrEnum
 
@@ -310,3 +311,12 @@ class RetrievedPassage:
     document: LegalDocument
     passage: PassageVersion
     score: float
+
+
+def passage_parts(passages: Iterable[PassageVersion]) -> list[PassageVersion]:
+    """Whole versions split into parts of about MAX_PASSAGE_TOKENS (see split_passage)."""
+    return [
+        replace(passage, part=index, text=text)
+        for passage in passages
+        for index, text in enumerate(split_passage(passage.text), start=1)
+    ]

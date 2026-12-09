@@ -9,7 +9,7 @@ nothing. See docs/regulations.md.
 
 import argparse
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -29,10 +29,9 @@ from sobreplano.domain.ports import RegulationCorpusRepository
 from sobreplano.domain.regulations import (
     MIN_WORDS_FOUND,
     CorpusDocument,
-    PassageVersion,
     StoredDocument,
     needs_review,
-    split_passage,
+    passage_parts,
     words_found_ratio,
 )
 from sobreplano.domain.scraping import FetchedFile
@@ -41,7 +40,6 @@ from sobreplano.infrastructure.db.llm_usage_repository import SqlLlmUsageReposit
 from sobreplano.infrastructure.db.regulation_repository import SqlRegulationCorpusRepository
 from sobreplano.infrastructure.regulations.corpus_files import (
     LoadedCorpus,
-    LoadedDocument,
     SourceCheck,
     load_corpus,
 )
@@ -150,7 +148,7 @@ def corpus_documents(
                 document=loaded.document,
                 source_sha256=source.sha256 if source is not None else None,
                 retrieved_on=today if source is not None else None,
-                passages=tuple(_parts(loaded)),
+                passages=tuple(passage_parts(v.passage for v in loaded.versions)),
             )
         )
     return documents
@@ -257,22 +255,6 @@ def _ingest(
         f"embedded: {result.embedded} ({result.embedding_tokens} tokens)"
     )
     return 0
-
-
-def _parts(loaded: LoadedDocument) -> Iterable[PassageVersion]:
-    for version in loaded.versions:
-        passage = version.passage
-        for index, text in enumerate(split_passage(passage.text), start=1):
-            yield PassageVersion(
-                heading=passage.heading,
-                version=passage.version,
-                part=index,
-                text=text,
-                valid_from=passage.valid_from,
-                valid_to=passage.valid_to,
-                amended_by=passage.amended_by,
-                source_url=passage.source_url,
-            )
 
 
 def _print(title: str, lines: Sequence[str]) -> None:

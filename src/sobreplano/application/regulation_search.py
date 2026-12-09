@@ -75,12 +75,21 @@ class RegulationRetriever:
         )
         if mode is SearchMode.CONTEXT:
             return found
-        kept: list[RetrievedPassage] = []
-        tokens = 0
-        for item in found[: self._max_passages]:
-            cost = estimate_tokens(item.passage.text)
-            if kept and tokens + cost > self._max_tokens:
-                break
-            kept.append(item)
-            tokens += cost
-        return kept
+        return trim_to_budget(found, self._max_passages, self._max_tokens)
+
+
+def trim_to_budget(
+    found: list[RetrievedPassage],
+    max_passages: int = MAX_PASSAGES,
+    max_tokens: int = MAX_CONTEXT_TOKENS,
+) -> list[RetrievedPassage]:
+    """The best passages that fit max_passages and about max_tokens; the first always stays."""
+    kept: list[RetrievedPassage] = []
+    tokens = 0
+    for item in found[:max_passages]:
+        cost = estimate_tokens(item.passage.text)
+        if kept and tokens + cost > max_tokens:
+            break
+        kept.append(item)
+        tokens += cost
+    return kept

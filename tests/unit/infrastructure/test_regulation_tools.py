@@ -145,3 +145,11 @@ def test_smmlv_to_cop_never_uses_another_year() -> None:
     assert result == {
         "error": "the minimum wage of 2027 has not been loaded; do not use another year"
     }
+
+
+def test_without_search_only_smmlv_to_cop_is_added() -> None:
+    regulation = RegulationTools(
+        retriever=FakeRetriever(), wages=FakeWages(), today=lambda: TODAY, search=False
+    )
+    names = [tool.name for tool in build_tools(NoProjects(), regulation)]
+    assert "smmlv_to_cop" in names and "search_regulations" not in names

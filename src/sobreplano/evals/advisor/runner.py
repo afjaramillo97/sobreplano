@@ -361,10 +361,12 @@ def run_advisor_evals(
     known_numbers: Sequence[Decimal] = (),
     run_id: str = "",
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    on_case: Callable[[EvalCase], None] | None = None,
 ) -> AdvisorRunReport:
     """Run every case `repeat` times, stopping before the next case once the cap is passed.
 
-    The cap counts the advisor's and the judge's calls together.
+    The cap counts the advisor's and the judge's calls together. on_case runs before each
+    case run, e.g. to set the advisor's clock to the case's `today`.
     """
     started_at = now()
     runs: list[CaseRun] = []
@@ -379,6 +381,8 @@ def run_advisor_evals(
                     f"{cost_cap.max_cost_usd} before {case.id} run {run}"
                 )
                 break
+            if on_case is not None:
+                on_case(case)
             case_run = run_case(advisor, case, run, judge, calibrated, tracer, known_numbers)
             calls = [call for turn in case_run.turns for call in turn.trace.llm_calls]
             judge_calls = [r.call for t in case_run.turns for r in t.rubrics if r.call is not None]

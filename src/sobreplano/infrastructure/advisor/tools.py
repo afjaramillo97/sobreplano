@@ -128,6 +128,7 @@ class RegulationTools:
     wages: MinimumWageQuery
     today: Callable[[], date]
     mode: SearchMode = SearchMode.HYBRID
+    search: bool = True  # False drops search_regulations (the evals' fichas-in-context variant)
 
 
 def handle_tool_error(error: DomainValidationError | ToolInvocationError) -> str:
@@ -361,15 +362,16 @@ def _regulation_tools(regulations: RegulationTools) -> list[BaseTool]:
             )
         )
 
-    return [
-        _tool(
-            search_regulations,
-            "search_regulations",
-            SEARCH_REGULATIONS_DESCRIPTION,
-            SearchRegulationsArgs,
-        ),
-        _tool(smmlv_to_cop_tool, "smmlv_to_cop", SMMLV_DESCRIPTION, SmmlvToCopArgs),
-    ]
+    smmlv = _tool(smmlv_to_cop_tool, "smmlv_to_cop", SMMLV_DESCRIPTION, SmmlvToCopArgs)
+    if not regulations.search:
+        return [smmlv]
+    search = _tool(
+        search_regulations,
+        "search_regulations",
+        SEARCH_REGULATIONS_DESCRIPTION,
+        SearchRegulationsArgs,
+    )
+    return [search, smmlv]
 
 
 def _passage_out(found: RetrievedPassage) -> RegulationPassageOut:

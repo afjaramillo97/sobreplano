@@ -77,6 +77,7 @@ class LangGraphAdvisor:
         checkpointer: BaseCheckpointSaver[Any],
         callbacks: Sequence[BaseCallbackHandler] = (),
         tags: Sequence[str] = (),
+        extra_context: str = "",
     ) -> None:
         # A factory, so a missing API key fails on the first message and not before the
         # use case has checked the budget.
@@ -91,6 +92,8 @@ class LangGraphAdvisor:
         # Tracing (Langfuse): extra callbacks, and tags that say where the turn came from.
         self._callbacks = list(callbacks)
         self._tags = list(tags)
+        # Evals only: text that follows the system prompt (see build_advisor_graph).
+        self._extra_context = extra_context
 
     def reply(
         self,
@@ -122,7 +125,7 @@ class LangGraphAdvisor:
         guardrails = _events("input_redacted", redacted.kinds)
         chat_model = self._chat_model()
         tools = self._tools()
-        graph = build_advisor_graph(chat_model, tools, self._checkpointer)
+        graph = build_advisor_graph(chat_model, tools, self._checkpointer, self._extra_context)
         usage = UsageCallback(self._model_name, SYSTEM_PROMPT.version)
         steps = [StepCallback(on_step)] if on_step is not None else []
         config: RunnableConfig = {

@@ -1,6 +1,7 @@
 ---
-// For developers (SPEC 14): what Sobreplano reads, that their images load from their own site and
-// are never copied, and how to have them taken down within 48 hours.
+// For developers (SPEC 14): that their projects are credited and linked, that their images are
+// never copied, and how to ask for changes or a takedown. On purpose it says nothing about how
+// Sobreplano reads the sites or what it does with the data.
 import BaseLayout from "@/layouts/BaseLayout.astro";
 
 const CONTACT = "contacto@viviendasobreplano.com";
@@ -22,17 +23,11 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
       <h2 id="que-hacemos" class="text-h3 text-text-primary">Qué hacemos</h2>
       <ul class="mt-4 flex list-disc flex-col gap-3 pl-6 text-body text-text-secondary">
         <li>
-          Leemos una vez al día las fichas públicas de tus proyectos, con un user-agent que nos
-          identifica (<code class="rounded-sm bg-bg-subtle px-1">SobreplanoBot</code>) y respetando
-          tu <code class="rounded-sm bg-bg-subtle px-1">robots.txt</code>.
+          Mostramos tus proyectos con la información que publicas en tu sitio, y siempre decimos
+          que es tuya.
         </li>
-        <li>
-          Guardamos el precio desde, las áreas y la ubicación, y con ellos el histórico de precios
-          de cada proyecto.
-        </li>
-        <li>
-          Cada ficha dice que la información es tuya y enlaza a la ficha del proyecto en tu sitio.
-        </li>
+        <li>Cada proyecto enlaza a su ficha en tu sitio, para que quien se interese llegue a ti.</li>
+        <li>Si algo no se ve como quieres, puedes pedirnos que lo ajustemos o lo retiremos.</li>
       </ul>
     </section>
 
@@ -40,20 +35,14 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
       <h2 id="tus-imagenes" class="text-h3 text-text-primary">Tus imágenes nunca se copian</h2>
       <ul class="mt-4 flex list-disc flex-col gap-3 pl-6 text-body text-text-secondary">
         <li>
-          Solo guardamos la dirección de cada imagen. El navegador de quien visita la ficha la pide
-          a tu servidor: no la descargamos, no la guardamos y no la transformamos.
+          Tus imágenes, recorridos y videos siguen siendo tuyos: no los copiamos, no los guardamos y
+          no los modificamos.
         </li>
         <li>
-          Si cambias o quitas una imagen de tu sitio, cambia o desaparece también aquí.
+          Siempre van con tu nombre, un enlace a tu sitio y la aclaración de que son imágenes de
+          referencia publicadas por ti.
         </li>
-        <li>
-          Junto a las imágenes van tu nombre, un enlace a tu sitio y la leyenda de que son imágenes
-          de referencia publicadas por ti.
-        </li>
-        <li>
-          Los recorridos virtuales se abren en tu sitio, y los videos usan el reproductor de
-          YouTube, que solo se carga cuando la persona hace clic.
-        </li>
+        <li>Si quitas una imagen de tu sitio, deja de verse aquí también.</li>
       </ul>
     </section>
 

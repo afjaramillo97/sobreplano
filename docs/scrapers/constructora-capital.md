@@ -29,6 +29,52 @@ Reviewed on 2026-11-02 (SPEC 06, step 1) by downloading the listing and two proj
 | Unit type (floor plan) | inside `#p_plantas`: `p.destacado.torre` (name, "Planta Apartamento 60.01 m2 Área Total"), `p.precio` (`$ 710,200,000`) or `p.enDolares` ("Consultar precios y disponibilidad con Sala de Ventas"), `p.destacado` (`ÁREA TOTAL: 60.01 m2`), next `p` (`ÁREA PRIVADA: 54.06 m2`, sometimes with no unit: `ÁREA PRIVADA: 64.32`). Read by the LLM from the clean text, not by selector |
 | Construction progress | `div#p_avances_tit` and `div#p_avances` ("ULTIMA PUBLICACIÓN Octubre 2026", a YouTube iframe): changes monthly, removed from the clean text |
 | Other projects | `div#p_otrosproyectos_tit` and `div#p_otrosproyectos` ("TAMBIÉN PUEDEN INTERESARTE / OTROS PROYECTOS"): cards of **other** projects with their own zone and "Desde" price. **The cards change on every request**: two loads of Verde Olivo on 2026-11-02 showed Bambú (Itagüí) and Nature Aqua (Sabaneta), then Bosque Rosa (Rionegro), Urbanity Office and Nature Bio (Sabaneta). Axis had the block in the downloaded HTML, Acento did not |
+| Base URL for media | `<base href="https://www.constructoracapital.com"/>`: every media path is relative (`web_datas/…`) |
+| Cover candidate | `meta[property="og:image"]`, relative (`web_datas/….webp`). On 2026-11-04 it was **never** one of the gallery images (0 of 27), so the cover is the first gallery image with its `mini_` |
+| Gallery image | `#p_imagenes a[rel^="shadowbox[galeria"]`, `href` = the large image. Sub-galleries in page order (`ul.submenu_galeria`: "Imágenes Ambientadas" first, then "Apartamento Modelo …"); 8 to 128 links per page |
+| Gallery small variant | the same link's `style="background-image:url(web_datas/…_mini_….webp)"`. **Read it from the style, never build it from the name**: the numeric prefix can differ (Bambú: `1784654517_0001-…` and `1784654518_mini_0001-…`) |
+| Construction progress photos | `#p_avances a[rel="shadowbox[galeria_avances]"]`: not gallery images, not read |
+| Unit type block | `#p_plantas .planta`, one per floor plan, in page order |
+| Unit type area | inside the block, `.resumen p`: `ÁREA TOTAL: 67.36 m2` (`p.destacado`) and `ÁREA PRIVADA: 61.61 m2` (sometimes without `m2`). Every block on 2026-11-04 has the total area |
+| Floor plan | inside the block, `a[rel^="shadowbox[planta"]` (`href` = the large plan, one per block on 2026-11-04) and its small variant `.mini img[src]` (`…_mini_….webp`) |
+| Unit type tour | inside the block, `.planta_r360 a[href]` ("VER RECORRIDO 360"): Matterport, once `visualid-arq.com` (Trópico). 61 of 85 blocks have one |
+| Project tours | `#p_recorridos_360 a[href]`. The list **repeats** every block's tour with the block's name as text (twice with other decimals: San Agustín 49.83 vs 49.78, Tayrona 54.58 vs 54.26), so a project tour is a link of this list that no block has: Nature Bio "Vista Aérea" (`www.constructoracapital.com/panoramas360/nature-bio/`), Bulevar Verde's two "Apartamento Modelo VIS", Villa Vento's one (its block has no tour link) |
+| Videos | `iframe[src*="youtube.com/embed/"]` in `#p_videos` (project videos, 19 pages) and `#p_video_ultimo_avance` inside `#p_avances` (latest construction progress, 20 pages), in that page order |
+| `<meta name="robots">` | none on any page |
+
+## Media (SPEC 14, step 1, 2026-12-08)
+
+The selectors above were fixed from the 27 project pages stored on 2026-11-04 and checked again on the 27 stored in S3 on 2026-12-08 (same selectors, same findings), without visiting the site.
+
+| On 2026-12-08 | Count |
+| --- | --- |
+| Pages with gallery images | 27 of 27, all with a `mini_` for every image |
+| Unit type blocks | 92 (85 on 2026-11-04), all with a floor plan, its `mini_` and the total area |
+| Pages with two blocks of the same total area | 1 (Entrebosques, 54.19 m²): its plans are not assigned |
+| Blocks with their own tour | 59 (61 on 2026-11-04) |
+| Project tours (not repeated in a block) | 4, in Nature Bio, Bulevar Verde and Villa Vento |
+| Pages with a YouTube video | 23 |
+| Image hosts | `www.constructoracapital.com` only |
+| Tour hosts | `my.matterport.com` (61), `visualid-arq.com` (1), `www.constructoracapital.com` (`/panoramas360/{slug}/`, 1) |
+
+**Hotlink and sizes**, checked by hand once on 2026-12-08 with a browser user agent and `Referer: https://viviendasobreplano.com/proyectos/x/` (a `HEAD` and the first 64 bytes of each file, read in memory, nothing saved). Every image answered `200` (`206` for the range), `image/webp`, with no `Access-Control-Allow-Origin` nor `Cross-Origin-Resource-Policy`: hotlinking is allowed.
+
+| Image | Large (`width`, KB) | `mini_` (`width`, KB) |
+| --- | --- | --- |
+| Artevera, gallery | 1000, 97.5 | 350, 20.7 |
+| Axis, gallery | 1000, 76.2 | 350, 12.3 |
+| Nature Bio, gallery | 1000, 62.0 | 350, 9.4 |
+| Bambú, gallery | 1000, 105.1 | 350, 17.8 |
+| Villa Vento, gallery | 1000, 134.2 | 350, 20.0 |
+| Average, gallery | 1000, 95.0 | 350, 16.0 |
+| Nature Bio, plan 67.36 m² | 1000, 46.2 | 172, 4.0 |
+| Plan 70.52 m² | 1000, 35.6 | 228, 4.2 |
+| Bambú, plan | 1000, 21.6 | 250, 3.0 |
+| Plan apto 08 | 1000, 79.0 | 250, 8.7 |
+
+- Every large image is 1000 px wide and every gallery `mini_` 350 px wide, though the page says neither: `MediaPolicy(image_width=1000, thumb_width=350)` (owner's decision, 2026-12-08), so the gallery gets a `srcset`. Both apply to gallery images only: floor plan `mini_` files are not a fixed width (172 to 250 px, they fit a box about 250 × 170), so a plan keeps `width` and `thumb_width` null.
+- No `mini_` reaches `THUMB_MIN_WIDTH` (640), so the rule picks the `mini_` as the widest of the smaller variants. A card (352 px) shows a 350 px file, a little soft on a 2x screen.
+- `THUMB_BUDGET_KB = 60` for both developers (owner's decision, 2026-12-08): the average gallery `mini_` here is 16.0 KB, the heaviest 20.7 KB.
 
 ## What the pages contain (Axis and Acento, 2026-11-02)
 

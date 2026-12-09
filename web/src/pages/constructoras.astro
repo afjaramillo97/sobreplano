@@ -1,0 +1,66 @@
+---
+// For developers (SPEC 14): that their projects are credited and linked, that their images are
+// never copied, and how to ask for changes or a takedown. On purpose it says nothing about how
+// Sobreplano reads the sites or what it does with the data.
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+const CONTACT = "contacto@viviendasobreplano.com";
+const linkClass = "font-bold text-action-soft-text underline underline-offset-4 hover:text-action";
+---
+
+<BaseLayout
+  title="Para constructoras"
+  description="Cómo Sobreplano muestra los proyectos de las constructoras: lee sus fichas una vez al día, las cita y las enlaza, y carga sus imágenes desde su sitio sin copiarlas."
+>
+  <article class="page max-w-3xl py-12 lg:py-20">
+    <h1 class="text-h1 text-text-primary">Para constructoras</h1>
+    <p class="mt-4 text-body-lg text-text-secondary">
+      Sobreplano es una vitrina de tus proyectos: quien busca vivienda sobre plano en el Valle de
+      Aburrá los encuentra aquí y llega a tu sitio para conocerlos y comprar.
+    </p>
+
+    <section aria-labelledby="que-hacemos" class="mt-12">
+      <h2 id="que-hacemos" class="text-h3 text-text-primary">Qué hacemos</h2>
+      <ul class="mt-4 flex list-disc flex-col gap-3 pl-6 text-body text-text-secondary">
+        <li>
+          Mostramos tus proyectos con la información que publicas en tu sitio, y siempre decimos
+          que es tuya.
+        </li>
+        <li>Cada proyecto enlaza a su ficha en tu sitio, para que quien se interese llegue a ti.</li>
+        <li>Si algo no se ve como quieres, puedes pedirnos que lo ajustemos o lo retiremos.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="tus-imagenes" class="mt-12">
+      <h2 id="tus-imagenes" class="text-h3 text-text-primary">Tus imágenes nunca se copian</h2>
+      <ul class="mt-4 flex list-disc flex-col gap-3 pl-6 text-body text-text-secondary">
+        <li>
+          Tus imágenes, recorridos y videos siguen siendo tuyos: no los copiamos, no los guardamos y
+          no los modificamos.
+        </li>
+        <li>
+          Siempre van con tu nombre, un enlace a tu sitio y la aclaración de que son imágenes de
+          referencia publicadas por ti.
+        </li>
+        <li>Si quitas una imagen de tu sitio, deja de verse aquí también.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="retiro" class="mt-12">
+      <h2 id="retiro" class="text-h3 text-text-primary">Cómo pedir el retiro</h2>
+      <p class="mt-4 text-body text-text-secondary">
+        Escribe a <a href={`mailto:${CONTACT}`} class={linkClass}>{CONTACT}</a> con el nombre de
+        tu constructora. En menos de 48 horas dejamos de mostrar sus imágenes, recorridos y videos.
+        También puedes escribir para corregir un dato.
+      </p>
+    </section>
+
+    <section aria-labelledby="pronto" class="mt-12">
+      <h2 id="pronto" class="text-h3 text-text-primary">Pronto, una vitrina mejor</h2>
+      <p class="mt-4 text-body text-text-secondary">
+        Estamos preparando una forma de mostrar mejor tus proyectos con tu autorización. Si te
+        interesa, escríbenos al mismo correo.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

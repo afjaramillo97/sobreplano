@@ -1,6 +1,7 @@
 """Use case: one daily scrape of one developer's site, from listing to price observations."""
 
 import logging
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
@@ -18,6 +19,7 @@ from sobreplano.domain.errors import (
     FetchError,
     PageParseError,
 )
+from sobreplano.domain.media import ProjectMedia, allowed_media, unit_type_for_areas
 from sobreplano.domain.ports import (
     CatalogRepository,
     DeveloperSite,
@@ -74,6 +76,8 @@ class ScrapeReport:
     input_tokens: int = 0
     output_tokens: int = 0
     pages_with_price: int = 0
+    media_saved: int = 0  # media URLs stored (never the files)
+    media_unassigned: int = 0  # unit type plans and tours with no single unit type
     failures: list[str] = field(default_factory=list[str])
 
 
@@ -235,6 +239,8 @@ class ScrapeDeveloper:
         project = self._project(developer, parsed, extraction, report)
         if self._record_prices(project, page, parsed, extraction, report):
             report.pages_with_price += 1
+        # After the prices, so the page's unit types are already stored.
+        self._save_media(project, parsed, report)
 
     def _extraction(self, text_hash: str, text: str, report: ScrapeReport) -> ExtractionResult:
         # Same clean text, model and prompt: reuse, so an unchanged page costs no tokens.
@@ -360,6 +366,59 @@ class ScrapeDeveloper:
                 report.observations_already_recorded += 1
             priced = True
         return priced
+
+    def _save_media(
+        self, project: Project, parsed: ParsedProjectPage, report: ScrapeReport
+    ) -> None:
+        """Replace the project's media with the page's: URLs only, never a file.
+
+        Images robots.txt forbids are dropped. A floor plan or tour goes to the one stored
+        unit type with its block's area; with none or several, or when two blocks land on
+        the same unit type, it is dropped and logged: no plan beats another unit type's.
+        """
+        url = parsed.canonical_url
+        media = allowed_media(parsed.media, self._robots_allows)
+        stored = self.catalog.list_unit_types(project.id)
+        resolved: list[ProjectMedia] = []
+        for item in media:
+            if item.unit_areas is None:
+                resolved.append(item)
+                continue
+            unit_type = unit_type_for_areas(item.unit_areas, stored)
+            if unit_type is None:
+                report.media_unassigned += 1
+                logger.info(
+                    "%s %s at %s: no single unit type with areas %s",
+                    item.kind,
+                    item.url,
+                    url,
+                    item.unit_areas,
+                )
+                continue
+            resolved.append(replace(item, unit_type_id=unit_type.id))
+        claims = Counter((m.unit_type_id, m.kind) for m in resolved if m.unit_type_id is not None)
+        kept: list[ProjectMedia] = []
+        for item in resolved:
+            if item.unit_type_id is not None and claims[(item.unit_type_id, item.kind)] > 1:
+                report.media_unassigned += 1
+                logger.info(
+                    "%s %s at %s: its unit type has another block", item.kind, item.url, url
+                )
+                continue
+            kept.append(item)
+        removed = self.catalog.replace_project_media(project.id, kept)
+        report.media_saved += len(kept)
+        if removed and not kept:
+            # A redesign that the selectors no longer match looks like this.
+            logger.warning("%s had %d media and now has none: did the site change?", url, removed)
+
+    def _robots_allows(self, url: str) -> bool:
+        # An image whose robots.txt cannot be read is not stored, and the page goes on.
+        try:
+            return self.fetcher.allows(url)
+        except FetchError as error:
+            logger.warning("robots.txt for %s unreadable, media dropped: %s", url, error)
+            return False
 
     def _unit_types(
         self, project: Project, page: list[ValidUnitType], url: str, report: ScrapeReport

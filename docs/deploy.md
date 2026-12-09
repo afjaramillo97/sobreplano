@@ -391,6 +391,28 @@ The zone `viviendasobreplano.com` was bought in Cloudflare Registrar on 2026-11-
 | Real User Monitoring (Web Analytics) | **Turned off** (Speed → Real User Monitoring → *Desactivar completamente*). New zones come with it on, and it injects `static.cloudflareinsights.com/beacon.min.js` into every HTML page served to a browser (not to `curl`): the CSP blocked it, leaving one violation per page. The change took about 2.5 minutes to reach the edge. SPEC 12 keeps to the edge analytics, without a script |
 | HSTS | On 2026-12-01 with `max-age` of **1 month** (the dashboard offers no shorter value), no `includeSubDomains`, no preload. **From 2026-12-08, raise it to 6 months** (SSL/TLS → Edge Certificates) |
 
+### Email Routing for contacto@ (SPEC 14, by hand, once)
+
+`contacto@viviendasobreplano.com` is the address `/constructoras/` and the terms (item 10) give
+developers to ask for a takedown. Cloudflare Email Routing forwards it to the owner's personal
+inbox, which is written nowhere in the repository or on the site. It costs nothing and only
+receives: nothing is sent from the domain.
+
+1. Email → Email Routing → *Get started* in the zone `viviendasobreplano.com`.
+2. Custom address `contacto`, action *Send to an email*, destination the owner's inbox.
+   Cloudflare emails the destination a link to verify it; the rule stays inactive until it is
+   clicked.
+3. Let Email Routing add its records. It adds three `MX` records (`route1/2/3.mx.cloudflare.net`)
+   and replaces the SPF record: `v=spf1 -all` becomes
+   `v=spf1 include:_spf.mx.cloudflare.net ~all`, which forwarded mail needs to pass SPF. DMARC
+   (`p=reject`) stays as it is.
+4. Leave the catch-all off: mail to any other address of the domain is rejected.
+5. Check: send a message to `contacto@` from an outside account and see it arrive. In Email
+   Routing → *Activity log* it shows as *Forwarded*.
+
+A reply sent from the personal inbox shows that address to the developer. That is accepted for
+now: Email Routing does not send mail.
+
 ### First rollout (2026-12-01)
 
 Order, because each step needs the one before. The site's daily build reads `https://viviendasobreplano.com/api`, which only exists once the Worker is up, so the first Worker deploy is done from a laptop.
@@ -440,6 +462,32 @@ If the function URL leaks, nothing needs to change: without the secret it answer
   aws lambda update-function-code --function-name sobreplano-api --image-uri "<repo>@<digest>"
   ```
   The same for `sobreplano-maintenance` with a `maintenance-` image.
+
+### Taking down a developer's media (SPEC 14)
+
+`/constructoras/` and the terms (item 10) promise that a developer who asks at `contacto@` stops
+seeing its images, tours and videos on the site **within 48 hours**. Nothing is copied, so there is
+nothing to delete: switch them off and rebuild.
+
+1. In the Supabase dashboard (SQL editor of the production project), with the developer's slug:
+   ```sql
+   UPDATE developers SET media_allowed = false WHERE slug = 'constructora-capital';
+   ```
+   From then on the API returns no media for its projects; the scraper keeps storing the URLs,
+   so turning them back on needs no new run.
+2. Rebuild the site, which holds the media in its pages: `gh workflow run deploy-web.yml --ref main`
+   (or Actions → deploy-web → Run workflow). Until it finishes, yesterday's pages still show them.
+3. Check that the API returns none, and that a project page of the developer shows our drawing:
+   ```bash
+   curl -s 'https://viviendasobreplano.com/api/projects?limit=50' \
+     | jq '[.items[] | select(.developer.slug == "constructora-capital")
+            | (.media | length) + ([.cover_image_url, .unit_types[].floor_plan, .unit_types[].tour_url]
+            | map(select(. != null)) | length)] | add'   # 0
+   ```
+   With more than 50 projects, repeat with `offset=50`.
+4. Answer the developer from the inbox, saying it is done.
+
+To show them again, when the developer agrees: the same `UPDATE` with `true`, then step 2.
 
 ### Checks
 

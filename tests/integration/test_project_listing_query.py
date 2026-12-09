@@ -2,7 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from factories import (
@@ -12,6 +12,7 @@ from factories import (
     add_project,
     add_unit_type,
 )
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from sobreplano.domain.catalog import Developer, GeoPoint, Municipality
@@ -22,8 +23,10 @@ from sobreplano.domain.listings import (
     ProjectSort,
     PublicationStatus,
 )
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.pricing import ObservationSource
 from sobreplano.infrastructure.db.catalog_repository import SqlCatalogRepository
+from sobreplano.infrastructure.db.models import DeveloperRow
 from sobreplano.infrastructure.db.price_observation_repository import (
     SqlPriceObservationRepository,
 )
@@ -702,3 +705,132 @@ def test_developer_without_observations_has_no_price(
         "Proyecto A/Tipo 01": PublicationStatus.NO_PRICE,
     }
     assert search(query, developer, current_only=True).total == 0
+
+
+# Media (SPEC 14)
+
+
+def media_for(
+    catalog: SqlCatalogRepository, project_id: UUID, plan_unit: UUID | None = None
+) -> None:
+    """A cover with its small variant, a second image, a tour, a video and maybe a plan."""
+    media = [
+        ProjectMedia(
+            kind=MediaKind.VIDEO, url="https://www.youtube.com/watch?v=J1X3F0aH4yI", position=0
+        ),
+        ProjectMedia(kind=MediaKind.IMAGE, url="https://example.com/b.webp", position=1),
+        ProjectMedia(kind=MediaKind.TOUR, url="https://visualid-arq.com/x/", position=0),
+        ProjectMedia(
+            kind=MediaKind.IMAGE,
+            url="https://example.com/a.webp",
+            position=0,
+            thumb_url="https://example.com/a_mini.webp",
+            width=1000,
+            thumb_width=350,
+        ),
+    ]
+    if plan_unit is not None:
+        media += [
+            ProjectMedia(
+                kind=MediaKind.FLOOR_PLAN,
+                url="https://example.com/plan.webp",
+                position=0,
+                unit_type_id=plan_unit,
+                thumb_url="https://example.com/plan_mini.webp",
+            ),
+            ProjectMedia(
+                kind=MediaKind.TOUR,
+                url="https://my.matterport.com/show/?m=iqH19cR3bgj",
+                position=1,
+                unit_type_id=plan_unit,
+            ),
+        ]
+    catalog.replace_project_media(project_id, media)
+
+
+def test_listing_and_detail_carry_cover_media_and_unit_type_plans(
+    query: SqlProjectListingQuery,
+    catalog: SqlCatalogRepository,
+    observations: SqlPriceObservationRepository,
+    developer: Developer,
+) -> None:
+    project = add_project(catalog, developer, "Con fotos")
+    with_plan = add_unit_type(catalog, project, "Tipo A")
+    add_unit_type(catalog, project, "Tipo B")
+    add_price(observations, with_plan, 28, 400_000_000)
+    media_for(catalog, project.id, plan_unit=with_plan.id)
+
+    [listing] = search(query, developer).items
+    detail = query.get_project(project.slug)
+
+    assert detail is not None
+    for found in (listing, detail.project):
+        assert found.cover_image_url == "https://example.com/a_mini.webp"
+        assert [(m.kind, m.url) for m in found.media] == [
+            (MediaKind.IMAGE, "https://example.com/a.webp"),
+            (MediaKind.IMAGE, "https://example.com/b.webp"),
+            (MediaKind.TOUR, "https://visualid-arq.com/x/"),
+            (MediaKind.VIDEO, "https://www.youtube.com/watch?v=J1X3F0aH4yI"),
+        ]
+        tipo_a, tipo_b = found.unit_types
+        assert tipo_a.floor_plan is not None
+        assert tipo_a.floor_plan.thumb_url == "https://example.com/plan_mini.webp"
+        assert tipo_a.tour_url == "https://my.matterport.com/show/?m=iqH19cR3bgj"
+        assert (tipo_b.floor_plan, tipo_b.tour_url) == (None, None)
+    assert detail.unit_types[0].listing.floor_plan is not None
+
+
+def test_a_project_without_images_has_no_cover(
+    query: SqlProjectListingQuery, catalog: SqlCatalogRepository, developer: Developer
+) -> None:
+    project = add_project(catalog, developer, "Sin fotos")
+    add_unit_type(catalog, project, "Tipo A")
+    catalog.replace_project_media(
+        project.id,
+        [ProjectMedia(kind=MediaKind.TOUR, url="https://visualid-arq.com/x/", position=0)],
+    )
+
+    [listing] = search(query, developer).items
+
+    assert listing.cover_image_url is None
+    assert [m.kind for m in listing.media] == [MediaKind.TOUR]
+
+
+def test_media_allowed_false_hides_every_media(
+    query: SqlProjectListingQuery,
+    session: Session,
+    catalog: SqlCatalogRepository,
+    developer: Developer,
+) -> None:
+    project = add_project(catalog, developer, "Retiro pedido")
+    unit_type = add_unit_type(catalog, project, "Tipo A")
+    media_for(catalog, project.id, plan_unit=unit_type.id)
+    session.execute(
+        update(DeveloperRow).where(DeveloperRow.id == developer.id).values(media_allowed=False)
+    )
+
+    [listing] = search(query, developer).items
+    detail = query.get_project(project.slug)
+
+    assert detail is not None
+    for found in (listing, detail.project):
+        assert (found.media, found.cover_image_url) == ((), None)
+        assert [u.floor_plan for u in found.unit_types] == [None]
+        assert [u.tour_url for u in found.unit_types] == [None]
+
+
+@pytest.mark.usefixtures("publication")
+def test_a_project_the_developer_no_longer_publishes_has_no_media(
+    query: SqlProjectListingQuery, catalog: SqlCatalogRepository, developer: Developer
+) -> None:
+    items = {item.name: item for item in search(query, developer).items}
+    for name in ("Retirado", "Vigente"):
+        media_for(catalog, items[name].id, plan_unit=items[name].unit_types[0].id)
+
+    items = {item.name: item for item in search(query, developer).items}
+    detail = query.get_project(items["Retirado"].slug)
+
+    assert items["Retirado"].media == () and items["Retirado"].cover_image_url is None
+    assert items["Retirado"].unit_types[0].floor_plan is None
+    assert detail is not None and detail.project.media == ()
+    assert items["Vigente"].cover_image_url == "https://example.com/a_mini.webp"

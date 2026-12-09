@@ -205,6 +205,71 @@
         "title": "LocationOut",
         "type": "object"
       },
+      "MediaKind": {
+        "description": "What a media URL points to.",
+        "enum": [
+          "image",
+          "tour",
+          "video",
+          "floor_plan"
+        ],
+        "title": "MediaKind",
+        "type": "string"
+      },
+      "MediaOut": {
+        "description": "An image, tour, video or floor plan URL on the developer's own site (SPEC 14).\n\nSobreplano stores no file: the browser loads each URL from the developer. thumb_url is\nthe smaller copy the developer publishes, only for images and floor plans; the widths\nare in pixels, null when the page does not say them.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
+          "thumb_width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Width"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "kind",
+          "url",
+          "thumb_url",
+          "width",
+          "thumb_width"
+        ],
+        "title": "MediaOut",
+        "type": "object"
+      },
       "Municipality": {
         "description": "Municipalities of the Aburrá Valley; values are the slugs stored in the database.",
         "enum": [
@@ -258,6 +323,17 @@
       "ProjectDetailOut": {
         "description": "A project with all its unit types and their price history.",
         "properties": {
+          "cover_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image Url"
+          },
           "developer": {
             "$ref": "#/components/schemas/DeveloperOut"
           },
@@ -275,6 +351,13 @@
                 "type": "null"
               }
             ]
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/MediaOut"
+            },
+            "title": "Media",
+            "type": "array"
           },
           "municipality": {
             "$ref": "#/components/schemas/Municipality"
@@ -323,6 +406,8 @@
           "location",
           "source_url",
           "status",
+          "cover_image_url",
+          "media",
           "unit_types"
         ],
         "title": "ProjectDetailOut",
@@ -363,6 +448,17 @@
       "ProjectOut": {
         "description": "A project in the listing. With unit type filters, only the unit types that match.",
         "properties": {
+          "cover_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image Url"
+          },
           "developer": {
             "$ref": "#/components/schemas/DeveloperOut"
           },
@@ -380,6 +476,13 @@
                 "type": "null"
               }
             ]
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/MediaOut"
+            },
+            "title": "Media",
+            "type": "array"
           },
           "municipality": {
             "$ref": "#/components/schemas/Municipality"
@@ -428,6 +531,8 @@
           "location",
           "source_url",
           "status",
+          "cover_image_url",
+          "media",
           "unit_types"
         ],
         "title": "ProjectOut",
@@ -512,6 +617,16 @@
               }
             ]
           },
+          "floor_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/PricePointOut"
@@ -562,6 +677,17 @@
           },
           "status": {
             "$ref": "#/components/schemas/PublicationStatus"
+          },
+          "tour_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tour Url"
           }
         },
         "required": [
@@ -577,13 +703,15 @@
           "price_per_m2_cop",
           "area_basis",
           "status",
+          "floor_plan",
+          "tour_url",
           "history"
         ],
         "title": "UnitTypeDetailOut",
         "type": "object"
       },
       "UnitTypeOut": {
-        "description": "A unit type with its latest and first price; areas are numbers, not strings.\n\nstatus says whether the developer still publishes it: not_published keeps the last\nprice seen, so read it as \"last seen on observed_on\", never as a current price.",
+        "description": "A unit type with its latest and first price; areas are numbers, not strings.\n\nstatus says whether the developer still publishes it: not_published keeps the last\nprice seen, so read it as \"last seen on observed_on\", never as a current price.\nfloor_plan and tour_url are null without one, for a project the developer no longer\npublishes, and for a developer that asked to take its media down.",
         "properties": {
           "area_basis": {
             "$ref": "#/components/schemas/AreaBasis"
@@ -642,6 +770,16 @@
               }
             ]
           },
+          "floor_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -685,6 +823,17 @@
           },
           "status": {
             "$ref": "#/components/schemas/PublicationStatus"
+          },
+          "tour_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tour Url"
           }
         },
         "required": [
@@ -699,7 +848,9 @@
           "change_since_first_pct",
           "price_per_m2_cop",
           "area_basis",
-          "status"
+          "status",
+          "floor_plan",
+          "tour_url"
         ],
         "title": "UnitTypeOut",
         "type": "object"

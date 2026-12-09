@@ -249,7 +249,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [x] `curl -sI https://<sitio>/api/projects/{slug}` trae `cache-control: no-store`, y `cf-cache-status` no es `HIT` en la segunda petición.
 - [x] `curl -sI https://<sitio>/` trae `content-security-policy` con `frame-ancestors 'none'`, y además `x-content-type-options`, `referrer-policy` y `permissions-policy`. La consola del navegador no muestra mensajes `Content Security Policy` en ninguna página.
 - [x] `grep -rl '"history"' web/dist` no devuelve nada en el build de producción.
-- [ ] `deploy-web.yml` corrió por su horario al menos una vez. El sitio muestra la fecha de la última observación de ese día y la tasa de referencia con el corte vigente.
+- [x] `deploy-web.yml` corrió por su horario al menos una vez. El sitio muestra la fecha de la última observación de ese día y la tasa de referencia con el corte vigente.
 - [x] Con la API apagada a propósito, `deploy-web.yml` falla en el build y el sitio publicado sigue respondiendo.
 - [x] `sobreplano-maintenance` corrió por su horario. El log muestra cuántas ventanas y conversaciones borró.
 - [x] La alarma de `429` llega al correo en una prueba forzada (con el umbral bajado y vuelto a subir).

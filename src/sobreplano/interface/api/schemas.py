@@ -20,6 +20,7 @@ from sobreplano.domain.listings import (
     UnitTypeDetail,
     UnitTypeListing,
 )
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.pricing import ObservationSource
 
 
@@ -61,11 +62,38 @@ class PricePointOut(BaseModel):
         return cls(price_cop=point.price_cop, observed_on=point.observed_on, source=point.source)
 
 
+class MediaOut(BaseModel):
+    """An image, tour, video or floor plan URL on the developer's own site (SPEC 14).
+
+    Sobreplano stores no file: the browser loads each URL from the developer. thumb_url is
+    the smaller copy the developer publishes, only for images and floor plans; the widths
+    are in pixels, null when the page does not say them.
+    """
+
+    kind: MediaKind
+    url: str
+    thumb_url: str | None
+    width: int | None
+    thumb_width: int | None
+
+    @classmethod
+    def from_domain(cls, media: ProjectMedia) -> "MediaOut":
+        return cls(
+            kind=media.kind,
+            url=media.url,
+            thumb_url=media.thumb_url,
+            width=media.width,
+            thumb_width=media.thumb_width,
+        )
+
+
 class UnitTypeOut(BaseModel):
     """A unit type with its latest and first price; areas are numbers, not strings.
 
     status says whether the developer still publishes it: not_published keeps the last
     price seen, so read it as "last seen on observed_on", never as a current price.
+    floor_plan and tour_url are null without one, for a project the developer no longer
+    publishes, and for a developer that asked to take its media down.
     """
 
     id: UUID
@@ -80,6 +108,8 @@ class UnitTypeOut(BaseModel):
     price_per_m2_cop: int | None
     area_basis: AreaBasis
     status: PublicationStatus
+    floor_plan: MediaOut | None
+    tour_url: str | None
 
     @classmethod
     def from_domain(cls, unit_type: UnitTypeListing) -> "UnitTypeOut":
@@ -104,6 +134,10 @@ class UnitTypeOut(BaseModel):
             price_per_m2_cop=unit_type.price_per_m2_cop,
             area_basis=unit_type.area_basis,
             status=unit_type.status,
+            floor_plan=(
+                None if unit_type.floor_plan is None else MediaOut.from_domain(unit_type.floor_plan)
+            ),
+            tour_url=unit_type.tour_url,
         )
 
 
@@ -125,6 +159,11 @@ class ProjectBase(BaseModel):
 
     status is current if one of its unit types is, else not_published if one has a price,
     else no_price. In the listing it is computed from the unit types it carries.
+
+    media are the project's own images (the cover first), then tours, then videos, each in
+    the developer's order. cover_image_url is the cover's small copy, or the cover itself.
+    Both are empty for a not_published project and for a developer that asked to take its
+    media down.
     """
 
     id: UUID
@@ -136,6 +175,8 @@ class ProjectBase(BaseModel):
     location: LocationOut | None  # null while the developer publishes no map
     source_url: str
     status: PublicationStatus
+    cover_image_url: str | None
+    media: list[MediaOut]
 
 
 class ProjectOut(ProjectBase):
@@ -198,6 +239,8 @@ def _project_fields(project: ProjectListing) -> dict[str, Any]:
         ),
         "source_url": project.source_url,
         "status": project.status,
+        "cover_image_url": project.cover_image_url,
+        "media": [MediaOut.from_domain(item) for item in project.media],
     }
 
 

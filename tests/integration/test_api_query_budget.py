@@ -12,6 +12,7 @@ from sqlalchemy.engine.interfaces import DBAPICursor, ExecutionContext
 from sqlalchemy.orm import Session
 
 from sobreplano.domain.catalog import Developer, Project
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.infrastructure.db.catalog_repository import SqlCatalogRepository
 from sobreplano.infrastructure.db.price_observation_repository import (
     SqlPriceObservationRepository,
@@ -19,7 +20,7 @@ from sobreplano.infrastructure.db.price_observation_repository import (
 
 pytestmark = pytest.mark.integration
 
-MAX_SELECTS = 3  # listing and detail
+MAX_SELECTS = 4  # listing and detail; the 4th reads the page's media (SPEC 14)
 MAX_DEVELOPER_SELECTS = 1
 
 
@@ -56,15 +57,28 @@ def add_catalog(
     observations: SqlPriceObservationRepository,
     developer: Developer,
 ) -> list[Project]:
-    """Three projects with two unit types each and two days of prices."""
+    """Three projects with two unit types each, two days of prices and media."""
     projects: list[Project] = []
     for name in ("Proyecto A", "Proyecto B", "Proyecto C"):
         project = add_project(catalog, developer, name)
         projects.append(project)
-        for unit_name in ("Tipo 01", "Tipo 02"):
+        media = [
+            ProjectMedia(kind=MediaKind.IMAGE, url=f"https://example.com/{i}.webp", position=i)
+            for i in range(3)
+        ]
+        for index, unit_name in enumerate(("Tipo 01", "Tipo 02")):
             unit_type = add_unit_type(catalog, project, unit_name)
             add_price(observations, unit_type, 27, 400_000_000)
             add_price(observations, unit_type, 28, 450_000_000)
+            media.append(
+                ProjectMedia(
+                    kind=MediaKind.FLOOR_PLAN,
+                    url=f"https://example.com/plan-{index}.webp",
+                    position=index,
+                    unit_type_id=unit_type.id,
+                )
+            )
+        catalog.replace_project_media(project.id, media)
     return projects
 
 

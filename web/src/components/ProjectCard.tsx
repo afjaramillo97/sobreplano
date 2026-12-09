@@ -37,14 +37,18 @@ export type CardProject = {
   from?: CardUnit | null;
   /** The developer no longer publishes it (SPEC 13): the card says so instead of a price. */
   retired?: boolean;
+  /** The cover's small copy on the developer's site (SPEC 14); our drawing without one. */
+  coverImageUrl?: string | null;
 };
 
 type Props = Omit<React.ComponentProps<"a">, "href" | "children"> & {
   project: CardProject;
   /** The "desde" to show, when it is not the project's own (a search with unit filters). */
   from?: CardUnit | null;
-  /** For the first card on screen: its image loads eagerly. */
+  /** For the first card on screen: its image is the likely LCP, eager with high priority. */
   priority?: boolean;
+  /** The other cards visible on opening load eagerly; the rest wait (the default). */
+  loading?: "eager" | "lazy";
   /** Heading level of the project name, so the page outline stays in order. */
   headingLevel?: 2 | 3;
   /** "sm": the small card of the advisor's answers and panel (SPEC 11c). */
@@ -58,6 +62,7 @@ export default function ProjectCard({
   project,
   from: fromProp,
   priority = false,
+  loading = "lazy",
   headingLevel = 2,
   size = "md",
   action,
@@ -82,7 +87,14 @@ export default function ProjectCard({
       {...linkProps}
     >
       <div className="relative">
-        <ProjectImage className="aspect-[352/200] rounded-t-md" priority={priority} />
+        <ProjectImage
+          className="aspect-[352/200] w-full rounded-t-md"
+          src={project.coverImageUrl}
+          width={352}
+          height={200}
+          priority={priority}
+          loading={loading}
+        />
         {/* In the flow below the image, nudged 12 down and 8 left past the card's edge: the
             layout of the approved SPEC 11a captures (the badge is position: relative). */}
         {from?.changePct != null && (

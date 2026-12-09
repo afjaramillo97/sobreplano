@@ -8,9 +8,11 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from sobreplano.domain.media import MediaKind
 from sobreplano.infrastructure.db.models import (
     DeveloperRow,
     PriceObservationRow,
+    ProjectMediaRow,
     ProjectRow,
     UnitTypeRow,
 )
@@ -74,3 +76,35 @@ def test_seed_is_idempotent(session: Session) -> None:
     assert after_first == [b + a for b, a in zip(before, [1, 3, 3, 3], strict=True)]
     assert second == SeedReport()
     assert counts(session) == after_first
+
+
+def test_seed_media_are_stored_and_replaced_on_every_run(session: Session) -> None:
+    seed = fictitious_seed()
+    data = seed.model_dump(mode="json")
+    first = data["projects"][0]
+    first["media"] = [
+        {"kind": "image", "url": "http://127.0.0.1:4410/portada.webp"},
+        {"kind": "video", "url": "https://www.youtube.com/watch?v=J1X3F0aH4yI"},
+    ]
+    first["unit_types"][0] |= {
+        "floor_plan": "http://127.0.0.1:4410/planta.webp",
+        "tour_url": "https://my.matterport.com/show/?m=iqH19cR3bgj",
+    }
+    seed = SeedFile.model_validate(data)
+
+    report = run_seed(session, seed)
+    run_seed(session, seed)
+
+    rows = session.scalars(
+        select(ProjectMediaRow)
+        .join(ProjectRow, ProjectRow.id == ProjectMediaRow.project_id)
+        .where(ProjectRow.slug == first["slug"])
+        .order_by(ProjectMediaRow.kind, ProjectMediaRow.position)
+    ).all()
+    assert report.media_saved == 4
+    assert [(r.kind, r.position, r.unit_type_id is not None) for r in rows] == [
+        (MediaKind.FLOOR_PLAN, 0, True),
+        (MediaKind.IMAGE, 0, False),
+        (MediaKind.TOUR, 0, True),
+        (MediaKind.VIDEO, 0, False),
+    ]

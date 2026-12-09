@@ -26,7 +26,12 @@ def public_tables(session: Session) -> list[tuple[str, bool]]:
 
 
 def test_there_are_tables_to_check(session: Session) -> None:
-    assert len(public_tables(session)) >= 14  # guards against a query that finds nothing
+    assert len(public_tables(session)) >= 15  # guards against a query that finds nothing
+
+
+def test_the_media_table_is_among_them(session: Session) -> None:
+    # SPEC 14: project_media is checked like the others, with RLS on.
+    assert ("project_media", True) in public_tables(session)
 
 
 def test_every_public_table_has_row_level_security(session: Session) -> None:

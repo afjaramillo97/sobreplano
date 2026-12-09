@@ -42,6 +42,14 @@ Aburrá Valley, Colombia. By using the site, the API or the advisor you accept t
    your IP address. Its use is covered by Cloudflare's
    [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/). The site
    is served by Cloudflare, which also sees your IP address to deliver it.
+10. **Project images.** Photos, renders, floor plans, virtual tours and videos belong to each
+    developer. Sobreplano never copies them: it keeps only their address, and your browser loads
+    each image from the developer's own website, which receives your IP address to send it. They
+    are reference images published by the developer and may not match the finished project. Tours
+    open on the developer's website. Videos use YouTube's player on `youtube-nocookie.com`, which
+    loads only when you click it; from then on YouTube receives your IP address. A developer can
+    ask for its images to be taken down at contacto@viviendasobreplano.com: they stop showing
+    within 48 hours. More at [/constructoras/](https://viviendasobreplano.com/constructoras/).
 
 ## Español
 
@@ -83,3 +91,12 @@ Valle de Aburrá, Colombia. Al usar el sitio, la API o el asesor aceptas estos t
    y tu dirección IP. Su uso se rige por el
    [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/) de
    Cloudflare. El sitio lo sirve Cloudflare, que también ve tu dirección IP para entregarlo.
+10. **Imágenes de los proyectos.** Las fotos, renders, plantas, recorridos virtuales y videos son
+    de cada constructora. Sobreplano nunca los copia: solo guarda su dirección, y tu navegador
+    carga cada imagen desde el sitio de la constructora, que recibe tu dirección IP para
+    enviarla. Son imágenes de referencia publicadas por la constructora y pueden no corresponder
+    al proyecto terminado. Los recorridos se abren en el sitio de la constructora. Los videos
+    usan el reproductor de YouTube en `youtube-nocookie.com`, que solo se carga cuando haces
+    clic; desde ese momento YouTube recibe tu dirección IP. Una constructora puede pedir el
+    retiro de sus imágenes en contacto@viviendasobreplano.com: dejan de mostrarse en menos de 48
+    horas. Más en [/constructoras/](https://viviendasobreplano.com/constructoras/).

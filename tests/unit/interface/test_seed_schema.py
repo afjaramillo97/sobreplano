@@ -2,6 +2,7 @@
 
 import copy
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -166,3 +167,84 @@ def test_project_without_coordinates_has_no_location() -> None:
 def test_only_one_coordinate_is_rejected() -> None:
     with pytest.raises(ValidationError, match="both lat and lon"):
         parse(with_change(["lon"], _DELETE))
+
+
+# Media (SPEC 14)
+
+
+def with_media(media: list[dict[str, str]], **unit_media: str) -> dict[str, Any]:
+    data = copy.deepcopy(VALID)
+    data["projects"][0]["media"] = media
+    data["projects"][0]["unit_types"][0] |= unit_media
+    return data
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.constructoracapital.com/web_datas/a.webp",
+        "http://127.0.0.1:4410/portada.webp",
+    ],
+)
+def test_https_and_the_local_test_server_are_accepted(url: str) -> None:
+    project = parse(with_media([{"kind": "image", "url": url}], floor_plan=url)).projects[0]
+    assert project.has_media()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://example.com/a.webp",
+        "http://127.0.0.1:8000/a.webp",
+        "http://localhost:4410/a.webp",
+        "javascript:alert(1)",
+        "https://example.com/a b.webp",
+        "https://example.com/a.webp#x",
+        "https://example.com/" + "a" * 500,
+    ],
+)
+def test_other_media_urls_are_rejected(url: str) -> None:
+    with pytest.raises(ValidationError):
+        parse(with_media([{"kind": "image", "url": url}]))
+    with pytest.raises(ValidationError):
+        parse(with_media([], floor_plan=url))
+
+
+def test_a_floor_plan_goes_on_its_unit_type_not_in_the_project_media() -> None:
+    with pytest.raises(ValidationError, match="floor_plan"):
+        parse(with_media([{"kind": "floor_plan", "url": "https://example.com/p.webp"}]))
+
+
+def test_a_repeated_tour_is_rejected() -> None:
+    tour = "https://my.matterport.com/show/?m=iqH19cR3bgj"
+    with pytest.raises(ValidationError, match="repeated"):
+        parse(with_media([{"kind": "tour", "url": tour}], tour_url=tour))
+
+
+def test_media_are_numbered_within_each_kind_and_unit_tours_follow() -> None:
+    project = parse(
+        with_media(
+            [
+                {"kind": "image", "url": "https://example.com/a.webp"},
+                {"kind": "image", "url": "https://example.com/b.webp"},
+                {"kind": "tour", "url": "https://visualid-arq.com/x/"},
+            ],
+            floor_plan="https://example.com/p.webp",
+            tour_url="https://my.matterport.com/show/?m=iqH19cR3bgj",
+        )
+    ).projects[0]
+    unit_id = uuid4()
+
+    media = project.to_media({"Tipo A": unit_id})
+
+    assert [(m.kind.value, m.position, m.unit_type_id) for m in media] == [
+        ("image", 0, None),
+        ("image", 1, None),
+        ("tour", 0, None),
+        ("floor_plan", 0, unit_id),
+        ("tour", 1, unit_id),
+    ]
+
+
+def test_a_project_without_media_does_not_touch_stored_ones() -> None:
+    assert not parse(copy.deepcopy(VALID)).projects[0].has_media()

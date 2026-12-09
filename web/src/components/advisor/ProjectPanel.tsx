@@ -73,7 +73,7 @@ function ProjectInContext({
           </button>
         )}
       </div>
-      <ProjectImage className="aspect-[323/200] rounded-md" />
+      <ProjectImage className="aspect-[323/200] w-full rounded-md" src={project.coverImageUrl} width={323} height={200} />
       <div className="flex flex-col gap-1">
         <h2 id="proyecto-contexto" className="text-h3 text-text-heading-alt">
           {project.name}

@@ -5,9 +5,13 @@ import Comparison from "@/components/compare/Comparison";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { loadCatalog } from "@/lib/catalog";
 import { toCompareItem } from "@/lib/compare";
+import { imgSrcDirective, mediaHostsFrom } from "@/lib/media";
 import { buildReferenceRate } from "@/lib/reference-rate";
 
 const items = (await loadCatalog()).map(toCompareItem);
+// Each column shows its project's cover (SPEC 14); which ones depends on ?p=, so no preconnect.
+const imgSrc = imgSrcDirective(mediaHostsFrom(items));
+if (imgSrc) Astro.csp?.insertDirective(imgSrc);
 const reference = await buildReferenceRate();
 ---
 

@@ -2,12 +2,17 @@
 
 import logging
 from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 
 from sobreplano.domain.catalog import GeoPoint, Municipality
 from sobreplano.domain.errors import PageParseError
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.scraping import FetchedPage
+from sobreplano.infrastructure.scraping import constructora_capital
 from sobreplano.infrastructure.scraping.constructora_capital import (
     CAPITAL_ZONES,
     ConstructoraCapitalSite,
@@ -179,3 +184,101 @@ def test_coordinates_outside_the_valley_are_a_parse_error() -> None:
 def test_zone_table_only_maps_to_aburra_valley_municipalities() -> None:
     assert set(CAPITAL_ZONES.values()) <= set(Municipality)
     assert not any(zone.startswith("rionegro") for zone in CAPITAL_ZONES)
+
+
+# Media (SPEC 14)
+
+
+def no_media(soup: BeautifulSoup, canonical_url: str) -> tuple[ProjectMedia, ...]:
+    return ()
+
+
+MEDIA_FIXTURE = Path(__file__).parent / "fixtures" / "constructora_capital" / "media.html"
+DATAS = f"{BASE}/web_datas"
+
+
+def media_page() -> FetchedPage:
+    return FetchedPage(
+        url=f"{BASE}/proyecto/1/medellin-y-alrededores/envigado/900/prueba-media",
+        status=200,
+        html=MEDIA_FIXTURE.read_text(encoding="utf-8"),
+        fetched_at=datetime(2026, 12, 8, 11, 0, tzinfo=UTC),
+    )
+
+
+def parsed_media() -> tuple[ProjectMedia, ...]:
+    parsed = SITE.parse_project(media_page())
+    assert parsed is not None
+    return parsed.media
+
+
+def test_gallery_images_come_with_their_mini_and_the_site_widths() -> None:
+    images = [m for m in parsed_media() if m.kind is MediaKind.IMAGE]
+    # The og:image is not a gallery image, so the first image with a mini_ is the cover.
+    assert [(m.url, m.position, m.thumb_url, m.width, m.thumb_width) for m in images] == [
+        (
+            f"{DATAS}/1700000001_salon.jpg.webp",
+            0,
+            f"{DATAS}/1700000002_mini_salon.jpg.webp",
+            1000,
+            350,
+        ),
+        (f"{DATAS}/1700000003_piscina.webp", 1, f"{DATAS}/1700000003_mini_piscina.webp", 1000, 350),
+    ]
+
+
+def test_each_block_gives_its_plan_and_tour_with_its_areas() -> None:
+    media = parsed_media()
+    plans = [
+        (m.url, m.thumb_url, m.unit_areas, m.width) for m in media if m.kind is MediaKind.FLOOR_PLAN
+    ]
+    assert plans == [
+        (
+            f"{DATAS}/1700000010_60.webp",
+            f"{DATAS}/1700000010_mini_60.webp",
+            (Decimal("60.01"), Decimal("54.06")),
+            None,
+        ),
+        (
+            f"{DATAS}/1700000011_54a.webp",
+            f"{DATAS}/1700000011_mini_54a.webp",
+            (Decimal("54.19"), Decimal("48.20")),
+            None,
+        ),
+        (
+            f"{DATAS}/1700000012_54b.webp",
+            f"{DATAS}/1700000012_mini_54b.webp",
+            (Decimal("54.19"), Decimal("48.75")),
+            None,
+        ),
+    ]
+    tours = [(m.url, m.unit_areas) for m in media if m.kind is MediaKind.TOUR]
+    # The block's Matterport, listed again in #p_recorridos_360, stays on the block only.
+    assert tours == [
+        (f"{BASE}/panoramas360/prueba-media/", None),
+        ("https://my.matterport.com/show/?m=iqH19cR3bgj", (Decimal("60.01"), Decimal("54.06"))),
+    ]
+
+
+def test_videos_include_the_construction_progress_one_removed_from_the_text() -> None:
+    videos = [m.url for m in parsed_media() if m.kind is MediaKind.VIDEO]
+    assert videos == [
+        "https://www.youtube.com/watch?v=J1X3F0aH4yI",
+        "https://www.youtube.com/watch?v=t-SrGb6tHg0",
+    ]
+
+
+def test_progress_photos_and_bad_links_are_not_media(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO):
+        media = parsed_media()
+    assert not any("avance" in m.url for m in media)
+    assert "media URL dropped" in caplog.text and "javascript:alert(1)" in caplog.text
+
+
+def test_reading_media_leaves_the_clean_text_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
+    with_media = SITE.parse_project(media_page())
+    monkeypatch.setattr(constructora_capital, "_media", no_media)
+    without_media = SITE.parse_project(media_page())
+    assert with_media is not None and without_media is not None
+    assert with_media.text == without_media.text
+    assert "ÁREA TOTAL: 60.01" in with_media.text and "Octubre 2026" not in with_media.text

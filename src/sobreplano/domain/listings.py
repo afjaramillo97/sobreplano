@@ -10,6 +10,7 @@ from uuid import UUID
 
 from sobreplano.domain.catalog import GeoPoint, Municipality
 from sobreplano.domain.errors import DomainValidationError
+from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.pricing import ObservationSource
 
 
@@ -85,6 +86,9 @@ class UnitTypeListing:
     latest_price: LatestPrice | None
     first_price: PricePoint | None  # first observation; None when there are no prices
     status: PublicationStatus  # see unit_type_status
+    # The developer's own plan and tour of this unit type (SPEC 14); URLs only.
+    floor_plan: ProjectMedia | None = None
+    tour_url: str | None = None
 
     @property
     def area_basis(self) -> AreaBasis:
@@ -145,6 +149,16 @@ class ProjectListing:
     location: GeoPoint | None
     source_url: str
     unit_types: list[UnitTypeListing]
+    # The project's own media: images (cover first), then tours, then videos (SPEC 14).
+    media: tuple[ProjectMedia, ...] = ()
+
+    @property
+    def cover_image_url(self) -> str | None:
+        """The cover's small variant, else the cover itself; None without images."""
+        cover = next((m for m in self.media if m.kind is MediaKind.IMAGE and m.position == 0), None)
+        if cover is None:
+            return None
+        return cover.thumb_url or cover.url
 
     @property
     def status(self) -> PublicationStatus:

@@ -26,7 +26,7 @@ const html = marked.parse(spanish.trim(), { async: false });
     <h1 class="text-h1 text-text-primary">Términos de uso</h1>
     {notice && <p class="mt-2 text-body-sm text-text-muted">{notice}</p>}
     <div
-      class="mt-8 text-body text-text-secondary [&_code]:rounded-sm [&_code]:bg-bg-subtle [&_code]:px-1 [&_li]:mt-4 [&_li]:pl-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_strong]:text-text-primary"
+      class="mt-8 text-body break-words text-text-secondary [&_code]:rounded-sm [&_code]:bg-bg-subtle [&_code]:px-1 [&_li]:mt-4 [&_li]:pl-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_strong]:text-text-primary"
       set:html={html}
     />
   </article>

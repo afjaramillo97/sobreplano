@@ -1,6 +1,6 @@
 # Constitución de Sobreplano
 
-Versión 1.1.0 · 2026-10-28
+Versión 1.2.0 · 2026-12-08
 
 Este documento manda sobre `CLAUDE.md` si ambos se contradicen. Todo spec debe cumplirlo; un spec que lo viole se corrige o enmienda esta constitución primero (con entrada en el changelog).
 
@@ -20,9 +20,9 @@ Verifica: dos tests. Uno unitario confirma que el repositorio no expone `update`
 
 ## 3. Scraping responsable
 
-Se respeta `robots.txt`, una visita por sitio al día, user-agent `SobreplanoBot/0.1 (+https://github.com/afjaramillo97/sobreplano)`, HTML crudo guardado en S3 y ningún dato personal.
+Se respeta `robots.txt`, una visita por sitio al día, user-agent `SobreplanoBot/0.1 (+https://github.com/afjaramillo97/sobreplano)`, HTML crudo guardado en S3 y ningún dato personal. Las imágenes de las constructoras nunca se descargan, guardan ni transforman: solo se guarda su URL y el navegador las pide a su origen.
 
-Verifica: test del scraper que lee `robots.txt` antes de visitar, test que comprueba el user-agent, y revisión del esquema: ninguna columna con datos personales.
+Verifica: test del scraper que lee `robots.txt` antes de visitar, test que comprueba el user-agent, test con un fetcher falso que falla si el scraper pide una URL de medios, y revisión del esquema: ninguna columna con datos personales.
 
 ## 4. Fronteras tipadas
 
@@ -50,6 +50,7 @@ Verifica: cada spec cita rutas reales (`archivo:línea`) del código que toca; `
 
 ## Changelog
 
+- **1.2.0** (2026-12-08): el principio 3 prohíbe descargar, guardar o transformar las imágenes de las constructoras; solo se guarda su URL. Se verifica con un test del scraper que falla si pide una URL de medios. Spec: `specs/14-developer-media.md`.
 - **1.1.0** (2026-10-28): la verificación del principio 2 pasa del `grep` de `UPDATE|DELETE` (daba falso positivo con el propio trigger y es más débil) a dos tests: el repositorio no expone `update` ni `delete`, y la base de datos rechaza `UPDATE`, `DELETE` y `TRUNCATE`. Spec: `specs/02-schema-v1.md`.
 - **1.0.1** (2026-10-26): la verificación del principio 1 pasa de `grep` a `uv run lint-imports` (import-linter detecta también imports indirectos); las rutas de ejemplo apuntan a `src/sobreplano/`. Spec: `specs/01-python-foundations.md`.
 - **1.0** (2026-10-26): versión inicial con siete principios.

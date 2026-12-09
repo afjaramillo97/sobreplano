@@ -14,6 +14,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sobreplano.domain.catalog import GeoPoint, Municipality, UnitType
+from sobreplano.domain.media import ProjectMedia
 
 MIN_PRICE_COP = 50_000_000
 MAX_PRICE_COP = 20_000_000_000
@@ -78,6 +79,7 @@ class ParsedProjectPage:
     slug: str
     location: GeoPoint | None  # None when the page has no map link nor manual entry
     text: str  # clean text sent to the extractor
+    media: tuple[ProjectMedia, ...] = ()  # URLs only, read before the text is cleaned
 
 
 @dataclass(frozen=True)

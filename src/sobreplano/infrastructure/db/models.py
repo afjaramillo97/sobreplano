@@ -22,11 +22,13 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from sobreplano.domain.catalog import Municipality
+from sobreplano.domain.media import MediaKind
 from sobreplano.domain.pricing import ObservationSource
 from sobreplano.domain.scraping import ScrapeRunStatus
 
@@ -93,6 +95,8 @@ class DeveloperRow(IdMixin, TimestampsMixin, Base):
     name: Mapped[str] = mapped_column(Text)
     slug: Mapped[str] = mapped_column(Text, unique=True)
     website_url: Mapped[str] = mapped_column(Text)
+    # False takes the developer's media off the API at once, without deleting them (SPEC 14).
+    media_allowed: Mapped[bool] = mapped_column(server_default=text("true"))
 
 
 class ProjectRow(IdMixin, TimestampsMixin, Base):
@@ -253,3 +257,61 @@ class RateLimitHitRow(Base):
     client_key: Mapped[str] = mapped_column(Text, primary_key=True)
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
     hits: Mapped[int] = mapped_column(Integer)
+
+
+# https only, except the fictitious catalog's local file server (SPEC 14, step 9).
+_SAFE_URL = "(length({0}) <= 500 AND ({0} LIKE 'https://%' OR {0} LIKE 'http://127.0.0.1:4410/%'))"
+
+
+class ProjectMediaRow(IdMixin, CreatedAtMixin, Base):
+    """Row of `project_media`: a URL the browser loads from the developer, never a file.
+
+    Not append-only: replaced on every read of the page, so what the developer took down
+    stops showing. A floor plan or tour may belong to one of the project's unit types.
+    """
+
+    __tablename__ = "project_media"
+    __table_args__ = (
+        UniqueConstraint("project_id", "kind", "url"),
+        UniqueConstraint("project_id", "kind", "position"),
+        CheckConstraint(_SAFE_URL.format("url"), name="url_safe"),
+        CheckConstraint(
+            f"thumb_url IS NULL OR {_SAFE_URL.format('thumb_url')}", name="thumb_url_safe"
+        ),
+        CheckConstraint("position >= 0", name="position_not_negative"),
+        CheckConstraint("width IS NULL OR width > 0", name="width_positive"),
+        CheckConstraint("thumb_width IS NULL OR thumb_width > 0", name="thumb_width_positive"),
+        CheckConstraint(
+            "kind IN ('image', 'floor_plan')"
+            " OR (thumb_url IS NULL AND width IS NULL AND thumb_width IS NULL)",
+            name="sizes_only_for_images",
+        ),
+        CheckConstraint(
+            "kind <> 'floor_plan' OR unit_type_id IS NOT NULL", name="floor_plan_has_unit_type"
+        ),
+        CheckConstraint(
+            "kind IN ('floor_plan', 'tour') OR unit_type_id IS NULL",
+            name="unit_type_only_for_plans_and_tours",
+        ),
+        # One floor plan and one tour per unit type.
+        Index(
+            "ux_project_media_unit_type",
+            "unit_type_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("unit_type_id IS NOT NULL"),
+        ),
+    )
+
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[MediaKind] = mapped_column(_str_enum(MediaKind, "media_kind"))
+    unit_type_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("unit_types.id", ondelete="CASCADE")
+    )
+    url: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(SmallInteger)  # order within its kind; image 0 = cover
+    thumb_url: Mapped[str | None] = mapped_column(Text)  # the developer's own small variant
+    width: Mapped[int | None] = mapped_column(SmallInteger)
+    thumb_width: Mapped[int | None] = mapped_column(SmallInteger)

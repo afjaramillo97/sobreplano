@@ -5,20 +5,27 @@
 import SearchPage from "@/components/search/SearchPage";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { listed, loadCatalog, sortByFrom } from "@/lib/catalog";
+import { imgSrcDirective, mediaHostsFrom, preconnectOrigins } from "@/lib/media";
 import { toSearchItem } from "@/lib/search";
 
 const items = sortByFrom(listed(await loadCatalog())).map(toSearchItem);
+// Every card shows its developer's cover (SPEC 14): the CSP lets in the catalog's image hosts,
+// and the first covers' hosts get a preconnect.
+const imgSrc = imgSrcDirective(mediaHostsFrom(items));
+if (imgSrc) Astro.csp?.insertDirective(imgSrc);
+const mediaHosts = preconnectOrigins(items.map((item) => item.coverImageUrl));
 ---
 
 <BaseLayout
+  mediaHosts={mediaHosts}
   title="Proyectos sobre plano"
   description="Todos los proyectos de vivienda nueva sobre plano que seguimos en el Valle de Aburrá, con su precio desde y cuánto ha cambiado. Filtra por municipio, precio y alcobas."
 >
   <Fragment slot="head">
-    <!-- Before the first paint: the filter controls show only with JavaScript, and a URL with
-         filters shows skeletons until the island has read it (no flash of the full list). -->
+    <!-- Before the first paint, a URL with filters shows skeletons until the island has read it
+         (no flash of the full list). BaseLayout already set data-js, which shows the filter
+         controls only with JavaScript. -->
     <script is:inline>
-      document.documentElement.dataset.js = "";
       if (
         /[?&](?:q|municipio|constructora|precio_min|precio_max|alcobas|banos|area_min|area_max|orden|vista)=[^&]/.test(
           location.search,

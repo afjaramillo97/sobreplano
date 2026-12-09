@@ -1,17 +1,31 @@
 """SQLAlchemy implementation of CatalogRepository."""
 
-from uuid import UUID
+from collections.abc import Sequence
+from typing import Any, cast
+from uuid import UUID, uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.orm import Session
 
 from sobreplano.domain.catalog import Developer, GeoPoint, Project, UnitType
+from sobreplano.domain.media import ProjectMedia
 from sobreplano.infrastructure.db.geo import LAT, LON, to_geo_point, to_wkt_point
-from sobreplano.infrastructure.db.models import DeveloperRow, ProjectRow, UnitTypeRow
+from sobreplano.infrastructure.db.models import (
+    DeveloperRow,
+    ProjectMediaRow,
+    ProjectRow,
+    UnitTypeRow,
+)
 
 
 def _to_developer(row: DeveloperRow) -> Developer:
-    return Developer(id=row.id, name=row.name, slug=row.slug, website_url=row.website_url)
+    return Developer(
+        id=row.id,
+        name=row.name,
+        slug=row.slug,
+        website_url=row.website_url,
+        media_allowed=row.media_allowed,
+    )
 
 
 def _to_project(row: ProjectRow, lat: float | None, lon: float | None) -> Project:
@@ -57,6 +71,7 @@ class SqlCatalogRepository:
                 name=developer.name,
                 slug=developer.slug,
                 website_url=developer.website_url,
+                media_allowed=developer.media_allowed,
             )
         )
         self._session.flush()
@@ -138,3 +153,37 @@ class SqlCatalogRepository:
             .order_by(UnitTypeRow.name)
         )
         return [_to_unit_type(row) for row in rows]
+
+    def replace_project_media(self, project_id: UUID, media: Sequence[ProjectMedia]) -> int:
+        """Delete the project's media and insert these, in the session's transaction.
+
+        Returns how many rows were deleted. The URLs are stored as given: the domain
+        validated them, and the table's CHECKs refuse anything but https.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: if two items share a kind and URL or position, a
+                floor plan has no unit type, or a unit type gets two plans or two tours.
+        """
+        # A DELETE returns a CursorResult, the only Result with rowcount.
+        deleted: CursorResult[Any] = cast(
+            CursorResult[Any],
+            self._session.execute(
+                delete(ProjectMediaRow).where(ProjectMediaRow.project_id == project_id)
+            ),
+        )
+        self._session.add_all(
+            ProjectMediaRow(
+                id=uuid4(),
+                project_id=project_id,
+                kind=item.kind,
+                unit_type_id=item.unit_type_id,
+                url=item.url,
+                position=item.position,
+                thumb_url=item.thumb_url,
+                width=item.width,
+                thumb_width=item.thumb_width,
+            )
+            for item in media
+        )
+        self._session.flush()
+        return deleted.rowcount

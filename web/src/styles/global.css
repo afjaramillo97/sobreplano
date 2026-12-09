@@ -61,6 +61,58 @@
   }
 }
 
+/* A developer's image while it loads (SPEC 14), after Airbnb's search: the frame pulses between
+   two lavenders, every frame on the page in step (lib/media-reveal.ts aligns them), and the
+   image fades in once it is there; if it fails, our drawing fades in instead. Only with
+   JavaScript (html[data-js], set by BaseLayout), since media-reveal.ts marks the images; without
+   it they show as usual. Under prefers-reduced-motion the frame stays still and nothing fades.
+   No text says "loading": the frame has aria-busy until the image arrives. */
+@keyframes media-pulse {
+  from {
+    background-color: var(--color-bg-selected);
+  }
+  to {
+    background-color: var(--color-border-input);
+  }
+}
+
+@layer components {
+  .media-frame {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-bg-selected);
+  }
+  .media-frame img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* 150 ms, the spec's fade: between --duration-fast and --duration-base. */
+    transition: opacity 150ms ease-out;
+  }
+  [data-js] .media-frame .media-photo:not([data-state="loaded"]),
+  [data-js] .media-frame > .media-fallback {
+    opacity: 0;
+  }
+  [data-js] .media-frame:has(.media-photo[data-state="failed"]) > .media-fallback {
+    opacity: 1;
+  }
+  /* A failed image leaves the accessibility tree too: what shows is the decorative drawing. */
+  .media-frame .media-photo[data-state="failed"] {
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-js] .media-frame[aria-busy="true"] {
+      animation: media-pulse 1.2s ease-in-out infinite alternate;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .media-frame img {
+      transition: none;
+    }
+  }
+}
+
 /* The content column: 1120 wide (kit), with side gutters on narrow screens. */
 @utility page {
   width: 100%;

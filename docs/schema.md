@@ -1,6 +1,6 @@
 # Database schema
 
-Postgres (Supabase, local via `supabase db start`) with PostGIS. Alembic is the only owner of the schema: see `migrations/versions/` (`0001` schema v1, `0002` scraping). The models live in `src/sobreplano/infrastructure/db/models.py`.
+Postgres (Supabase, local via `supabase db start`) with PostGIS. Alembic is the only owner of the schema: see `migrations/versions/` (`0001` schema v1, `0002` scraping, … `0010` project media). The models live in `src/sobreplano/infrastructure/db/models.py`.
 
 ```mermaid
 erDiagram
@@ -9,12 +9,15 @@ erDiagram
     unit_types ||--o{ price_observations : "is priced by"
     developers ||--o{ scrape_runs : "is scraped by"
     scrape_runs ||--o{ scraped_pages : fetches
+    projects ||--o{ project_media : shows
+    unit_types |o--o{ project_media : "floor plan and tour"
 
     developers {
         uuid id PK
         text name
         text slug UK
         text website_url
+        boolean media_allowed "default true, since 0010"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -94,6 +97,18 @@ erDiagram
         numeric cost_usd "nullable, 12,6"
         timestamptz created_at "indexed"
     }
+    project_media {
+        uuid id PK
+        uuid project_id FK
+        varchar kind "CHECK: image, tour, video, floor_plan"
+        uuid unit_type_id FK "nullable: floor plans and tours only"
+        text url "CHECK: https, at most 500"
+        smallint position "unique per project and kind"
+        text thumb_url "nullable, the developer's small variant"
+        smallint width "nullable"
+        smallint thumb_width "nullable"
+        timestamptz created_at
+    }
     advisor_threads {
         uuid id PK
         int turns ">= 0"
@@ -116,7 +131,9 @@ A unit test fails if a new library version adds migrations.
 - **Row-level security is on** for every table, `alembic_version` included, with no policies. The Supabase REST API gets no access; the application connects as the table owner and is unaffected.
 - **One extraction per HTML and model:** unique (`content_sha256`, `model`) in `page_extractions`, so an unchanged page is never sent to the model again, and switching models re-extracts instead of mixing results.
 - **`llm_usage` has no foreign key** to `advisor_threads`: the cost log must survive the deletion of a conversation after 7 days (`docs/advisor.md`).
-- **Municipality, source and scrape run status** are `varchar(16)` with a CHECK, not native Postgres enums, which are harder to change in a migration.
+- **Municipality, source and scrape run status** are `varchar(16)` with a CHECK, not native Postgres enums, which are harder to change in a migration. So is `project_media.kind`.
+- **Media URLs are `https`** and at most 500 characters (`url` and `thumb_url`). The only exception is the fictitious catalog's local server, `http://127.0.0.1:4410/` (SPEC 14, step 9).
+- **One floor plan and one tour per unit type:** partial unique index `ux_project_media_unit_type` on (`unit_type_id`, `kind`) where `unit_type_id` is set. A floor plan always has a unit type; an image or video never has one; only images and floor plans have sizes.
 
 ## Publication rule (SPEC 13)
 
@@ -149,6 +166,23 @@ type keeps its whole history, and the API keeps returning its last price with `s
 not_published`. The history is what the site offers, the advisor needs the last price to answer
 "¿cuánto valía?", and shared links to a retired project keep working.
 
+## Project media (SPEC 14)
+
+`project_media` holds **URLs only**: the browser loads each image from the developer's own site,
+and Sobreplano never downloads, stores or transforms the file (constitution 1.2.0, principle 3).
+Per project: up to 8 images (cover first), 3 tours and 2 YouTube videos, plus a floor plan and a
+tour per unit type, matched by area (`domain/media.py`, `unit_type_for_areas`).
+
+**Not append-only.** Each read of a project page replaces the project's rows
+(`replace_project_media`: delete, then insert, in the scrape's transaction). Media are not
+observations: what matters is what the developer shows today, and a photo the developer took down
+must disappear here too. Keeping old URLs would only keep links that answer 404.
+
+**`developers.media_allowed`** (default `true`) is the takedown switch. With `false`, the scraper
+still stores the URLs, but `GET /projects` and `GET /projects/{slug}` return no media for that
+developer, so the next build shows our drawing (`docs/deploy.md`, *Taking down a developer's
+media*). A `not_published` project (SPEC 13) returns no media either.
+
 ## Conventions
 
 - Ids are UUIDs generated in the domain (`uuid4`), so an entity has an identity before it is saved.
@@ -160,4 +194,4 @@ not_published`. The history is what the site offers, the advisor needs the last 
 
 ## Not in the schema yet
 
-Users and saved projects, pgvector embeddings, VIS/VIP classification, project stage, zones as polygons and project media (images, video, 3D models). Each arrives in its own spec.
+Users and saved projects, pgvector embeddings, VIS/VIP classification, project stage, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.

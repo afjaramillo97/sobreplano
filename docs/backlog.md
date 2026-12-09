@@ -15,11 +15,16 @@ Raised during SPEC 09 (2026-11-13), reviewing the extraction golden set.
   almost nothing).
 - Rough cost of a full pass: about 250 plans, 1,000 to 2,000 input tokens each at high detail
   (to be measured), so 0.03 to 0.05 USD with `gpt-6-luna`, 0.25 to 0.50 USD with `gpt-6.1-terra`.
-- The real work is elsewhere: finding each site's plan URLs and matching them to unit types
-  ("APTO TIPO 6" on the plan, "Planta Apartamento 100.65 m2" in the text, joined by area),
-  extra image requests within the scraper rules (robots.txt, one visit per site per day, raw
-  images in S3), deciding what wins when text and plan disagree, and a vision golden set to
-  check that rendered plans are counted right.
+- Since SPEC 14 each plan's URL is already stored and matched to its unit type by area
+  (`project_media` with `kind = 'floor_plan'` and `unit_type_id`, `domain/media.py`,
+  `unit_type_for_areas`); unmatched plans are counted in the run's `media_unassigned`.
+- What is left: requesting the plan images within the scraper rules (robots.txt, one visit per
+  site per day), deciding what wins when text and plan disagree, and a vision golden set to
+  check that rendered plans are counted right. The images would be processed in memory and never
+  stored, in S3 or anywhere else: only the analysis is kept, keyed by the image's hash.
+- Reading a plan means downloading it, which constitution 1.2.0 (principle 3) forbids today. The
+  spec that picks this up must first amend that principle, or wait for the developer's permission
+  (the "Vitrina" license).
 
 ## Stabilize unit type names
 

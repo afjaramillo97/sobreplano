@@ -329,8 +329,9 @@ Un commit por paso, en inglés.
    - Commit `test:`.
 10. **Para las constructoras.**
     - `web/src/pages/constructoras.astro`:
-      - qué hace Sobreplano (lee una vez al día, cita y enlaza);
-      - que las imágenes se cargan desde su sitio y nunca se copian;
+      - qué hace Sobreplano (muestra lo que publican, cita y enlaza) y que pueden pedir ajustes;
+      - que las imágenes nunca se copian, siempre van con su crédito y la leyenda de referencia, y dejan de verse si las quitan de su sitio;
+      - sin contar cómo se leen los sitios ni qué se hace con los datos (decisión del 8 dic.);
       - cómo pedir el retiro (`contacto@viviendasobreplano.com`, 48 horas);
       - que pronto habrá una forma de mostrarlas mejor con su autorización.
     - Enlace "Para constructoras" en `SiteFooter.astro:18-22`.

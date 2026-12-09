@@ -463,6 +463,32 @@ If the function URL leaks, nothing needs to change: without the secret it answer
   ```
   The same for `sobreplano-maintenance` with a `maintenance-` image.
 
+### Taking down a developer's media (SPEC 14)
+
+`/constructoras/` and the terms (item 10) promise that a developer who asks at `contacto@` stops
+seeing its images, tours and videos on the site **within 48 hours**. Nothing is copied, so there is
+nothing to delete: switch them off and rebuild.
+
+1. In the Supabase dashboard (SQL editor of the production project), with the developer's slug:
+   ```sql
+   UPDATE developers SET media_allowed = false WHERE slug = 'constructora-capital';
+   ```
+   From then on the API returns no media for its projects; the scraper keeps storing the URLs,
+   so turning them back on needs no new run.
+2. Rebuild the site, which holds the media in its pages: `gh workflow run deploy-web.yml --ref main`
+   (or Actions → deploy-web → Run workflow). Until it finishes, yesterday's pages still show them.
+3. Check that the API returns none, and that a project page of the developer shows our drawing:
+   ```bash
+   curl -s 'https://viviendasobreplano.com/api/projects?limit=50' \
+     | jq '[.items[] | select(.developer.slug == "constructora-capital")
+            | (.media | length) + ([.cover_image_url, .unit_types[].floor_plan, .unit_types[].tour_url]
+            | map(select(. != null)) | length)] | add'   # 0
+   ```
+   With more than 50 projects, repeat with `offset=50`.
+4. Answer the developer from the inbox, saying it is done.
+
+To show them again, when the developer agrees: the same `UPDATE` with `true`, then step 2.
+
 ### Checks
 
 ```bash

@@ -1,4 +1,4 @@
-# Frontend (SPEC 11a, 11b, 11c, 11d, 12)
+# Frontend (SPEC 11a, 11b, 11c, 11d, 12, 13, 14)
 
 The site in `web/`: a static Astro 7 site with React islands (the price history, the search, the advisor, the calculator, "¿Me alcanza?" and the comparison), built from the read API. Its design rules (tokens, contrast, what CI rejects) are in [`web/DESIGN.md`](../web/DESIGN.md).
 
@@ -11,6 +11,9 @@ pnpm build
   -> datos.gov.co, only with REFERENCE_RATE=live           (the bank rate, SPEC 11d)
 browser, on a project page
   -> GET /projects/{slug} when the chart comes into view   (PUBLIC_API_URL: /api in production, CORS locally)
+browser, on any page with a project's image (SPEC 14)
+  -> the developer's own site, for each image              (never through us: we store only URLs)
+  -> www.youtube-nocookie.com, only after a click on a video
 browser, on /proyectos/ (SPEC 11b)
   -> nothing from the API: the catalog comes inside the page and is filtered in memory
   -> tiles.openfreemap.org, only while the map is shown    (style, tiles, fonts, sprites)
@@ -25,6 +28,7 @@ The price history is never written into the HTML. Only the browser asks for it, 
 | `PUBLIC_SITE_URL` | Canonical URLs, `og:image`, sitemap, `robots.txt`. Defaults to `http://localhost:4321` | `http://localhost:4321` |
 | `PUBLIC_TURNSTILE_SITE_KEY` | The advisor (SPEC 12). Without it messages go without a Turnstile token, as against a local API | `1x00000000000000000000BB` (Cloudflare's invisible test key) |
 | `REFERENCE_RATE` | The build. `live` reads the bank rate from datos.gov.co; unset (CI, tests) uses the versioned file | `live` |
+| `PUBLIC_MEDIA_TEST_ORIGIN` | Test builds only (SPEC 14): the fictitious catalog's images come from this loopback origin over `http`. Production leaves it unset, so only `https` images on the project's own host pass | `http://127.0.0.1:4410` |
 | `E2E_PORT` | Playwright's preview, when 4321 is taken | `4401` |
 | `CORS_ALLOWED_ORIGINS` (API) | Lets the site's origin read the API. A JSON list, in single quotes in `.env`, because uv drops bare inner quotes | `'["http://localhost:4321"]'` |
 
@@ -74,6 +78,62 @@ The fictitious catalog keeps one retired project, Portal de los Sauces (Altamira
 and one retired unit type inside a current project, the Estudio of Distrito Laureles;
 `tests/unit/catalog.test.ts` and `tests/unit/evals/test_fictitious_catalogs.py` fail if another one
 appears by accident.
+
+## Developer media (SPEC 14)
+
+Images, tours and videos come from the API (`cover_image_url`, `media`, and `floor_plan` and
+`tour_url` per unit type) and are loaded by the browser from the developer's own site. Nothing is
+downloaded, optimized or copied into the build (constitution 1.2.0, principle 3): no
+`astro:assets`, and `og:image` keeps our drawing.
+
+- **Checked again at build time** (`src/lib/projects.ts` with `src/lib/media.ts`): an image must be
+  `https`, without credentials, port or fragment, on the project's own source host
+  (`safeMediaUrl`); a tour, any `https` page (`safeLinkUrl`); a video, an 11-character YouTube id.
+  Anything else is dropped, and the page shows our drawing.
+- **Where they show.** The project page: a gallery (`ProjectGallery.astro`, laid out by
+  `src/lib/media-gallery.ts` without hydrating anything): from 1024 px one large image and four
+  small ones, with "Mostrar más" opening a native `<dialog>` with all of them in one column; below
+  that, one image at a time with scroll-snap and a "1 / N" counter. Under it, the credit with a
+  link tagged with UTM (`referralUrl`), the reference notice, the tours and the videos
+  (`MediaLinks.astro`). The unit types table has a "Planta y recorrido" column. Covers on the
+  listing and map cards, the home page, the advisor's cards and panel, and each column of the
+  comparison use the developer's small variant (`cardUrl`); the gallery passes both with `srcset`.
+- **Loading.** `ProjectImage.tsx` draws our drawing underneath and the image on top. While it
+  loads, the frame beats (`media-pulse` in `global.css`, `aria-busy`, no text); every pulse on the
+  page beats together (`src/lib/media-reveal.ts`, one capture-phase listener for `load` and
+  `error`, which sets `data-state`). If it fails, the image hides and the drawing stays, with no
+  retry. With reduced motion, no pulse; without JavaScript, images show as plain `<img>`.
+- **Priority.** One image per page gets `fetchpriority="high"` and `loading="eager"`: the gallery's
+  large image (our drawing on a project without photos), or the listing's first card. The listing
+  loads its first 4 cards eagerly (`EAGER_CARDS`) and the rest lazily. On the home page the hero
+  drawing keeps the priority, and the covers load lazily with no preconnect. The photo sits inside a `<picture>`: React 19's server render would otherwise
+  add a `<link rel="preload">` for it, a second high-priority request.
+- **Preconnect.** The listing and the project page add `<link rel="preconnect">` to at most 4
+  image hosts (`preconnectOrigins`, `BaseLayout`'s `mediaHosts`): each one opens a connection
+  even when unused.
+- **CSP per page.** The listing, the home page, `/asesor/`, `/comparar/` and each project page add
+  to `img-src` only the origins of the images they can show (`imgSrcDirective`, through
+  `Astro.csp.insertDirective`). A project page with a video adds `frame-src
+  https://www.youtube-nocookie.com`; the iframe exists only after the click (`YouTubeFacade.tsx`).
+  `tests/e2e/csp.spec.ts` scrolls each page to the bottom and fails on any violation.
+- **Tours** are links that open the developer's page in a new tab (`TourLinks.astro`), never
+  embedded.
+
+### Testing with images
+
+The fictitious catalog (`web/tests/fixtures/catalog.json`) points its media at three gradients of
+our own in `web/tests/fixtures/media/` (`node web/scripts/make-test-media.mjs` writes them), never
+real photos nor kit art. Playwright serves them with `python3 -m http.server 4410 --bind 127.0.0.1`
+(`webServer` in `playwright.config.ts`; CI starts the same server for Lighthouse). The build must
+have `PUBLIC_MEDIA_TEST_ORIGIN=http://127.0.0.1:4410`, or every test image is dropped.
+
+The catalog covers each layout: Mirador de los Guaduales has 8 images, a tour, a video and a floor
+plan with its own tour on Tipo A; Parque Central Sabaneta 1, Torres del Ancón 2 and Altos de
+Niquía 4; Distrito Laureles links an image that answers `404`. `tests/e2e/media.spec.ts` checks
+the gallery, the dialog, the table, the tours, the fallback, that YouTube gets no request before
+the click, and the pulse (holding an image with `page.route`). Before a capture, `settle()` waits
+for every image to load or fail (`mediaSettled`), so no screenshot depends on the moment of the
+pulse.
 
 ## The search (SPEC 11b)
 
@@ -178,11 +238,14 @@ DATABASE_URL=postgresql+psycopg://postgres:postgres@127.0.0.1:54322/sobreplano_w
   uv run --env-file .env uvicorn sobreplano.interface.api.main:app --port 8000
 
 pnpm --dir web install
-SOBREPLANO_API_URL=http://localhost:8000 PUBLIC_API_URL=http://localhost:8000 pnpm --dir web build
+SOBREPLANO_API_URL=http://localhost:8000 PUBLIC_API_URL=http://localhost:8000 \
+  PUBLIC_MEDIA_TEST_ORIGIN=http://127.0.0.1:4410 pnpm --dir web build
 pnpm --dir web preview          # http://localhost:4321
+# The fictitious catalog's images (Playwright starts this one by itself)
+python3 -m http.server 4410 --bind 127.0.0.1 --directory web/tests/fixtures/media
 ```
 
-`pnpm --dir web dev` also works, with the same two variables.
+`pnpm --dir web dev` also works, with the same variables.
 
 ## Checks
 
@@ -194,7 +257,7 @@ pnpm --dir web preview          # http://localhost:4321
 | `pnpm --dir web rules` | Colors, radii, shadows and fonts outside the tokens fail, with file and line |
 | `pnpm --dir web tokens` | Regenerates `src/styles/tokens.css`; CI fails if it changes |
 | `uv run python -m sobreplano.interface.cli.export_openapi` then `pnpm --dir web api:types` | After any API change: the contract and its TypeScript types. `test_openapi_snapshot.py` fails until the contract is exported |
-| `pnpm --dir web e2e` | Playwright against the build (API running): axe at 390 and 1440 px (also with "Más filtros" open and on the phone's map view), no horizontal scroll at 320 px, the `429` and `500` states, the keyboard, no CSP errors, and the search (`search.spec.ts`: filters and their URL, the map, its pills and groups, the phone's map view, the page without JavaScript), plus the calculator and "¿Me alcanza?" (`finance.spec.ts`) and the comparison (`compare.spec.ts`). A test that clicks or types right after loading waits with `hydrated()` first |
+| `pnpm --dir web e2e` | Playwright against the build (API running): axe at 390 and 1440 px (also with "Más filtros" open and on the phone's map view), no horizontal scroll at 320 px, the `429` and `500` states, the keyboard, no CSP errors, and the search (`search.spec.ts`: filters and their URL, the map, its pills and groups, the phone's map view, the page without JavaScript), plus the calculator and "¿Me alcanza?" (`finance.spec.ts`), the comparison (`compare.spec.ts`), the developers' media (`media.spec.ts`) and each page's CSP (`csp.spec.ts`). A test that clicks or types right after loading waits with `hydrated()` first |
 | `pnpm --dir web lhci` | Lighthouse CI on `/`, `/proyectos/`, one project page, `/asesor/`, `/calculadora/` and `/comparar/`, mobile, with the budgets in `web/lighthouserc.json` |
 
 ## Screenshots
@@ -206,11 +269,14 @@ To update them after an intended change, run the build and the comparison in the
 ```bash
 docker run --rm -v "$PWD:/work" -v sobreplano-web-node-modules:/work/web/node_modules -w /work/web \
   -e CI=1 -e SOBREPLANO_API_URL=http://host.docker.internal:8000 -e PUBLIC_API_URL=http://host.docker.internal:8000 \
+  -e PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000BB -e PUBLIC_MEDIA_TEST_ORIGIN=http://127.0.0.1:4410 \
   mcr.microsoft.com/playwright:v1.65.1-noble \
   bash -c 'npm i -g pnpm@12.23.0 && pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store && pnpm build && node_modules/.bin/playwright test visual --update-snapshots=all'
 ```
 
-`all` matters: the comparison allows 1 % of different pixels, so a small change in a tall page passes and, without it, the old image stays.
+`all` matters: the comparison allows 1 % of different pixels, so a small change in a tall page passes and, without it, the old image stays. It also rewrites images that did not really change (`advisor-long-step-320.png` differs by a few anti-aliased pixels from run to run): restore those with `git checkout`.
+
+The API must listen where the container can reach it: start it with `--host 0.0.0.0`. The image server on 4410 runs inside the container, started by Playwright.
 
 Then look at every changed image before committing it, and put the matching kit screen beside it in the PR. The image's version must match `@playwright/test` in `web/package.json`. When Dependabot updates one, update the other (also in `.github/workflows/web.yml`) and make the screenshots again.
 

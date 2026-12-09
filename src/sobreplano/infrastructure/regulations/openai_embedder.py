@@ -61,6 +61,26 @@ class OpenAIEmbedder:
         )
 
 
+class UnavailableEmbedder:
+    """Stands in when there is no API key: every call fails, so the search says so."""
+
+    def __init__(self, model: str) -> None:
+        self._model = model
+
+    @property
+    def model(self) -> str:
+        """The configured "provider:model"."""
+        return self._model
+
+    def embed(self, texts: Sequence[str]) -> EmbeddingBatch:
+        """Never embeds.
+
+        Raises:
+            EmbeddingError: always.
+        """
+        raise EmbeddingError("OPENAI_API_KEY is not set: embeddings cannot be computed")
+
+
 def build_embedder(settings: Settings) -> OpenAIEmbedder:
     """The embedder for settings.embedding_model.
 

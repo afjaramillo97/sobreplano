@@ -5,6 +5,8 @@ from decimal import Decimal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 
+from sobreplano.domain.regulations import SearchMode
+
 
 class Settings(BaseSettings):
     """Environment-backed configuration; DATABASE_URL is required and non-empty."""
@@ -29,6 +31,9 @@ class Settings(BaseSettings):
     # Regulations corpus (SPEC 15a): OpenAI's cheapest embedding model, checked on 2026-12-08.
     # Changing it re-embeds the whole corpus; the search never mixes models.
     embedding_model: str = "openai:text-embedding-3-small"
+    # How search_regulations finds passages: "hybrid", "vector" or "context" (SPEC 15a,
+    # step 9 picks the production value by measurement).
+    regulation_search_mode: SearchMode = SearchMode.HYBRID
     # Langfuse Cloud (SPEC 09): optional; without both keys there are no traces.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

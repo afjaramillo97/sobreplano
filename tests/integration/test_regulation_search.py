@@ -12,6 +12,7 @@ from sobreplano.domain.regulations import (
     DocumentKind,
     DocumentStatus,
     LegalDocument,
+    MinimumWage,
     PassageVersion,
     RetrievedPassage,
     SearchMode,
@@ -176,3 +177,11 @@ def test_the_catalog_lists_documents_newest_first(
         if d.slug.startswith("test-search-")
     ]
     assert set(slugs) == {"test-search-decreto", "test-search-proyecto", "test-search-ficha"}
+
+
+def test_the_catalog_reads_a_loaded_minimum_wage(session: Session) -> None:
+    wage = MinimumWage(2099, 9_999_999, "Decreto de prueba", "https://example.gov.co/w")
+    SqlRegulationCorpusRepository(session).save_wage(wage)
+    catalog = SqlRegulationCatalog(session)
+    assert catalog.get_wage(2099) == wage
+    assert catalog.get_wage(2098) is None

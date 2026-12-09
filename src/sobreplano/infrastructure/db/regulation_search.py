@@ -32,11 +32,12 @@ from sobreplano.domain.regulations import (
     DocumentStatus,
     FichaSource,
     LegalDocument,
+    MinimumWage,
     PassageVersion,
     RetrievedPassage,
     SearchMode,
 )
-from sobreplano.infrastructure.db.models import LegalDocumentRow, LegalPassageRow
+from sobreplano.infrastructure.db.models import LegalDocumentRow, LegalPassageRow, MinimumWageRow
 
 _FICHAS = (DocumentKind.FICHA, DocumentKind.ANNOUNCEMENT)
 CANDIDATES_PER_RANKING = 20  # best passages each ranking contributes to the fusion
@@ -126,7 +127,7 @@ class SqlRegulationSearch:
 
 
 class SqlRegulationCatalog:
-    """Lists the corpus documents in one session."""
+    """Lists the corpus documents and reads the minimum wages, in one session."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -139,6 +140,15 @@ class SqlRegulationCatalog:
             )
         ).all()
         return [_document(row) for row in rows]
+
+    def get_wage(self, year: int) -> MinimumWage | None:
+        """The minimum wage of year, or None if it was not loaded."""
+        row = self._session.get(MinimumWageRow, year)
+        if row is None:
+            return None
+        return MinimumWage(
+            year=row.year, amount_cop=row.amount_cop, decree=row.decree, source_url=row.source_url
+        )
 
 
 def _in_force(as_of: date) -> ColumnElement[bool]:

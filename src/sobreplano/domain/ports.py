@@ -24,6 +24,8 @@ from sobreplano.domain.regulations import (
     MinimumWage,
     PassageKey,
     PassageVersion,
+    RetrievedPassage,
+    SearchMode,
     StoredDocument,
 )
 from sobreplano.domain.scraping import (
@@ -212,6 +214,20 @@ class RegulationCatalog(Protocol):
     """Read-only list of the corpus documents, without their text (GET /regulations)."""
 
     def list_documents(self) -> list[LegalDocument]: ...
+
+
+class RegulationRetrieval(Protocol):
+    """Passages of the regulations corpus for a question on a date, best first (SPEC 15a)."""
+
+    def retrieve(
+        self, query: str, as_of: date, mode: SearchMode = SearchMode.HYBRID
+    ) -> list[RetrievedPassage]: ...  # EmbeddingError, RegulationSearchError
+
+
+class MinimumWageQuery(Protocol):
+    """The SMMLV of a year, as loaded in minimum_wages (SPEC 15a)."""
+
+    def get_wage(self, year: int) -> MinimumWage | None: ...
 
 
 class RegulationCorpusRepository(Protocol):

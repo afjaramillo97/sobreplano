@@ -1,6 +1,8 @@
-"""The advisor's seven tools: project search and comparison, and the financial simulations."""
+"""The advisor's tools: projects, financial simulations, and regulations (SPEC 15a)."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from langchain_core.tools import BaseTool, StructuredTool
@@ -8,14 +10,16 @@ from langgraph.prebuilt.tool_node import ToolInvocationError
 from pydantic import BaseModel
 
 from sobreplano.domain.catalog import Municipality
-from sobreplano.domain.errors import DomainValidationError
+from sobreplano.domain.errors import DomainValidationError, EmbeddingError, RegulationSearchError
 from sobreplano.domain.finance import (
     down_payment_plan,
     max_affordable_price,
     simulate_mortgage,
+    smmlv_to_cop,
 )
 from sobreplano.domain.listings import ProjectFilters, ProjectSort, PublicationStatus
-from sobreplano.domain.ports import ProjectListingQuery
+from sobreplano.domain.ports import MinimumWageQuery, ProjectListingQuery, RegulationRetrieval
+from sobreplano.domain.regulations import RetrievedPassage, SearchMode
 from sobreplano.infrastructure.advisor.tool_schemas import (
     DEFAULT_SEARCH_LIMIT,
     AffordabilityOut,
@@ -34,9 +38,15 @@ from sobreplano.infrastructure.advisor.tool_schemas import (
     MortgageSimulationOut,
     ProjectDetailOut,
     ProjectOut,
+    RegulationDocumentOut,
+    RegulationPassageOut,
     SearchProjectsArgs,
     SearchProjectsOut,
+    SearchRegulationsArgs,
+    SearchRegulationsOut,
     SimulateMortgageArgs,
+    SmmlvToCopArgs,
+    SmmlvToCopOut,
     UnitTypeOut,
 )
 
@@ -75,6 +85,21 @@ AFFORDABILITY_DESCRIPTION = (
     "and whether income or savings is the limit, with the down payment and the loan that price "
     "needs. Never guess the rate; ask the user for it."
 )
+SEARCH_REGULATIONS_DESCRIPTION = (
+    "Search official Colombian housing norms and Sobreplano's own explanatory notes (fichas): "
+    "VIS and VIP price caps, housing subsidies (cajas de compensación, the national program "
+    "formerly Mi Casa Ya, Mi Casa Milagro), mortgage and leasing rules, cesantías and buyer "
+    "protection. Returns the passages in force on as_of (today by default), each with its "
+    "document (title, number, issuer, date, status, link), heading, text and validity dates. "
+    "A document with status draft is only a project; announced has no regulation yet. "
+    "Amounts in the passages are in SMMLV: convert them with smmlv_to_cop. "
+    "At most two searches per message."
+)
+SMMLV_DESCRIPTION = (
+    "Convert an amount in minimum wages (SMMLV) to pesos with the minimum wage of a year "
+    "(the current year by default), and return the decree that set that wage. Use it for "
+    "every peso figure of a cap or a subsidy; never multiply yourself."
+)
 DOWN_PAYMENT_DESCRIPTION = (
     "Plan the down payment of an off-plan home: the monthly installment to pay until delivery "
     "and the amount left for the loan. The default down payment is 30 % of the price."
@@ -85,6 +110,24 @@ DOWN_PAYMENT_DESCRIPTION = (
 # answer to "give me everything".
 MAX_DETAILS_PER_MESSAGE = 6
 DETAIL_LIMIT_RESULT = '{"error": "detail limit for this message reached; summarize what you have"}'
+# Searches of the regulations corpus one message may run (SPEC 15a), like the detail limit.
+MAX_REGULATION_SEARCHES_PER_MESSAGE = 2
+REGULATION_LIMIT_RESULT = (
+    '{"error": "regulation search limit for this message reached; answer with what you have"}'
+)
+REGULATION_UNAVAILABLE_RESULT = (
+    '{"error": "the regulations search is unavailable right now; say you cannot check norms"}'
+)
+
+
+@dataclass(frozen=True)
+class RegulationTools:
+    """What search_regulations and smmlv_to_cop need; today is injectable for the evals."""
+
+    retriever: RegulationRetrieval
+    wages: MinimumWageQuery
+    today: Callable[[], date]
+    mode: SearchMode = SearchMode.HYBRID
 
 
 def handle_tool_error(error: DomainValidationError | ToolInvocationError) -> str:
@@ -115,12 +158,15 @@ def _tool(
     )
 
 
-def build_tools(query: ProjectListingQuery) -> list[BaseTool]:
-    """Build the seven tools over a ProjectListingQuery (the request's session).
+def build_tools(
+    query: ProjectListingQuery, regulations: RegulationTools | None = None
+) -> list[BaseTool]:
+    """Build the seven project and finance tools, plus the two regulation tools if given.
 
     Each tool's arguments are validated by its Pydantic schema before the function runs.
-    Tools are built per request, so the detail counter below is per message: get_project
-    and compare_projects together serve at most MAX_DETAILS_PER_MESSAGE projects.
+    Tools are built per message, so the counters below are per message: get_project and
+    compare_projects together serve at most MAX_DETAILS_PER_MESSAGE projects, and
+    search_regulations runs at most MAX_REGULATION_SEARCHES_PER_MESSAGE times.
     """
     details_served = 0
 
@@ -255,7 +301,7 @@ def build_tools(query: ProjectListingQuery) -> list[BaseTool]:
             )
         )
 
-    return [
+    tools = [
         _tool(search_projects, "search_projects", SEARCH_DESCRIPTION, SearchProjectsArgs),
         _tool(get_project, "get_project", GET_PROJECT_DESCRIPTION, GetProjectArgs),
         _tool(compare_projects, "compare_projects", COMPARE_DESCRIPTION, CompareProjectsArgs),
@@ -276,3 +322,73 @@ def build_tools(query: ProjectListingQuery) -> list[BaseTool]:
             DownPaymentPlanArgs,
         ),
     ]
+    if regulations is not None:
+        tools += _regulation_tools(regulations)
+    return tools
+
+
+def _regulation_tools(regulations: RegulationTools) -> list[BaseTool]:
+    searches = 0
+
+    def search_regulations(query: str, as_of: date | None = None) -> str:
+        nonlocal searches
+        if searches >= MAX_REGULATION_SEARCHES_PER_MESSAGE:
+            return REGULATION_LIMIT_RESULT
+        searches += 1
+        day = as_of or regulations.today()
+        try:
+            found = regulations.retriever.retrieve(query, day, regulations.mode)
+        except (EmbeddingError, RegulationSearchError):
+            return REGULATION_UNAVAILABLE_RESULT
+        return _json(SearchRegulationsOut(as_of=day, passages=[_passage_out(p) for p in found]))
+
+    def smmlv_to_cop_tool(amount: float, year: int | None = None) -> str:
+        wanted = year or regulations.today().year
+        wage = regulations.wages.get_wage(wanted)
+        if wage is None:
+            return (
+                f'{{"error": "the minimum wage of {wanted} has not been loaded; '
+                'do not use another year"}'
+            )
+        return _json(
+            SmmlvToCopOut(
+                amount_smmlv=amount,
+                year=wage.year,
+                minimum_wage_cop=wage.amount_cop,
+                amount_cop=smmlv_to_cop(_decimal(amount), wage.amount_cop),
+                decree=wage.decree,
+                source_url=wage.source_url,
+            )
+        )
+
+    return [
+        _tool(
+            search_regulations,
+            "search_regulations",
+            SEARCH_REGULATIONS_DESCRIPTION,
+            SearchRegulationsArgs,
+        ),
+        _tool(smmlv_to_cop_tool, "smmlv_to_cop", SMMLV_DESCRIPTION, SmmlvToCopArgs),
+    ]
+
+
+def _passage_out(found: RetrievedPassage) -> RegulationPassageOut:
+    document, passage = found.document, found.passage
+    return RegulationPassageOut(
+        document=RegulationDocumentOut(
+            title=document.title,
+            kind=document.kind.value,
+            number=document.number,
+            issuer=document.issuer,
+            issued_on=document.issued_on,
+            status=document.status.value,
+            source_url=document.source_url,
+            reviewed_on=document.reviewed_on,
+        ),
+        heading=passage.heading,
+        text=passage.text,
+        valid_from=passage.valid_from,
+        valid_to=passage.valid_to,
+        amended_by=passage.amended_by,
+        source_url=passage.source_url,
+    )

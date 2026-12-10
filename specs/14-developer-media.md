@@ -44,7 +44,7 @@ Londoño Gómez (WordPress desde el 26 nov., revisado en vivo el 6 dic.):
 
 **Entra:**
 
-- El scraper lee de cada ficha, sin pedir ninguna URL adicional, hasta 8 imágenes (portada primero), hasta 3 recorridos y hasta 2 videos de YouTube. Guarda **solo las URLs**, validadas en el dominio. De cada imagen guarda también su **variante pequeña**, si la constructora la publica en la misma ficha: `mini_` en Capital; en Londoño Gómez, el recorte de Elementor en la galería y los tamaños del `srcset` de WordPress en las plantas (paso 1).
+- El scraper lee de cada ficha, sin pedir ninguna URL adicional, hasta 15 imágenes (portada primero; eran 8 hasta el paso 13), hasta 3 recorridos y hasta 2 videos de YouTube. Guarda **solo las URLs**, validadas en el dominio. De cada imagen guarda también su **variante pequeña**, si la constructora la publica en la misma ficha: `mini_` en Capital; en Londoño Gómez, el recorte de Elementor en la galería y los tamaños del `srcset` de WordPress en las plantas (paso 1).
 - **Plantas y recorridos por tipología:** de cada bloque de tipología de la ficha (`#p_plantas` en Capital; el equivalente de Londoño Gómez, que se fija en el paso 1) el scraper toma la imagen de la planta (con su variante pequeña) y, si lo tiene, el recorrido propio. Los relaciona con la tipología guardada **por área**, sin el modelo de IA: si el área del bloque coincide con una sola tipología se asigna; si coincide con varias o con ninguna, no se asigna y queda en el log.
 - Las tarjetas, el mapa, el asesor y el comparador usan la variante pequeña. La galería le pasa al navegador las dos con `srcset` para que elija según la pantalla. Sin variante, se usa la original.
 - Tabla `project_media` y columna `developers.media_allowed` (migración `0010`).
@@ -62,6 +62,7 @@ Londoño Gómez (WordPress desde el 26 nov., revisado en vivo el 6 dic.):
 - Página `/constructoras/`, enlace en el pie, cláusula nueva en los términos y correo `contacto@viviendasobreplano.com` con Cloudflare Email Routing (gratis), reenviado al correo de Andrés.
 - La constitución pasa a 1.2.0: el principio 3 prohíbe descargar, guardar o transformar imágenes de las constructoras.
 - Catálogo ficticio con medios propios servidos en local para Playwright y Lighthouse.
+- **Ajustes tras la revisión en producción (9 dic., pasos 12 a 17):** la galería de la ficha pide en el celular solo la primera imagen hasta que se desliza; la portada es la imagen principal que la constructora eligió para la ficha; las tarjetas del listado muestran las demás fotos con flechas al pasar el mouse y deslizando en el celular; el botón del video dice "Ver video"; la planta se abre en un diálogo dentro de la página.
 
 **Fuera (para otros specs):**
 
@@ -351,6 +352,49 @@ Un commit por paso, en inglés.
     - `CLAUDE.md`: estado.
     - Commit `docs:`.
 
+### Ajustes tras la revisión en producción (9 dic.)
+
+En la revisión del 9 dic. (después del merge del PR #52) aparecieron cinco problemas. Los pasos 12 a 17 los corrigen antes de cerrar el spec, en la rama `fix-web-gallery-lazy`.
+
+12. **Galería diferida en el celular (hecho, `ba2b7dd`).** Con `loading="lazy"` no bastaba: Chrome descarga las imágenes diferidas que están a unos 1250 px, también hacia el lado en la tira. Atlántica bajaba 2,6 MB en el celular, con un LCP de 4,7 s en Lighthouse móvil. Las imágenes 2 en adelante llevan la URL en `data-defer-src`, y `media-gallery.ts` la asigna enseguida desde 1024 px (collage) y en el celular al primer deslizamiento o toque. Medido en local con el catálogo real: Atlántica 2.920 → 1.069 KB, Villa Vento 915 → 571 KB.
+13. **Portada: la imagen principal de la ficha.** Hoy la portada de Capital suele ser una amenidad (San Agustín muestra la cancha). Pasa porque su `og:image` (`1657757599_e7.webp`, la misma imagen de `.p_der`) aparece en la galería con otro prefijo de subida (`1657757910_mini_e7.webp`), así que `_cover` no la reconoce y toma la primera foto de la galería.
+    - Dominio: con `MediaPolicy.cover_from_og` (solo Capital), `_cover` toma siempre el `og:image` válido como portada. Su variante pequeña es la de la imagen de la galería que sea el mismo archivo: la misma URL o, con `MediaPolicy.upload_prefix` (Capital: `^\d+_`), el mismo nombre sin ese prefijo. Ese duplicado sale de la galería. Sin la opción, o sin `og:image`, la regla de hoy.
+    - Capital, medido el 9 dic. con un `HEAD` por imagen (21 pedidos, una sola vez): solo 5 de 21 tienen `mini_` en la galería (San Agustín, Luna del Cerro, Bambú, Nature Bio y Artiko). Las otras 16 van con el original, de 73 a 206 KB (112 KB en promedio). Decisión de Andrés: la imagen principal en todas, aunque pese más. En Artiko la imagen principal es una piscina: la eligió la constructora.
+    - Londoño Gómez no cambia (decisión de Andrés, 9 dic.). Comprobado con el HTML del 9 dic.: 10 de 13 proyectos vigentes ya muestran su imagen principal en el recorte liviano de Elementor. En los otros 3 (Mazzi, M Living y River Park) la imagen principal no está en la galería: con la regla nueva la tarjeta llevaría el original de ~500 KB, y en River Park es una piscina.
+    - `MAX_IMAGES` pasa de 8 a 15 (decisión de Andrés, 9 dic.). Las galerías publicadas tienen una mediana de 54 fotos en Capital (de 8 a 128) y de 30 en Londoño Gómez (de 7 a 60). Las del diálogo se piden solo al abrirlo, así que no pesan en la ficha.
+    - Tests en `tests/unit/domain/test_media.py`: el caso de San Agustín (prefijo distinto, con `mini_`), el de Villa Vento (sin `mini_`: el original), sin la opción (Londoño Gómez) y el mismo nombre en otra carpeta. Con el HTML guardado del 9 dic.: las 21 portadas vigentes de Capital cambian a su imagen principal (5 con `mini_`) y las 13 de Londoño Gómez quedan iguales.
+    - Sin pedidos nuevos: el `og:image` ya está en el HTML que se descarga. Rige desde la corrida siguiente al despliegue del scraper.
+    - Commit `fix:`.
+14. **Tarjetas del listado: las demás fotos.**
+    - `SearchItem` gana `images`: hasta 5 URLs para la tarjeta (la portada y las 4 siguientes de la galería), cada una la variante pequeña o, si no tiene, la original.
+    - `ProjectCard` (`size="md"`), solo en `/proyectos/`:
+      - en una pantalla con mouse (`@media (hover: hover)`), al pasar el mouse o al enfocar aparecen dos flechas (`chevron-left-outline` del kit, girada 180° para la derecha: el kit no trae `chevron-right`) a los lados de la imagen y puntos abajo. Las flechas son botones hermanos del enlace, como "Comparar", nunca dentro de él, con `aria-label` "Foto anterior de {proyecto}" y "Foto siguiente de {proyecto}". Cada clic cambia de foto con un fundido de 200 ms (`--duration-base`), sin fundido con movimiento reducido;
+      - en el celular, la imagen es una tira deslizable con scroll-snap y los mismos puntos;
+      - las fotos 2 en adelante salen sin `src` (`deferred`, paso 12) y se piden la primera vez que el mouse entra en la tarjeta, que se enfoca una flecha o que se desliza la tira. Mientras cargan, el latido;
+      - clic en la imagen: abre la ficha, como hoy.
+    - El inicio, el popup del mapa, el asesor y el comparador siguen solo con la portada.
+    - Presupuesto: el JavaScript inicial de `/proyectos/` sigue en 120 KB gzip o menos.
+    - Tests e2e: ninguna foto 2 antes de pasar el mouse; con el mouse y la flecha se ve la 2; en el celular, la 2 al deslizar; axe sin `nested-interactive`; la flecha responde al teclado.
+    - Commit `feat:`.
+15. **Video.** El botón dice "Ver video", y "Ver video (1 de 2)" si hay dos. No se sabe si es un render o un avance de obra. Tests actualizados. Commit `fix:`.
+16. **Planta en un diálogo.**
+    - "Ver planta" sigue siendo un enlace a la imagen en el sitio de la constructora, así que sin JavaScript o con Cmd/Ctrl o clic central abre otra pestaña, como hoy.
+    - Con JavaScript, `lib/plan-viewer.ts` (delegación, sin hidratar) intercepta el clic simple y abre un único `<dialog>` de la página:
+      - fondo oscuro (`::backdrop` con un token del kit), título "Planta {tipología}" y la planta completa (`object-contain`, hasta el 90 % de la altura de la ventana);
+      - mientras carga, el marco late con `media-pulse` y la planta aparece con el fundido. No hay spinner: `DESIGN.md` regla 8 permite solo dos bucles;
+      - debajo, "Imagen: {constructora} · Ver en su sitio ↗" (con UTM) y la leyenda de referencia;
+      - se cierra con el botón "Cerrar", con Esc y con clic en el fondo, y el foco vuelve al enlace;
+      - si la imagen falla, el diálogo muestra solo el enlace al sitio de la constructora, sin reintentar.
+    - Tests e2e: el clic abre el diálogo sin pestaña nueva y la imagen viene del servidor de pruebas; Esc cierra y devuelve el foco; con Cmd/Ctrl se abre otra pestaña; sin JavaScript el enlace funciona; axe sin errores con el diálogo abierto.
+    - Commit `feat:`.
+17. **Documentación y verificación.**
+    - Documentación:
+      - `docs/scrapers/constructora-capital.md`: la portada es el `og:image`, con los pesos medidos;
+      - `docs/frontend.md`: el carrusel de la tarjeta y el diálogo de la planta;
+      - `web/DESIGN.md`: el carrusel y el diálogo.
+    - Después del despliegue y de la corrida siguiente: los criterios de abajo marcados "(ajustes)" y Lighthouse móvil en producción.
+    - Commit `docs:`.
+
 ## Criterios de aceptación
 
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6).
@@ -361,8 +405,8 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [ ] `grep -rn "astro:assets\|getImage\|<Image" web/src` no encuentra usos con URLs remotas, y ninguna ruta del scraper escribe imágenes (test del paso 4).
 - [ ] La primera corrida programada después del despliegue termina `succeeded` en las dos constructoras con `extractions_new` igual a lo que habría sido sin este spec (el texto limpio no cambió), y `media_saved > 0`.
 - [ ] En producción, `GET /api/projects?limit=50` trae `cover_image_url` no nulo en al menos el 80 % de los proyectos vigentes de cada constructora con hotlink permitido (paso 1); todas empiezan por `https://` y su host es el de la constructora.
-- [ ] Las portadas usan la variante pequeña: en producción, al menos el 80 % de los `cover_image_url` de Capital contienen `mini_` y los de Londoño Gómez contienen `/elementor/thumbs/`. Si el paso 1 encontró que alguna no publica variantes, este criterio no aplica a ella y queda anotado.
-- [ ] En el sitio publicado, la primera vista de `/proyectos/` en un celular (Lighthouse móvil) descarga en promedio menos de `THUMB_BUDGET_KB` (60 KB, fijado en el paso 1) por portada.
+- [ ] Las portadas usan la variante pequeña cuando la constructora la publica: en producción, los `cover_image_url` de Londoño Gómez contienen `/elementor/thumbs/`, y los de Capital contienen `mini_` en los 5 proyectos que la publican para su imagen principal (paso 13). Los demás llevan el original.
+- [ ] En el sitio publicado, la primera vista de `/proyectos/` en un celular (Lighthouse móvil) descarga en promedio menos de 120 KB por portada (era 60 KB; se sube por la decisión del paso 13).
 - [ ] Lighthouse móvil sobre `/proyectos/` y sobre una ficha de cada constructora:
   - pasan las auditorías `lcp-lazy-loaded` (la imagen del LCP no es diferida) y `prioritize-lcp-image`;
   - `uses-rel-preconnect` no señala ningún host de constructora;
@@ -376,6 +420,11 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [ ] Un correo de prueba a `contacto@viviendasobreplano.com` llega al buzón de Andrés.
 - [ ] `/constructoras/` responde `200` y está enlazada desde el pie; `/terminos/` tiene la cláusula 10.
 - [ ] `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` en verde.
+- [ ] (ajustes) Lighthouse móvil en producción sobre la ficha de Atlántica: menos de 1,2 MB en total (era 2,6 MB), y su LCP baja respecto de los 4,7 s del 9 dic.
+- [ ] (ajustes) En producción, la portada de cada proyecto vigente de Capital es su `og:image` (o el `mini_` de esa misma imagen), y San Agustín ya no muestra la cancha. El LCP de `/proyectos/` en Lighthouse móvil no empeora más de un 10 % respecto de los 3,07 s del 9 dic.
+- [ ] (ajustes) En el listado publicado, con el mouse: ninguna foto 2 antes de pasar el mouse, y las flechas cambian de foto con el fundido. En el celular se desliza. Sin errores de CSP.
+- [ ] (ajustes) El botón del video dice "Ver video".
+- [ ] (ajustes) En una ficha de cada constructora, "Ver planta" abre el diálogo con el fondo oscuro, el latido mientras carga y el crédito, sin pestaña nueva. Esc lo cierra.
 
 ## Decisiones tomadas y descartadas
 
@@ -398,6 +447,15 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** las tools del asesor sin URLs de medios. **No:** dárselas al modelo: no las necesita para responder y son texto no confiable.
 - **Sí:** correo con Cloudflare Email Routing. **No:** el correo personal publicado, ni un formulario (endpoint nuevo, Turnstile y almacenamiento de datos personales).
 - **Sí:** imágenes de prueba generadas por nosotros y servidas en local. **No:** fotos reales o del kit en el repo (licencia UI8, `DESIGN.md:111`).
+
+- **Sí:** la portada es el `og:image` de la ficha, la imagen que la constructora eligió (decisión de Andrés, 9 dic.). **No:** la foto de la tarjeta de su listado, que en Capital es casi siempre una piscina; **no:** usarla solo cuando tiene `mini_`, porque 16 de 21 seguirían con una amenidad. Se acepta el peso: el límite por portada pasa de 60 a 120 KB.
+- **Sí:** flechas y puntos al pasar el mouse en la tarjeta, como Airbnb, y deslizar en el celular (decisión de Andrés, 9 dic.). **No:** que las fotos pasen solas, que sería un tercer bucle y no se puede usar con teclado; **no:** cambiar de foto según la posición del mouse, menos evidente.
+- **Sí:** la imagen principal como portada solo en Capital. **No:** en Londoño Gómez, donde ya se ve en 10 de 13 y en los otros 3 costaría ~500 KB por tarjeta (River Park mostraría una piscina).
+- **Sí:** hasta 15 fotos por proyecto (decisión de Andrés, 9 dic.), una muestra amplia que deja el resto en el sitio de la constructora. **No:** la galería completa (hasta 128 en Capital): es más difícil de defender sin licencia y le quita a la persona motivos para visitar a la constructora, que es lo que ella recibe a cambio; **no:** quedarse en 8, que en Capital es menos de una sexta parte de la mediana.
+- **Sí:** las fotos de la tarjeta se piden solo al primer gesto, y como máximo 5 por tarjeta. **No:** precargarlas, que multiplicaría el peso del listado.
+- **Sí:** el plano en un diálogo dentro de la página, con el latido de `media-pulse`. **No:** un spinner, que sería un bucle nuevo fuera del kit; **no:** la pestaña nueva como único camino, que obliga a cerrarla.
+- **Sí:** "Ver video", sin decir qué muestra. **No:** "avance de obra", que no siempre es cierto y no se detecta.
+- **Sí:** diferir con JavaScript las imágenes de la galería después de la primera (decisión de Andrés, 9 dic.). **No:** mostrar en el celular una sola foto: se perdería el deslizar. Sin JavaScript, esas celdas muestran el dibujo.
 
 ## Riesgos identificados
 

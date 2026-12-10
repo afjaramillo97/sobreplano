@@ -3,6 +3,7 @@
 // server. Mirador de los Guaduales has 8 images, a tour, a video and a plan on Tipo A only;
 // Parque Central, Torres del Ancón and Altos de Niquía have 1, 2 and 4; Distrito Laureles has
 // one the server does not have.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, hydrated, mediaSettled, type Page, test, VIEWPORTS } from "./fixtures";
 
 const EIGHT = "/proyectos/mirador-de-los-guaduales/";
@@ -209,7 +210,7 @@ test("the unit types table has the plan and the tour in their row, and fits in 1
   const table = page.getByRole("table", { name: "Tipologías de Mirador de los Guaduales" });
   await expect(table.getByRole("columnheader", { name: "Planta y recorrido" })).toBeVisible();
   const tipoA = table.getByRole("row", { name: /^Tipo A/ });
-  const plan = tipoA.getByRole("link", { name: "Ver planta de Tipo A en el sitio de Altamira Constructores" });
+  const plan = tipoA.getByRole("link", { name: "Ver planta de Tipo A" });
   await expect(plan).toHaveAttribute("target", "_blank");
   await expect(plan).toHaveAttribute("href", "http://127.0.0.1:4410/planta.png?tipo=a");
   await expect(tipoA.getByRole("link", { name: "Recorrido de Tipo A en el sitio de Altamira Constructores" })).toHaveAttribute(
@@ -222,6 +223,68 @@ test("the unit types table has the plan and the tour in their row, and fits in 1
   const wrapper = table.locator("..");
   const fits = await wrapper.evaluate((element) => element.scrollWidth <= element.clientWidth);
   expect(fits).toBe(true);
+});
+
+test.describe("floor plan viewer", () => {
+  test.use({ viewport: VIEWPORTS.desktop });
+
+  async function openPlan(page: Page) {
+    await page.goto(EIGHT);
+    const link = page.getByRole("link", { name: "Ver planta de Tipo A" });
+    await link.click();
+    return link;
+  }
+
+  test("opens the plan in a dialog on the page, over a dark backdrop, with the credit", async ({ page, context }) => {
+    await openPlan(page);
+    const dialog = page.getByRole("dialog", { name: "Planta Tipo A" });
+    await expect(dialog).toBeVisible();
+    expect(context.pages()).toHaveLength(1);
+    const plan = dialog.getByRole("img", { name: /^Planta de Tipo A en Mirador/ });
+    await expect(plan).toHaveAttribute("src", "http://127.0.0.1:4410/planta.png?tipo=a");
+    await expect(plan).toHaveAttribute("data-state", "loaded");
+    await expect(dialog.getByRole("link", { name: "Ver en su sitio ↗" })).toHaveAttribute("href", /utm_source=sobreplano/);
+    await expect(dialog.getByText(/renders de referencia publicados por la constructora/)).toBeVisible();
+    const backdrop = await dialog.evaluate((element) => getComputedStyle(element, "::backdrop").backgroundColor);
+    expect(backdrop).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("Esc closes it and gives the focus back to the link", async ({ page }) => {
+    const link = await openPlan(page);
+    await expect(page.getByRole("dialog", { name: "Planta Tipo A" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(link).toBeFocused();
+  });
+
+  test("the close button and a click on the backdrop close it", async ({ page }) => {
+    await openPlan(page);
+    const dialog = page.getByRole("dialog", { name: "Planta Tipo A" });
+    await dialog.getByRole("button", { name: "Cerrar" }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("link", { name: "Ver planta de Tipo A" }).click();
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(dialog).toBeHidden();
+  });
+
+  test("with Ctrl or Cmd it opens in another tab, as a link", async ({ page, context }) => {
+    await page.goto(EIGHT);
+    // rel="noopener": the new tab has no opener, so it is a page of the context, not a popup.
+    const tab = context.waitForEvent("page");
+    await page.getByRole("link", { name: "Ver planta de Tipo A" }).click({ modifiers: ["ControlOrMeta"] });
+    const opened = await tab;
+    await opened.waitForLoadState();
+    expect(opened.url()).toBe("http://127.0.0.1:4410/planta.png?tipo=a");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("axe finds nothing with the dialog open", async ({ page }) => {
+    await openPlan(page);
+    await expect(page.getByRole("dialog", { name: "Planta Tipo A" })).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
 });
 
 test("tours open the developer's page in a new tab", async ({ page }) => {

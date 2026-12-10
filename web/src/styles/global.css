@@ -97,8 +97,10 @@
   [data-js] .media-frame:has(.media-photo[data-state="failed"]) > .media-fallback {
     opacity: 1;
   }
-  /* A failed image leaves the accessibility tree too: what shows is the decorative drawing. */
-  .media-frame .media-photo[data-state="failed"] {
+  /* A failed image leaves the accessibility tree too: what shows is the decorative drawing. So
+     does a deferred one with no src yet (the gallery), so its alt text never shows instead. */
+  .media-frame .media-photo[data-state="failed"],
+  .media-frame .media-photo:not([src]) {
     visibility: hidden;
   }
   @media (prefers-reduced-motion: no-preference) {

@@ -27,6 +27,12 @@ type Props = {
   priority?: boolean;
   /** Without priority: eager for what shows on opening, lazy for the rest (the default). */
   loading?: "eager" | "lazy";
+  /**
+   * Ships the URL in data-defer-src (and data-defer-srcset) instead of src, so the browser does
+   * not fetch it: lib/media-gallery.ts sets it when it is wanted. Without JavaScript the drawing
+   * shows.
+   */
+  deferred?: boolean;
 };
 
 export default function ProjectImage({
@@ -40,6 +46,7 @@ export default function ProjectImage({
   fit = "cover",
   priority = false,
   loading = "lazy",
+  deferred = false,
 }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   // An island's frame mounts after the page's: put its pulse in step with the others.
@@ -70,8 +77,10 @@ export default function ProjectImage({
       <picture className="contents">
         <img
           data-media=""
-          src={src}
-          srcSet={srcSet}
+          src={deferred ? undefined : src}
+          srcSet={deferred ? undefined : srcSet}
+          data-defer-src={deferred ? src : undefined}
+          data-defer-srcset={deferred ? srcSet : undefined}
           sizes={srcSet ? sizes : undefined}
           alt={alt}
           width={width}

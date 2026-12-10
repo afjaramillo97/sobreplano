@@ -4,8 +4,13 @@
  * The gallery is static HTML (ProjectGallery.astro); this module only lays it out and wires its
  * buttons. From 1024 px a collage after Airbnb's: one large image and four small ones, 440 high.
  * Below, one image at a time with horizontal scroll-snap and a "1 / N" counter. Every cell and
- * "Mostrar más" open a native <dialog> with all the images, whole, in one column.
+ * "Mostrar más" open a native <dialog> with all the images, whole, in one column. Only the first
+ * image comes with its URL: the rest get theirs at once in the collage, and on the strip's first
+ * swipe on a phone, so they do not compete with the first one for the bandwidth.
  */
+
+/** From this width the strip is the collage, with five images on screen (Tailwind's lg). */
+const COLLAGE_QUERY = "(min-width: 1024px)";
 
 /** How many images the collage shows; the dialog shows them all. */
 export const COLLAGE_CELLS = 5;
@@ -66,6 +71,19 @@ export function slideNumber(scrollLeft: number, slideWidth: number, count: numbe
   return Math.min(Math.max(Math.round(scrollLeft / slideWidth) + 1, 1), count);
 }
 
+/** What releasing reads and writes of an image: the DOM's HTMLImageElement, or a test double. */
+export type DeferredImage = { dataset: DOMStringMap; srcset: string; src: string };
+
+/** Gives a deferred image (ProjectImage's `deferred`) its URL, once; any other is left alone. */
+export function releaseImage(image: DeferredImage): void {
+  const { deferSrc, deferSrcset } = image.dataset;
+  if (deferSrc === undefined) return;
+  if (deferSrcset) image.srcset = deferSrcset;
+  image.src = deferSrc;
+  delete image.dataset.deferSrc;
+  delete image.dataset.deferSrcset;
+}
+
 /** Wires every gallery on the page. Safe to call once per page. */
 export function initGalleries(doc: Document = document): void {
   for (const gallery of doc.querySelectorAll<HTMLElement>("[data-gallery]")) wireGallery(gallery, doc);
@@ -79,6 +97,17 @@ function wireGallery(gallery: HTMLElement, doc: Document): void {
   const count = Number(gallery.dataset.count ?? "0");
   if (!dialog || !strip) return;
   let opener: HTMLElement | null = null;
+
+  const release = () => {
+    for (const image of strip.querySelectorAll<HTMLImageElement>("img[data-defer-src]")) releaseImage(image);
+  };
+  const collage = window.matchMedia(COLLAGE_QUERY);
+  if (collage.matches) release();
+  else {
+    collage.addEventListener("change", release, { once: true });
+    strip.addEventListener("scroll", release, { once: true, passive: true });
+    strip.addEventListener("pointerdown", release, { once: true, passive: true });
+  }
 
   const open = (index: number, from: HTMLElement) => {
     opener = from;

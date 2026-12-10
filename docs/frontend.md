@@ -102,10 +102,17 @@ downloaded, optimized or copied into the build (constitution 1.2.0, principle 3)
   loads, the frame beats (`media-pulse` in `global.css`, `aria-busy`, no text); every pulse on the
   page beats together (`src/lib/media-reveal.ts`, one capture-phase listener for `load` and
   `error`, which sets `data-state`). If it fails, the image hides and the drawing stays, with no
-  retry. With reduced motion, no pulse; without JavaScript, images show as plain `<img>`.
+  retry. With reduced motion, no pulse; without JavaScript, images show as plain `<img>`, except
+  the gallery's deferred ones, which show the drawing (below).
 - **Priority.** One image per page gets `fetchpriority="high"` and `loading="eager"`: the gallery's
-  large image (our drawing on a project without photos), or the listing's first card. The listing
-  loads its first 4 cards eagerly (`EAGER_CARDS`) and the rest lazily. On the home page the hero
+  large image (our drawing on a project without photos), or the listing's first card. The rest of
+  the gallery ships deferred (`ProjectImage`'s `deferred`: the URL in `data-defer-src`, no `src`)
+  and `lib/media-gallery.ts` sets it at once from 1024 px (the collage) and on the strip's first
+  swipe or touch below. `loading="lazy"` was not enough: Chrome fetches lazy images up to about
+  1250 px away, sideways in a scroller too, so a phone downloaded four developer originals of
+  about 500 KB alongside the LCP (Atlántica, 2.6 MB, LCP 4.7 s on Lighthouse mobile in production,
+  2026-12-09). Measured locally on the real catalog: Atlántica 2,920 → 1,069 KB, Villa Vento 915 →
+  571 KB. The listing loads its first 4 cards eagerly (`EAGER_CARDS`) and the rest lazily. On the home page the hero
   drawing keeps the priority, and the covers load lazily with no preconnect. The photo sits inside a `<picture>`: React 19's server render would otherwise
   add a `<link rel="preload">` for it, a second high-priority request.
 - **Preconnect.** The listing and the project page add `<link rel="preconnect">` to at most 4

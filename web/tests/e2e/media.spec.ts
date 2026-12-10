@@ -104,6 +104,31 @@ test.describe("gallery", () => {
     await expect(page.getByText("2 / 8")).toBeVisible();
     await expect(page.getByRole("button", { name: "Mostrar más: las 8 fotos" })).toBeVisible();
   });
+
+  test("on a phone the strip asks only for the first image until it moves", async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS.mobile);
+    const asked = new Set<string>();
+    page.on("request", (request) => {
+      const n = new URL(request.url()).searchParams.get("mirador");
+      if (n) asked.add(n);
+    });
+    await page.goto(EIGHT);
+    await expect(page.getByRole("img", { name: /^Imagen 1 de Mirador/ }).first()).toHaveAttribute("data-state", "loaded");
+    await page.waitForLoadState("networkidle");
+    expect([...asked]).toEqual(["1"]);
+
+    const strip = page.locator("[data-gallery-strip]");
+    await strip.evaluate((element) => element.scrollTo({ left: element.clientWidth }));
+    await expect(strip.getByRole("img", { name: /^Imagen 2 de Mirador/ })).toHaveAttribute("data-state", "loaded");
+  });
+
+  test("the collage asks for its five images at once", async ({ page }) => {
+    await page.goto(EIGHT);
+    const strip = page.locator("[data-gallery-strip]");
+    for (const n of [1, 2, 3, 4, 5]) {
+      await expect(strip.getByRole("img", { name: new RegExp(`^Imagen ${n} de Mirador`) })).toHaveAttribute("data-state", "loaded");
+    }
+  });
 });
 
 test("the unit types table has the plan and the tour in their row, and fits in 1280 px", async ({ page }) => {
@@ -227,5 +252,12 @@ test.describe("without JavaScript", () => {
     await expect(photo).toBeVisible();
     await expect(photo).toHaveCSS("opacity", "1");
     await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  });
+
+  test("the gallery's other images stay deferred, behind our drawing", async ({ page }) => {
+    await page.goto(EIGHT);
+    const deferred = page.locator("[data-gallery-strip] img[data-media][data-defer-src]:not([src])");
+    await expect(deferred).toHaveCount(7);
+    await expect(deferred.first()).toBeHidden();
   });
 });

@@ -1,11 +1,13 @@
 // The kit's large project card (352 wide, 200 high image) and, as size="sm", the small card
 // of the kit's Message screen (the link card inside a bubble: 48 lavender square, two lines).
 // The whole card is one link, with one focus stop. "Desde" always comes with its unit type and
-// its date (rule 6).
+// its date (rule 6). In the listing it may also offer the project's next photos (SPEC 14, step
+// 14): arrows on hover beside the link, never inside it, and a swipe on a touch screen.
 //
 // Astro pages render it without hydrating it; the search island renders it in the browser,
 // with the "desde" that passes the filters.
 import type * as React from "react";
+import { useRef, useState } from "react";
 import type { Municipality } from "@/lib/api/client";
 import { formatArea, formatChange, formatCount, formatDate, formatMillions } from "@/lib/format";
 import { MUNICIPALITY_NAMES } from "@/lib/projects";
@@ -56,7 +58,13 @@ type Props = Omit<React.ComponentProps<"a">, "href" | "children"> & {
   /** A control over the image's top right corner, such as the search's "Comparar". It is a
       sibling of the link, never inside it: controls do not nest. */
   action?: React.ReactNode;
+  /** The listing's photos, cover first (lib/media.ts, cardImages). With more than one, arrows
+      and dots; the photos after the cover are fetched on the first hover, focus or swipe. */
+  images?: readonly string[] | undefined;
 };
+
+/** A horizontal move this long, and longer than the vertical one, is a swipe, not a tap. */
+const SWIPE_PX = 40;
 
 export default function ProjectCard({
   project,
@@ -66,9 +74,14 @@ export default function ProjectCard({
   headingLevel = 2,
   size = "md",
   action,
+  images,
   className,
   ...linkProps
 }: Props) {
+  const [shown, setShown] = useState(0);
+  const [armed, setArmed] = useState(false);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
   const from = fromProp === undefined ? (project.from ?? null) : fromProp;
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const place = [MUNICIPALITY_NAMES[project.municipality], project.neighborhood]
@@ -77,6 +90,13 @@ export default function ProjectCard({
   if (size === "sm") {
     return <SmallCard project={project} from={from} place={place} className={className} {...linkProps} />;
   }
+  const photos = images && images.length > 1 ? images : null;
+  const arm = () => setArmed(true);
+  const step = (by: number) => {
+    if (!photos) return;
+    arm();
+    setShown((index) => (index + by + photos.length) % photos.length);
+  };
   const card = (
     <a
       href={`/proyectos/${project.slug}/`}
@@ -87,14 +107,62 @@ export default function ProjectCard({
       {...linkProps}
     >
       <div className="relative">
-        <ProjectImage
-          className="aspect-[352/200] w-full rounded-t-md"
-          src={project.coverImageUrl}
-          width={352}
-          height={200}
-          priority={priority}
-          loading={loading}
-        />
+        {photos ? (
+          // The photos are stacked and fade into each other. A swipe changes the photo instead
+          // of following the link; vertical moves still scroll the page (touch-action: pan-y).
+          <div
+            data-card-photos=""
+            className="relative aspect-[352/200] w-full touch-pan-y overflow-hidden rounded-t-md"
+            onPointerDown={(event) => {
+              swiped.current = false;
+              if (event.pointerType === "mouse") return;
+              arm();
+              touch.current = { x: event.clientX, y: event.clientY };
+            }}
+            onPointerUp={(event) => {
+              const start = touch.current;
+              touch.current = null;
+              if (!start) return;
+              const dx = event.clientX - start.x;
+              if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(event.clientY - start.y)) {
+                swiped.current = true;
+                step(dx < 0 ? 1 : -1);
+              }
+            }}
+            onPointerCancel={() => {
+              touch.current = null;
+            }}
+            onClickCapture={(event) => {
+              if (swiped.current) event.preventDefault();
+              swiped.current = false;
+            }}
+          >
+            {photos.map((url, index) => (
+              <ProjectImage
+                key={url}
+                className={cn(
+                  "absolute inset-0 size-full transition-opacity duration-(--duration-base) ease-out motion-reduce:transition-none",
+                  index === shown ? "opacity-100" : "opacity-0",
+                )}
+                src={url}
+                width={352}
+                height={200}
+                priority={priority && index === 0}
+                loading={index === 0 ? loading : "lazy"}
+                deferred={index > 0 && !armed}
+              />
+            ))}
+          </div>
+        ) : (
+          <ProjectImage
+            className="aspect-[352/200] w-full rounded-t-md"
+            src={project.coverImageUrl}
+            width={352}
+            height={200}
+            priority={priority}
+            loading={loading}
+          />
+        )}
         {/* In the flow below the image, nudged 12 down and 8 left past the card's edge: the
             layout of the approved SPEC 11a captures (the badge is position: relative). */}
         {from?.changePct != null && (
@@ -150,12 +218,58 @@ export default function ProjectCard({
       </div>
     </a>
   );
-  if (!action) return card;
+  if (!action && !photos) return card;
   return (
-    <div className="relative h-full">
+    <div className="group/card relative h-full" onPointerEnter={photos ? arm : undefined}>
       {card}
-      <div className="absolute top-3 right-3">{action}</div>
+      {photos && (
+        // Over the image, beside the link. Without JavaScript they could not work: hidden.
+        <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[352/200] no-js:hidden">
+          <PhotoArrow side="left" label={`Foto anterior de ${project.name}`} onFocus={arm} onClick={() => step(-1)} />
+          <PhotoArrow side="right" label={`Foto siguiente de ${project.name}`} onFocus={arm} onClick={() => step(1)} />
+          <div aria-hidden="true" className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
+            {photos.map((url, index) => (
+              <span
+                key={url}
+                className={cn(
+                  "size-1.5 rounded-full bg-bg-surface shadow-sm transition-opacity duration-(--duration-base) motion-reduce:transition-none",
+                  index === shown ? "opacity-100" : "opacity-60",
+                )}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+      {action && <div className="absolute top-3 right-3">{action}</div>}
     </div>
+  );
+}
+
+/** One of the card's photo arrows: shown on hover or keyboard focus, never on a touch screen. */
+function PhotoArrow({
+  side,
+  label,
+  onClick,
+  onFocus,
+}: {
+  side: "left" | "right";
+  label: string;
+  onClick: () => void;
+  onFocus: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      onFocus={onFocus}
+      className={cn(
+        "pointer-events-auto absolute top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full border-(length:--border-width-default) border-border bg-bg-surface text-text-primary shadow-sm opacity-0 outline-hidden transition-opacity duration-(--duration-fast) ease-out group-hover/card:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:hidden",
+        side === "left" ? "left-3" : "right-3",
+      )}
+    >
+      <Icon name="chevron-left-outline" size={16} className={side === "right" ? "rotate-180" : ""} />
+    </button>
   );
 }
 

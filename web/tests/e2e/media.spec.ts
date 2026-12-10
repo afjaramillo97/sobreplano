@@ -3,7 +3,7 @@
 // server. Mirador de los Guaduales has 8 images, a tour, a video and a plan on Tipo A only;
 // Parque Central, Torres del Ancón and Altos de Niquía have 1, 2 and 4; Distrito Laureles has
 // one the server does not have.
-import { expect, mediaSettled, type Page, test, VIEWPORTS } from "./fixtures";
+import { expect, hydrated, mediaSettled, type Page, test, VIEWPORTS } from "./fixtures";
 
 const EIGHT = "/proyectos/mirador-de-los-guaduales/";
 const ONE = "/proyectos/parque-central-sabaneta/";
@@ -128,6 +128,78 @@ test.describe("gallery", () => {
     for (const n of [1, 2, 3, 4, 5]) {
       await expect(strip.getByRole("img", { name: new RegExp(`^Imagen ${n} de Mirador`) })).toHaveAttribute("data-state", "loaded");
     }
+  });
+});
+
+test.describe("listing card photos", () => {
+  const NEXT = "Foto siguiente de Mirador de los Guaduales";
+
+  /** The numbers of the Mirador photos the page asked for. */
+  function watchMirador(page: Page) {
+    const asked = new Set<string>();
+    page.on("request", (request) => {
+      const n = new URL(request.url()).searchParams.get("mirador");
+      if (n) asked.add(n);
+    });
+    return asked;
+  }
+
+  test("on hover the arrows show, and only then are the next photos fetched", async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS.desktop);
+    const asked = watchMirador(page);
+    await page.goto("/proyectos/");
+    await hydrated(page);
+    const next = page.getByRole("button", { name: NEXT });
+    const card = page.locator("li").filter({ has: next });
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForLoadState("networkidle");
+    await expect(next).toHaveCSS("opacity", "0");
+    expect([...asked].filter((n) => n !== "1")).toEqual([]);
+
+    await card.locator("[data-card-photos]").hover();
+    await expect(next).toHaveCSS("opacity", "1");
+    await next.click();
+    await expect(page).toHaveURL(/\/proyectos\/$/);
+    const second = card.locator('[data-card-photos] img[data-media][src*="mirador=2"]');
+    await expect(second).toHaveAttribute("data-state", "loaded");
+    await expect(second.locator("xpath=ancestor::*[@data-media-frame][1]")).toHaveCSS("opacity", "1");
+  });
+
+  test("the arrow works from the keyboard", async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS.desktop);
+    await page.goto("/proyectos/");
+    await hydrated(page);
+    const next = page.getByRole("button", { name: NEXT });
+    await next.focus();
+    await page.keyboard.press("Enter");
+    const card = page.locator("li").filter({ has: next });
+    const second = card.locator('[data-card-photos] img[data-media][src*="mirador=2"]');
+    await expect(second.locator("xpath=ancestor::*[@data-media-frame][1]")).toHaveCSS("opacity", "1");
+  });
+
+  test.describe("on a touch screen", () => {
+    test.use({ viewport: VIEWPORTS.mobile, hasTouch: true, isMobile: true });
+
+    test("a swipe shows the next photo, with no arrows and without opening the project", async ({ page }) => {
+      const asked = watchMirador(page);
+      await page.goto("/proyectos/");
+      await hydrated(page);
+      const next = page.getByRole("button", { name: NEXT, includeHidden: true });
+      await expect(next).toBeHidden();
+      const card = page.locator("li").filter({ has: next });
+      const photos = card.locator("[data-card-photos]");
+      await photos.scrollIntoViewIfNeeded();
+      await page.waitForLoadState("networkidle");
+      expect([...asked].filter((n) => n !== "1")).toEqual([]);
+
+      const at = { pointerType: "touch", isPrimary: true, pointerId: 7 };
+      await photos.dispatchEvent("pointerdown", { ...at, clientX: 300, clientY: 200 });
+      await photos.dispatchEvent("pointerup", { ...at, clientX: 180, clientY: 210 });
+      const second = photos.locator('img[data-media][src*="mirador=2"]');
+      await expect(second).toHaveAttribute("data-state", "loaded");
+      await expect(second.locator("xpath=ancestor::*[@data-media-frame][1]")).toHaveCSS("opacity", "1");
+      await expect(page).toHaveURL(/\/proyectos\/$/);
+    });
   });
 });
 

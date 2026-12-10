@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARD_IMAGES,
+  cardImages,
   cardUrl,
   imageSrcSet,
   imgSrcDirective,
@@ -122,7 +124,38 @@ describe("imageSrcSet and cardUrl", () => {
   });
 });
 
+describe("cardImages", () => {
+  const photo = (n: number, thumb: boolean) => ({
+    url: `https://e.co/${n}.webp`,
+    thumbUrl: thumb ? `https://e.co/mini_${n}.webp` : null,
+    width: null,
+    thumbWidth: null,
+  });
+
+  it("gives the cover and the next ones, small copies when there are, up to the card's cap", () => {
+    const images = Array.from({ length: 9 }, (_, n) => photo(n, n !== 1));
+    expect(cardImages(images)).toEqual([
+      "https://e.co/mini_0.webp",
+      "https://e.co/1.webp",
+      "https://e.co/mini_2.webp",
+      "https://e.co/mini_3.webp",
+      "https://e.co/mini_4.webp",
+    ]);
+    expect(CARD_IMAGES).toBe(5);
+  });
+
+  it("gives nothing without images", () => {
+    expect(cardImages([])).toEqual([]);
+  });
+});
+
 describe("mediaHostsFrom", () => {
+  it("counts the card photos too", () => {
+    expect(mediaHostsFrom([{ coverImageUrl: null, images: ["https://londonogomez.com/a.webp"] }])).toEqual([
+      "https://londonogomez.com",
+    ]);
+  });
+
   it("lists each origin once, sorted, from covers and gallery images", () => {
     const hosts = mediaHostsFrom([
       { coverImageUrl: "https://londonogomez.com/a.webp" },

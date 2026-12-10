@@ -24,7 +24,7 @@ class MediaKind(StrEnum):
     FLOOR_PLAN = "floor_plan"
 
 
-MAX_IMAGES, MAX_TOURS, MAX_VIDEOS = 8, 3, 2
+MAX_IMAGES, MAX_TOURS, MAX_VIDEOS = 15, 3, 2
 MAX_FLOOR_PLANS = 12
 MAX_MEDIA_URL_LENGTH = 500
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".avif")
@@ -60,7 +60,7 @@ class MediaCandidate:
     variants: tuple[ImageVariant, ...] = ()  # smaller versions published on the page
     # (total, private) area of the unit type block; only a unit type's floor plan or tour
     unit_areas: Areas | None = None
-    # the page's og:image: a cover candidate only, never a gallery image of its own
+    # the page's og:image: the image the developer chose for the page, a cover candidate
     is_og_image: bool = False
 
 
@@ -87,6 +87,12 @@ class MediaPolicy:
     # Fixed widths measured once by hand (SPEC 14, step 1). Gallery images only, never plans.
     image_width: int | None = None  # the large image (Capital: 1000)
     thumb_width: int | None = None  # its small variant (Capital: 350, Londoño Gómez: 420)
+    # The og:image is always the cover, even at its original size (Capital, SPEC 14 step 13).
+    # Without it, the og:image only when the gallery has it with a small variant.
+    cover_from_og: bool = False
+    # What the site prepends to a file name on each upload (Capital: a timestamp, r"^\d+_"), so
+    # the og:image and its copy in the gallery are recognized as one image.
+    upload_prefix: re.Pattern[str] | None = None
 
 
 def media_from_candidates(
@@ -218,27 +224,48 @@ def _images(
             og = og or resolved
         elif resolved.url not in gallery:
             gallery[resolved.url] = resolved
-    cover = _cover(og, list(gallery.values()))
+    cover, twin = _cover(og, list(gallery.values()), policy)
     if cover is None:
         return []
-    rest = [image for image in gallery.values() if image.url != cover.url]
+    rest = [image for image in gallery.values() if image.url not in {cover.url, twin}]
     ordered = [cover, *rest][:MAX_IMAGES]
     return [replace(image, position=index) for index, image in enumerate(ordered)]
 
 
-def _cover(og: ProjectMedia | None, gallery: list[ProjectMedia]) -> ProjectMedia | None:
-    # The og:image only when the gallery has it with a small variant; else the first gallery
-    # image with one; else whatever there is, at its original size.
+def _cover(
+    og: ProjectMedia | None, gallery: list[ProjectMedia], policy: MediaPolicy
+) -> tuple[ProjectMedia | None, str | None]:
+    """The cover, and the URL of its copy in the gallery (dropped there) if it has one.
+
+    The og:image, with the small variant of its copy in the gallery: always with
+    `cover_from_og` (its original if it has no copy with one), else only when that copy has a
+    small variant. Otherwise the first gallery image with one; else the og:image at its original
+    size; else the first gallery image.
+    """
     with_thumb = [image for image in gallery if image.thumb_url is not None]
     if og is not None:
-        for image in with_thumb:
-            if image.url == og.url:
-                return image
+        twins = [image for image in gallery if _same_file(image.url, og.url, policy)]
+        twin = next((image for image in twins if image.thumb_url is not None), None)
+        if twin is not None:
+            if twin.url == og.url:
+                return twin, twin.url
+            return replace(og, thumb_url=twin.thumb_url, thumb_width=twin.thumb_width), twin.url
+        if policy.cover_from_og or not with_thumb:
+            return og, (twins[0].url if twins else None)
     if with_thumb:
-        return with_thumb[0]
-    if og is not None:
-        return og
-    return gallery[0] if gallery else None
+        return with_thumb[0], None
+    return (gallery[0], None) if gallery else (None, None)
+
+
+def _same_file(a: str, b: str, policy: MediaPolicy) -> bool:
+    if a == b:
+        return True
+    if policy.upload_prefix is None:
+        return False
+    folder_a, _, name_a = a.rpartition("/")
+    folder_b, _, name_b = b.rpartition("/")
+    strip = policy.upload_prefix.sub
+    return folder_a == folder_b and strip("", name_a, count=1) == strip("", name_b, count=1)
 
 
 def _floor_plans(

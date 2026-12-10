@@ -173,6 +173,14 @@ Raised in the review of SPEC 11 (2026-11-26).
 - Needs its own spec: Supabase Auth, tables with row-level security per user, what moves from the
   browser to the account on the first sign-in, and the privacy notice under Ley 1581 (income
   becomes personal data stored by Sobreplano).
+- Added on 2026-12-08: the accounts will also keep the whole subsidy profile of SPEC 15b, with
+  consent, to characterize customers and evaluate future lines of business. That is a new purpose
+  of the processing, so it needs its own authorization (Decreto 1377 de 2013, art. 5): SPEC 15b
+  records consent per purpose and version (`consent_records`) so it can be asked for later without
+  reinterpreting earlier consents. Sensitive data can never be a condition of the service; its
+  commercial use should be a separate, optional consent and, where possible, aggregated or
+  anonymized. If Sobreplano becomes a company with total assets above 100,000 UVT, its databases
+  must be registered in the SIC's Registro Nacional de Bases de Datos (Decreto 090 de 2018).
 
 ## Strip Unicode direction characters from advisor answers
 
@@ -197,3 +205,52 @@ Raised during SPEC 12 (2026-12-01), measuring the first deploy.
   scheduled warm-up pings or provisioned concurrency (which costs 24 hours a day).
 - Measure first: several cold starts with the image already cached (only the first one pulls
   it), and `python -X importtime` inside the image.
+
+## Lighthouse against production
+
+Raised in the production review of SPEC 14 (2026-12-09).
+
+- Lighthouse CI (`web.yml`) runs on the fictitious catalog, whose images are small local PNGs. It
+  passed while production, with the developers' real photos, measured on Lighthouse mobile an LCP
+  of about 3.07 s on `/proyectos/`, 2.88 s on Villa Vento and 4.7 s on Atlántica (2.6 MB, four
+  gallery originals of about 500 KB downloaded with the LCP image).
+- Idea: after each scheduled `deploy-web`, run Lighthouse mobile against the published listing
+  and one project page per developer, and report (job summary, or an issue when a budget is
+  exceeded) without blocking the deploy. Free on GitHub Actions; each run loads the developers'
+  images like any visitor, so a few runs a day at most.
+- Open: the budgets (the CI's 2.5 s LCP may not hold with real photos) and where the report goes.
+
+## Deploy the site when the scraper finishes
+
+Raised in the production review of SPEC 14 (2026-12-09).
+
+- `deploy-web.yml` runs on a GitHub cron at 12:37 UTC, about an hour after the scraper. GitHub
+  delays or drops scheduled runs under load: on 2026-12-08 it ran 11 hours late, and on
+  2026-12-09 it did not run at all, so the morning's data reached the site only with a manual
+  run at 19:52 Bogotá.
+- Idea: when a scheduled run of both developers ends `succeeded`, start the build with
+  `repository_dispatch` (or `workflow_dispatch`) from AWS, keeping the cron as a fallback.
+- Open: where the GitHub token lives (SSM, fine-grained, only `actions:write` on this repo) and
+  who sends it (the scraper Lambda, or an EventBridge rule on its success), Terraform for it, and
+  avoiding two builds when the cron also fires. The deploy must still wait for a running
+  `deploy-api` (SPEC 13).
+
+## Run counters in `scrape_runs`
+
+Raised in the production review of SPEC 14 (2026-12-09).
+
+- `scrape_runs` keeps pages and observations, but the extractions (`new`, `reused`) and media
+  (`saved`, `unassigned`) counts are only in the run's summary in CloudWatch. Checking SPEC 14's
+  criteria needed an AWS sign-in to read them.
+- Idea: a migration adding those counters to `scrape_runs`, written by the run with the rest of
+  its row, so one SQL query shows them. They are counts, not personal data.
+
+## YouTube URLs with a double slash
+
+Raised in the production review of SPEC 14 (2026-12-09).
+
+- Constructora Capital publishes two videos as `https://www.youtube.com/embed//{id}?rel=0`
+  (Puerto Capri and Murano). `youtube_id` in `domain/media.py` takes everything after `/embed/`,
+  so the id starts with `/` and the URL is dropped ("not a YouTube video URL" in the log).
+- Idea: collapse repeated slashes in the path before reading the id, with a unit test for both
+  URLs. The stored URL is still the canonical `https://www.youtube.com/watch?v={id}`.

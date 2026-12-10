@@ -33,6 +33,8 @@ export type SearchItem = {
   lastObservedOn: string | null;
   /** The cover's small copy on the developer's site (SPEC 14); null without images. */
   coverImageUrl: string | null;
+  /** Only on /proyectos/: the card's photos, cover first, small copies (SPEC 14, step 14). */
+  images?: string[];
   /** Current unit types only, cheapest first. */
   units: SearchUnit[];
   /** Name, neighborhood, municipality and developer, lower case and without accents. */

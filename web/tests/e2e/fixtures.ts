@@ -132,7 +132,8 @@ export async function settle(page: Page, path: string) {
 /**
  * Waits until every developer image on the page has loaded or failed (SPEC 14), so a capture
  * never depends on the moment of the pulse. Scrolls down the page first, so the lazy ones start.
- * Images outside the phone's strip (to the right) or in a closed dialog never start: skipped.
+ * Images outside the phone's strip (to the right), in a closed dialog or still deferred (the
+ * strip's next images, which wait for a swipe) never start: skipped.
  */
 export async function mediaSettled(page: Page) {
   // One screen at a time: a jump to the bottom would skip the lazy images in the middle.
@@ -146,7 +147,7 @@ export async function mediaSettled(page: Page) {
   await expect
     .poll(() =>
       page.evaluate(() =>
-        [...document.querySelectorAll<HTMLImageElement>("img[data-media]")]
+        [...document.querySelectorAll<HTMLImageElement>("img[data-media]:not([data-defer-src])")]
           .filter((image) => {
             const box = image.getBoundingClientRect();
             const shown = image.offsetParent !== null && !image.closest("dialog:not([open])");

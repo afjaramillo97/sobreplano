@@ -1,7 +1,9 @@
 ---
 // All unit types of a project: its floor plan and tour, area with its basis, price, price per
 // m², change and status. A unit type that stopped being published shows since when, never a
-// price of today. The plan and the tour are the developer's own, on its site (SPEC 14).
+// price of today. The plan and the tour are the developer's own, on its site (SPEC 14). The plan
+// opens in a dialog on this page (lib/plan-viewer.ts); without JavaScript, in another tab.
+import Icon from "@/components/Icon";
 import ProjectImage from "@/components/ProjectImage";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {
@@ -14,7 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatArea, formatCop, formatDate, formatPct } from "@/lib/format";
-import { cardUrl } from "@/lib/media";
+import { cardUrl, referralUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import type { ProjectView, UnitTypeView } from "@/lib/projects";
 
@@ -66,7 +68,9 @@ const dash = "—";
                 href={unit.floorPlan.url}
                 target="_blank"
                 rel="noopener"
-                aria-label={`Ver planta de ${unit.name} en el sitio de ${project.developer.name}`}
+                data-plan={unit.name}
+                data-plan-alt={`Planta de ${unit.name} en ${project.name}, publicada por ${project.developer.name}`}
+                aria-label={`Ver planta de ${unit.name}`}
                 class="group flex w-30 flex-col gap-1 rounded-md text-body-sm font-bold text-action-soft-text outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
               >
                 <ProjectImage
@@ -76,7 +80,7 @@ const dash = "—";
                   height={80}
                   fit="contain"
                 />
-                <span class="group-hover:underline">Ver planta ↗</span>
+                <span class="group-hover:underline">Ver planta</span>
               </a>
             )}
             {unit.tourUrl !== null && (
@@ -119,3 +123,56 @@ const dash = "—";
     }
   </TableBody>
 </Table>
+
+{
+  project.unitTypes.some((unit) => unit.floorPlan !== null) && (
+    <dialog
+      data-plan-dialog
+      aria-labelledby="planta-dialogo"
+      class="m-auto max-h-[calc(100dvh-2rem)] w-[min(64rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-lg bg-bg-surface p-0 shadow-float backdrop:bg-action-dark/80"
+    >
+      <div class="flex items-center justify-between gap-4 border-b-(length:--border-width-default) border-border px-4 py-3 sm:px-6">
+        <h2 id="planta-dialogo" data-plan-title class="text-title text-text-primary">
+          Planta
+        </h2>
+        <button type="button" data-plan-close class={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <Icon name="close-outline" />
+          Cerrar
+        </button>
+      </div>
+      <div class="p-4 sm:p-6">
+        <!-- Beats while the plan loads (media-pulse, DESIGN.md rule 8): no spinner. -->
+        <div data-plan-frame data-media-frame aria-busy="true" class="media-frame h-[60dvh] w-full rounded-md">
+          <img
+            data-media=""
+            data-plan-image
+            alt=""
+            decoding="async"
+            referrerpolicy="strict-origin-when-cross-origin"
+            class="media-photo object-contain"
+          />
+        </div>
+        <p class="mt-3 text-body-sm text-text-secondary">
+          Imagen: {project.developer.name} ·{" "}
+          <a
+            href={referralUrl(project.sourceUrl, project.slug)}
+            rel="noopener"
+            class="font-bold text-action-soft-text underline-offset-4 hover:underline"
+          >
+            Ver en su sitio ↗
+          </a>
+        </p>
+        <p class="mt-1 text-caption text-text-muted">
+          Imágenes y renders de referencia publicados por la constructora. Pueden no corresponder al
+          inmueble final; confírmalo con ella.
+        </p>
+      </div>
+    </dialog>
+  )
+}
+
+<script>
+  import { initPlanViewer } from "@/lib/plan-viewer";
+
+  initPlanViewer();
+</script>

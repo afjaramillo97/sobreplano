@@ -599,7 +599,7 @@ test.describe("accessibility", () => {
     await expect(page.getByLabel("Tu pregunta para el asesor")).toBeFocused();
     // The suggestions sit just before the composer.
     await page.keyboard.press("Shift+Tab");
-    await expect(page.getByRole("button", { name: /qué puedo comprar/ })).toBeFocused();
+    await expect(page.getByRole("button", { name: /tope VIS en Medellín/ })).toBeFocused();
     await ask(page, "¿Qué hay en Itagüí?");
     await expect(log(page).getByRole("table")).toBeVisible();
 

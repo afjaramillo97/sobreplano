@@ -214,16 +214,17 @@ def parsed_media() -> tuple[ProjectMedia, ...]:
 
 def test_gallery_images_come_with_their_mini_and_the_site_widths() -> None:
     images = [m for m in parsed_media() if m.kind is MediaKind.IMAGE]
-    # The og:image is not a gallery image, so the first image with a mini_ is the cover.
+    # The og:image is the cover even outside the gallery, at its original size (SPEC 14, step 13).
     assert [(m.url, m.position, m.thumb_url, m.width, m.thumb_width) for m in images] == [
+        (f"{DATAS}/1700000000_fachada.webp", 0, None, 1000, None),
         (
             f"{DATAS}/1700000001_salon.jpg.webp",
-            0,
+            1,
             f"{DATAS}/1700000002_mini_salon.jpg.webp",
             1000,
             350,
         ),
-        (f"{DATAS}/1700000003_piscina.webp", 1, f"{DATAS}/1700000003_mini_piscina.webp", 1000, 350),
+        (f"{DATAS}/1700000003_piscina.webp", 2, f"{DATAS}/1700000003_mini_piscina.webp", 1000, 350),
     ]
 
 

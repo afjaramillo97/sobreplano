@@ -1,5 +1,7 @@
 """Unit tests for the media URL rules, variant choice, cover choice and unit type matching."""
 
+import re
+from dataclasses import replace
 from decimal import Decimal
 from uuid import uuid4
 
@@ -186,7 +188,7 @@ def test_repeated_urls_are_kept_once_in_page_order() -> None:
 
 
 def test_each_kind_is_capped_and_numbered_from_zero() -> None:
-    letters = "abcdefghijklmn"
+    letters = "abcdefghijklmnopqrst"
     media = media_from_candidates(
         [
             *(image(f"{BASE}/{c}.webp", mini(f"{c}.webp")) for c in letters),
@@ -255,8 +257,16 @@ def test_the_og_image_is_the_cover_when_the_gallery_has_it_with_a_variant() -> N
     assert urls(media, MediaKind.IMAGE) == [f"{BASE}/og.webp", f"{BASE}/a.webp"]
 
 
+CAPITAL = MediaPolicy(
+    image_hosts=frozenset({HOST}),
+    tour_hosts=frozenset(),
+    cover_from_og=True,
+    upload_prefix=re.compile(r"^\d+_"),
+)
+
+
 def test_an_og_image_outside_the_gallery_is_dropped_for_the_first_image_with_a_variant() -> None:
-    # Capital on 2026-11-04 and 2026-12-08: the og:image was never a gallery image.
+    # Londoño Gómez: Mazzi's main image is not in the gallery and has no small variant.
     media = media_from_candidates(
         [
             image(f"{BASE}/og.webp", og=True),
@@ -266,6 +276,75 @@ def test_an_og_image_outside_the_gallery_is_dropped_for_the_first_image_with_a_v
         POLICY,
     )
     assert urls(media, MediaKind.IMAGE) == [f"{BASE}/a.webp", f"{BASE}/no-mini.webp"]
+
+
+def test_with_cover_from_og_an_og_image_outside_the_gallery_is_the_cover_anyway() -> None:
+    # Capital, Villa Vento on 2026-12-09: the main image is not in the gallery (SPEC 14, step 13).
+    media = media_from_candidates(
+        [
+            image(f"{BASE}/og.webp", og=True),
+            image(f"{BASE}/no-mini.webp"),
+            image(f"{BASE}/a.webp", mini("a.webp")),
+        ],
+        CAPITAL,
+    )
+    assert urls(media, MediaKind.IMAGE) == [
+        f"{BASE}/og.webp",
+        f"{BASE}/no-mini.webp",
+        f"{BASE}/a.webp",
+    ]
+    assert media[0].thumb_url is None
+
+
+def test_the_og_image_takes_the_variant_of_its_copy_uploaded_again_to_the_gallery() -> None:
+    # Capital, San Agustín on 2026-12-09: og 1657757599_e7.webp, gallery 1657757910_e7.webp.
+    media = media_from_candidates(
+        [
+            image(f"{BASE}/1657757599_e7.webp", og=True),
+            image(f"{BASE}/1657757908_cancha.webp", mini("cancha.webp")),
+            image(
+                f"{BASE}/1657757910_e7.webp", ImageVariant(f"{BASE}/1657757910_mini_e7.webp", None)
+            ),
+        ],
+        CAPITAL,
+    )
+    cover = media[0]
+    assert (cover.url, cover.thumb_url) == (
+        f"{BASE}/1657757599_e7.webp",
+        f"{BASE}/1657757910_mini_e7.webp",
+    )
+    # The copy in the gallery is the same image: it is not shown twice.
+    assert urls(media, MediaKind.IMAGE) == [
+        f"{BASE}/1657757599_e7.webp",
+        f"{BASE}/1657757908_cancha.webp",
+    ]
+
+
+def test_without_an_upload_prefix_a_name_with_another_prefix_is_another_image() -> None:
+    media = media_from_candidates(
+        [
+            image(f"{BASE}/1_e7.webp", og=True),
+            image(f"{BASE}/2_e7.webp", ImageVariant(f"{BASE}/2_mini_e7.webp", None)),
+        ],
+        replace(CAPITAL, upload_prefix=None),
+    )
+    assert urls(media, MediaKind.IMAGE) == [f"{BASE}/1_e7.webp", f"{BASE}/2_e7.webp"]
+    assert media[0].thumb_url is None
+
+
+def test_the_same_name_in_another_folder_is_another_image() -> None:
+    media = media_from_candidates(
+        [
+            image(f"{BASE}/1_e7.webp", og=True),
+            image(
+                f"https://{HOST}/otros/2_e7.webp",
+                ImageVariant(f"https://{HOST}/otros/2_mini_e7.webp", None),
+            ),
+        ],
+        CAPITAL,
+    )
+    assert len(urls(media, MediaKind.IMAGE)) == 2
+    assert media[0].thumb_url is None
 
 
 def test_without_variants_the_og_image_is_the_cover_at_its_original_size() -> None:

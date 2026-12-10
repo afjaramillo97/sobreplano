@@ -80,6 +80,14 @@ export function cardUrl(image: ImageView): string {
   return image.thumbUrl ?? image.url;
 }
 
+/** How many photos a listing card offers with its arrows (SPEC 14, step 14): the cover and 4. */
+export const CARD_IMAGES = 5;
+
+/** The photos a listing card shows, cover first, each its small copy when there is one. */
+export function cardImages(images: readonly ImageView[]): string[] {
+  return images.slice(0, CARD_IMAGES).map(cardUrl);
+}
+
 /**
  * "thumb 350w, url 1000w" when both widths are known, so the browser picks the small copy on a
  * phone and the original only where it is needed; undefined otherwise (src alone).
@@ -91,11 +99,12 @@ export function imageSrcSet(image: ImageView): string | undefined {
 
 /**
  * The origins (scheme and host) the given projects' images come from, sorted, for the CSP's
- * img-src: covers, gallery images and floor plans, small copies included.
+ * img-src: covers, card photos, gallery images and floor plans, small copies included.
  */
 export function mediaHostsFrom(
   projects: readonly {
     coverImageUrl: string | null;
+    images?: readonly string[];
     media?: ProjectMediaView;
     unitTypes?: readonly { floorPlan: ImageView | null }[];
   }[],
@@ -107,6 +116,7 @@ export function mediaHostsFrom(
   };
   for (const project of projects) {
     add(project.coverImageUrl);
+    for (const url of project.images ?? []) add(url);
     const plans = (project.unitTypes ?? []).flatMap((unit) => (unit.floorPlan ? [unit.floorPlan] : []));
     for (const image of [...(project.media?.images ?? []), ...plans]) {
       add(image.url);

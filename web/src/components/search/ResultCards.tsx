@@ -23,6 +23,8 @@ type Props = {
   priority?: boolean;
   /** The "Comparar" checkbox of each card (SPEC 11d): the chosen slugs and how to toggle one. */
   compare?: { slugs: string[]; toggle: (slug: string) => void };
+  /** The listing's cards offer the project's next photos (SPEC 14, step 14); the map's does not. */
+  photos?: boolean;
   className?: string;
 };
 
@@ -33,6 +35,7 @@ export function ResultCards({
   onHighlight,
   priority = false,
   compare,
+  photos = false,
   className,
 }: Props) {
   return (
@@ -48,6 +51,7 @@ export function ResultCards({
               // Up to the fourth card shows on opening: eager, at normal priority.
               loading={priority && i < EAGER_CARDS ? "eager" : "lazy"}
               headingLevel={headingLevel}
+              images={photos ? result.item.images : undefined}
               data-highlighted={highlighted === slug}
               className="data-[highlighted=true]:border-action"
               onPointerEnter={onHighlight && (() => onHighlight(slug))}

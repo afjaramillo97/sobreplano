@@ -5,10 +5,14 @@
 import SearchPage from "@/components/search/SearchPage";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { listed, loadCatalog, sortByFrom } from "@/lib/catalog";
-import { imgSrcDirective, mediaHostsFrom, preconnectOrigins } from "@/lib/media";
+import { cardImages, imgSrcDirective, mediaHostsFrom, preconnectOrigins } from "@/lib/media";
 import { toSearchItem } from "@/lib/search";
 
-const items = sortByFrom(listed(await loadCatalog())).map(toSearchItem);
+// Each card also carries its next photos for the arrows (SPEC 14, step 14), fetched on first use.
+const items = sortByFrom(listed(await loadCatalog())).map((project) => ({
+  ...toSearchItem(project),
+  images: cardImages(project.media.images),
+}));
 // Every card shows its developer's cover (SPEC 14): the CSP lets in the catalog's image hosts,
 // and the first covers' hosts get a preconnect.
 const imgSrc = imgSrcDirective(mediaHostsFrom(items));

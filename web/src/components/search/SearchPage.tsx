@@ -311,6 +311,7 @@ export default function SearchPage({ items }: { items: SearchItem[] }) {
                   <ResultCards
                     results={listed}
                     priority
+                    photos
                     compare={compare}
                     highlighted={highlighted}
                     onHighlight={isDesktop && mapShown ? setHighlighted : undefined}
@@ -333,6 +334,7 @@ export default function SearchPage({ items }: { items: SearchItem[] }) {
                     <ResultCards
                       results={unlocated}
                       headingLevel={3}
+                      photos
                       compare={compare}
                       className={`mt-8 ${GRID}`}
                     />

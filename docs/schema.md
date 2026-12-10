@@ -170,7 +170,7 @@ not_published`. The history is what the site offers, the advisor needs the last 
 
 `project_media` holds **URLs only**: the browser loads each image from the developer's own site,
 and Sobreplano never downloads, stores or transforms the file (constitution 1.2.0, principle 3).
-Per project: up to 8 images (cover first), 3 tours and 2 YouTube videos, plus a floor plan and a
+Per project: up to 15 images (cover first; 8 until 2026-12-09), 3 tours and 2 YouTube videos, plus a floor plan and a
 tour per unit type, matched by area (`domain/media.py`, `unit_type_for_areas`).
 
 **Not append-only.** Each read of a project page replaces the project's rows

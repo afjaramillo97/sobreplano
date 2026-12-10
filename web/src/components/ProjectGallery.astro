@@ -22,9 +22,10 @@ const total = images.length;
 const layout = collageLayout(total);
 const titleId = `galeria-${project.slug}`;
 const alt = (n: number) => `Imagen ${n} de ${project.name}, publicada por ${project.developer.name}`;
-// The likely LCP is the large image: the only one with high priority. The other four show on
-// opening, so they load eagerly too; the rest wait until they scroll into view.
-const loading = (index: number) => (index < 5 ? "eager" : "lazy");
+// The likely LCP is the large image: the only one in the HTML with its URL, eager and with high
+// priority. The rest ship deferred: on a phone the strip shows one image, and Chrome fetches lazy
+// images up to about 1250 px away, sideways too, so they would compete with the first one.
+// lib/media-gallery.ts sets them at once from 1024 px (the collage) and on the strip's first swipe.
 ---
 
 <section aria-labelledby={titleId} data-gallery data-count={total}>
@@ -54,7 +55,7 @@ const loading = (index: number) => (index < 5 ? "eager" : "lazy");
                 width={image.width ?? undefined}
                 alt={alt(index + 1)}
                 priority={index === 0}
-                loading={loading(index)}
+                deferred={index > 0}
               />
             </button>
           </li>

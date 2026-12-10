@@ -3,7 +3,8 @@
 // server. Mirador de los Guaduales has 8 images, a tour, a video and a plan on Tipo A only;
 // Parque Central, Torres del Ancón and Altos de Niquía have 1, 2 and 4; Distrito Laureles has
 // one the server does not have.
-import { expect, mediaSettled, type Page, test, VIEWPORTS } from "./fixtures";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, hydrated, mediaSettled, type Page, test, VIEWPORTS } from "./fixtures";
 
 const EIGHT = "/proyectos/mirador-de-los-guaduales/";
 const ONE = "/proyectos/parque-central-sabaneta/";
@@ -104,6 +105,103 @@ test.describe("gallery", () => {
     await expect(page.getByText("2 / 8")).toBeVisible();
     await expect(page.getByRole("button", { name: "Mostrar más: las 8 fotos" })).toBeVisible();
   });
+
+  test("on a phone the strip asks only for the first image until it moves", async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS.mobile);
+    const asked = new Set<string>();
+    page.on("request", (request) => {
+      const n = new URL(request.url()).searchParams.get("mirador");
+      if (n) asked.add(n);
+    });
+    await page.goto(EIGHT);
+    await expect(page.getByRole("img", { name: /^Imagen 1 de Mirador/ }).first()).toHaveAttribute("data-state", "loaded");
+    await page.waitForLoadState("networkidle");
+    expect([...asked]).toEqual(["1"]);
+
+    const strip = page.locator("[data-gallery-strip]");
+    await strip.evaluate((element) => element.scrollTo({ left: element.clientWidth }));
+    await expect(strip.getByRole("img", { name: /^Imagen 2 de Mirador/ })).toHaveAttribute("data-state", "loaded");
+  });
+
+  test("the collage asks for its five images at once", async ({ page }) => {
+    await page.goto(EIGHT);
+    const strip = page.locator("[data-gallery-strip]");
+    for (const n of [1, 2, 3, 4, 5]) {
+      await expect(strip.getByRole("img", { name: new RegExp(`^Imagen ${n} de Mirador`) })).toHaveAttribute("data-state", "loaded");
+    }
+  });
+});
+
+test.describe("listing card photos", () => {
+  const NEXT = "Foto siguiente de Mirador de los Guaduales";
+
+  /** The numbers of the Mirador photos the page asked for. */
+  function watchMirador(page: Page) {
+    const asked = new Set<string>();
+    page.on("request", (request) => {
+      const n = new URL(request.url()).searchParams.get("mirador");
+      if (n) asked.add(n);
+    });
+    return asked;
+  }
+
+  test("on hover the arrows show, and only then are the next photos fetched", async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS.desktop);
+    const asked = watchMirador(page);
+    await page.goto("/proyectos/");
+    await hydrated(page);
+    const next = page.getByRole("button", { name: NEXT });
+    const card = page.locator("li").filter({ has: next });
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForLoadState("networkidle");
+    await expect(next).toHaveCSS("opacity", "0");
+    expect([...asked].filter((n) => n !== "1")).toEqual([]);
+
+    await card.locator("[data-card-photos]").hover();
+    await expect(next).toHaveCSS("opacity", "1");
+    await next.click();
+    await expect(page).toHaveURL(/\/proyectos\/$/);
+    const second = card.locator('[data-card-photos] img[data-media][src*="mirador=2"]');
+    await expect(second).toHaveAttribute("data-state", "loaded");
+    await expect(second.locator("xpath=ancestor::*[@data-media-frame][1]")).toHaveCSS("opacity", "1");
+  });
+
+  test("the arrow works from the keyboard", async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS.desktop);
+    await page.goto("/proyectos/");
+    await hydrated(page);
+    const next = page.getByRole("button", { name: NEXT });
+    await next.focus();
+    await page.keyboard.press("Enter");
+    const card = page.locator("li").filter({ has: next });
+    const second = card.locator('[data-card-photos] img[data-media][src*="mirador=2"]');
+    await expect(second.locator("xpath=ancestor::*[@data-media-frame][1]")).toHaveCSS("opacity", "1");
+  });
+
+  test.describe("on a touch screen", () => {
+    test.use({ viewport: VIEWPORTS.mobile, hasTouch: true, isMobile: true });
+
+    test("a swipe shows the next photo, with no arrows and without opening the project", async ({ page }) => {
+      const asked = watchMirador(page);
+      await page.goto("/proyectos/");
+      await hydrated(page);
+      const next = page.getByRole("button", { name: NEXT, includeHidden: true });
+      await expect(next).toBeHidden();
+      const card = page.locator("li").filter({ has: next });
+      const photos = card.locator("[data-card-photos]");
+      await photos.scrollIntoViewIfNeeded();
+      await page.waitForLoadState("networkidle");
+      expect([...asked].filter((n) => n !== "1")).toEqual([]);
+
+      const at = { pointerType: "touch", isPrimary: true, pointerId: 7 };
+      await photos.dispatchEvent("pointerdown", { ...at, clientX: 300, clientY: 200 });
+      await photos.dispatchEvent("pointerup", { ...at, clientX: 180, clientY: 210 });
+      const second = photos.locator('img[data-media][src*="mirador=2"]');
+      await expect(second).toHaveAttribute("data-state", "loaded");
+      await expect(second.locator("xpath=ancestor::*[@data-media-frame][1]")).toHaveCSS("opacity", "1");
+      await expect(page).toHaveURL(/\/proyectos\/$/);
+    });
+  });
 });
 
 test("the unit types table has the plan and the tour in their row, and fits in 1280 px", async ({ page }) => {
@@ -112,7 +210,7 @@ test("the unit types table has the plan and the tour in their row, and fits in 1
   const table = page.getByRole("table", { name: "Tipologías de Mirador de los Guaduales" });
   await expect(table.getByRole("columnheader", { name: "Planta y recorrido" })).toBeVisible();
   const tipoA = table.getByRole("row", { name: /^Tipo A/ });
-  const plan = tipoA.getByRole("link", { name: "Ver planta de Tipo A en el sitio de Altamira Constructores" });
+  const plan = tipoA.getByRole("link", { name: "Ver planta de Tipo A" });
   await expect(plan).toHaveAttribute("target", "_blank");
   await expect(plan).toHaveAttribute("href", "http://127.0.0.1:4410/planta.png?tipo=a");
   await expect(tipoA.getByRole("link", { name: "Recorrido de Tipo A en el sitio de Altamira Constructores" })).toHaveAttribute(
@@ -125,6 +223,68 @@ test("the unit types table has the plan and the tour in their row, and fits in 1
   const wrapper = table.locator("..");
   const fits = await wrapper.evaluate((element) => element.scrollWidth <= element.clientWidth);
   expect(fits).toBe(true);
+});
+
+test.describe("floor plan viewer", () => {
+  test.use({ viewport: VIEWPORTS.desktop });
+
+  async function openPlan(page: Page) {
+    await page.goto(EIGHT);
+    const link = page.getByRole("link", { name: "Ver planta de Tipo A" });
+    await link.click();
+    return link;
+  }
+
+  test("opens the plan in a dialog on the page, over a dark backdrop, with the credit", async ({ page, context }) => {
+    await openPlan(page);
+    const dialog = page.getByRole("dialog", { name: "Planta Tipo A" });
+    await expect(dialog).toBeVisible();
+    expect(context.pages()).toHaveLength(1);
+    const plan = dialog.getByRole("img", { name: /^Planta de Tipo A en Mirador/ });
+    await expect(plan).toHaveAttribute("src", "http://127.0.0.1:4410/planta.png?tipo=a");
+    await expect(plan).toHaveAttribute("data-state", "loaded");
+    await expect(dialog.getByRole("link", { name: "Ver en su sitio ↗" })).toHaveAttribute("href", /utm_source=sobreplano/);
+    await expect(dialog.getByText(/renders de referencia publicados por la constructora/)).toBeVisible();
+    const backdrop = await dialog.evaluate((element) => getComputedStyle(element, "::backdrop").backgroundColor);
+    expect(backdrop).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("Esc closes it and gives the focus back to the link", async ({ page }) => {
+    const link = await openPlan(page);
+    await expect(page.getByRole("dialog", { name: "Planta Tipo A" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(link).toBeFocused();
+  });
+
+  test("the close button and a click on the backdrop close it", async ({ page }) => {
+    await openPlan(page);
+    const dialog = page.getByRole("dialog", { name: "Planta Tipo A" });
+    await dialog.getByRole("button", { name: "Cerrar" }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("link", { name: "Ver planta de Tipo A" }).click();
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(dialog).toBeHidden();
+  });
+
+  test("with Ctrl or Cmd it opens in another tab, as a link", async ({ page, context }) => {
+    await page.goto(EIGHT);
+    // rel="noopener": the new tab has no opener, so it is a page of the context, not a popup.
+    const tab = context.waitForEvent("page");
+    await page.getByRole("link", { name: "Ver planta de Tipo A" }).click({ modifiers: ["ControlOrMeta"] });
+    const opened = await tab;
+    await opened.waitForLoadState();
+    expect(opened.url()).toBe("http://127.0.0.1:4410/planta.png?tipo=a");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("axe finds nothing with the dialog open", async ({ page }) => {
+    await openPlan(page);
+    await expect(page.getByRole("dialog", { name: "Planta Tipo A" })).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
 });
 
 test("tours open the developer's page in a new tab", async ({ page }) => {
@@ -163,7 +323,7 @@ test("YouTube gets no request before the click", async ({ page }) => {
   expect(google).toEqual([]);
 
   // The facade is a client:visible island: on screen first, then hydrated, then clicked.
-  const play = page.getByRole("button", { name: "Ver video de avance de obra" });
+  const play = page.getByRole("button", { name: "Ver video", exact: true });
   await play.scrollIntoViewIfNeeded();
   await expect(page.locator("astro-island[ssr]", { has: play })).toHaveCount(0);
   await play.click();
@@ -227,5 +387,12 @@ test.describe("without JavaScript", () => {
     await expect(photo).toBeVisible();
     await expect(photo).toHaveCSS("opacity", "1");
     await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  });
+
+  test("the gallery's other images stay deferred, behind our drawing", async ({ page }) => {
+    await page.goto(EIGHT);
+    const deferred = page.locator("[data-gallery-strip] img[data-media][data-defer-src]:not([src])");
+    await expect(deferred).toHaveCount(7);
+    await expect(deferred.first()).toBeHidden();
   });
 });

@@ -55,7 +55,8 @@ export function startMediaReveal(doc: Document = document): void {
   };
   doc.addEventListener("load", onSettle, true);
   doc.addEventListener("error", onSettle, true);
-  for (const image of doc.querySelectorAll<HTMLImageElement>(SELECTOR)) {
+  // A deferred image (no src yet) counts as complete with no width: it has not failed, it waits.
+  for (const image of doc.querySelectorAll<HTMLImageElement>(`${SELECTOR}:not([data-defer-src])`)) {
     const state = settledState(image);
     if (state !== null) markImage(image, state);
   }

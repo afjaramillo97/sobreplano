@@ -88,6 +88,8 @@ MEDIA_POLICY = MediaPolicy(
     tour_hosts=frozenset({MATTERPORT_HOST, "visualid-arq.com", "www.constructoracapital.com"}),
     image_width=1000,
     thumb_width=350,
+    cover_from_og=True,
+    upload_prefix=re.compile(r"^\d+_"),
 )
 MEDIA_SELECTORS = MediaSelectors(
     # The mini_ is in the link's background-image; its numeric prefix can differ from the

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { COLLAGE_CELLS, collageLayout, isCropped, offersAll, slideNumber } from "../../src/lib/media-gallery";
+import {
+  COLLAGE_CELLS,
+  collageLayout,
+  type DeferredImage,
+  isCropped,
+  offersAll,
+  releaseImage,
+  slideNumber,
+} from "../../src/lib/media-gallery";
 
 describe("collageLayout", () => {
   it("one image takes the whole width", () => {
@@ -58,5 +66,29 @@ describe("slideNumber", () => {
     expect(slideNumber(390 * 2 + 10, 390, 8)).toBe(3);
     expect(slideNumber(390 * 20, 390, 8)).toBe(8);
     expect(slideNumber(0, 0, 8)).toBe(1);
+  });
+});
+
+describe("releaseImage", () => {
+  const deferred = (dataset: Record<string, string>): DeferredImage => ({ dataset: { ...dataset }, srcset: "", src: "" });
+
+  it("moves the deferred URL and srcset into the image, once", () => {
+    const image = deferred({ deferSrc: "https://a.test/big.webp", deferSrcset: "https://a.test/s.webp 420w, https://a.test/big.webp 3072w" });
+    releaseImage(image);
+    expect(image.src).toBe("https://a.test/big.webp");
+    expect(image.srcset).toBe("https://a.test/s.webp 420w, https://a.test/big.webp 3072w");
+    expect(image.dataset).toEqual({});
+  });
+
+  it("without a srcset sets only the URL", () => {
+    const image = deferred({ deferSrc: "https://a.test/big.webp" });
+    releaseImage(image);
+    expect([image.src, image.srcset]).toEqual(["https://a.test/big.webp", ""]);
+  });
+
+  it("leaves an image that was not deferred alone", () => {
+    const image: DeferredImage = { dataset: {}, srcset: "", src: "https://a.test/first.webp" };
+    releaseImage(image);
+    expect(image.src).toBe("https://a.test/first.webp");
   });
 });

@@ -98,6 +98,25 @@ downloaded, optimized or copied into the build (constitution 1.2.0, principle 3)
   (`MediaLinks.astro`). The unit types table has a "Planta y recorrido" column. Covers on the
   listing and map cards, the home page, the advisor's cards and panel, and each column of the
   comparison use the developer's small variant (`cardUrl`); the gallery passes both with `srcset`.
+- **The listing's card photos** (SPEC 14, step 14). On `/proyectos/` each card carries up to 5
+  photos, cover first, small variants (`cardImages`, `SearchItem.images`, set by the page; the
+  map's floating card, the home page, the advisor and the comparison keep the cover alone).
+  `ProjectCard` stacks them and fades between them in 200 ms. With a mouse, two arrows show on
+  hover or keyboard focus (`PhotoArrow`, buttons beside the link, never inside it, hidden on a
+  touch screen with `pointer-coarse:`); on a touch screen a horizontal swipe of 40 px changes the
+  photo instead of following the link, and `touch-action: pan-y` leaves vertical scrolling to the
+  page. Dots under the photo mark which one shows. Photos 2 to 5 ship deferred and are fetched on
+  the first hover, focus or swipe. Without JavaScript, the cover alone. About 0.8 KB gzip more
+  on the listing's first load.
+- **The floor plan viewer** (SPEC 14, step 16). "Ver planta" is a link to the plan on the
+  developer's site. `src/lib/plan-viewer.ts`, without hydrating anything, turns a plain click
+  into the page's one `<dialog>` (in `UnitTypesTable.astro`): the plan whole, `object-contain`,
+  over an `action-dark` backdrop at 80 %, beating while it loads, with the credit and the
+  reference notice. Cmd, Ctrl, Shift or the middle button, and no JavaScript, open it in another
+  tab as before. Esc, "Cerrar" or a click on the backdrop close it; the focus goes back to the
+  link. A plan that fails hides its frame and leaves the link to the developer's site.
+- **Videos** show behind "Ver video" ("Ver video (1 de 2)" with two): a developer's video may be a
+  render or construction progress, and nothing tells them apart.
 - **Loading.** `ProjectImage.tsx` draws our drawing underneath and the image on top. While it
   loads, the frame beats (`media-pulse` in `global.css`, `aria-busy`, no text); every pulse on the
   page beats together (`src/lib/media-reveal.ts`, one capture-phase listener for `load` and

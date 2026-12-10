@@ -10,7 +10,8 @@ type Props = {
   /** The 11-character YouTube id, already checked by lib/media.ts. */
   videoId: string;
   projectName: string;
-  /** "Ver video 2 de 2" when the project has several. */
+  /** "Ver video (2 de 2)" when the project has several. It may be a render or construction
+      progress: nothing tells them apart, so the label does not say (SPEC 14, step 15). */
   index?: number;
   total?: number;
 };
@@ -23,7 +24,7 @@ export default function YouTubeFacade({ videoId, projectName, index = 1, total =
     return (
       <button type="button" onClick={() => setPlaying(true)} className={buttonVariants({ variant: "soft" })}>
         <Icon name="video-virtual-outline" />
-        Ver video de avance de obra{which}
+        Ver video{which}
       </button>
     );
   }

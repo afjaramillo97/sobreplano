@@ -260,7 +260,7 @@ test("YouTube gets no request before the click", async ({ page }) => {
   expect(google).toEqual([]);
 
   // The facade is a client:visible island: on screen first, then hydrated, then clicked.
-  const play = page.getByRole("button", { name: "Ver video de avance de obra" });
+  const play = page.getByRole("button", { name: "Ver video", exact: true });
   await play.scrollIntoViewIfNeeded();
   await expect(page.locator("astro-island[ssr]", { has: play })).toHaveCount(0);
   await play.click();

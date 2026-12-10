@@ -53,7 +53,7 @@ jobs:
           ref: ${{ github.event.pull_request.base.ref }}
           path: base
           persist-credentials: false
-      - uses: infracost/actions/diff@a5783eb98adc93aa7a0049fce0abb06fdd30770a # v5.0.1
+      - uses: infracost/actions/diff@57439dfedd082925ec2ea437469312b772518f17 # v5.0.2
         if: steps.key.outputs.present == 'true'
         env:
           # Nothing about the repository is sent to the Infracost dashboard; the PR comment

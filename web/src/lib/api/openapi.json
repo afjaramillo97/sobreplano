@@ -122,6 +122,31 @@
         "title": "DeveloperSummaryOut",
         "type": "object"
       },
+      "DocumentKind": {
+        "description": "What a corpus document is.",
+        "enum": [
+          "law",
+          "decree",
+          "resolution",
+          "circular",
+          "draft",
+          "announcement",
+          "ficha"
+        ],
+        "title": "DocumentKind",
+        "type": "string"
+      },
+      "DocumentStatus": {
+        "description": "Legal standing of a document as a whole.",
+        "enum": [
+          "in_force",
+          "repealed",
+          "draft",
+          "announced"
+        ],
+        "title": "DocumentStatus",
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -556,6 +581,74 @@
         ],
         "title": "PublicationStatus",
         "type": "string"
+      },
+      "RegulationDocumentOut": {
+        "description": "A document of the regulations corpus, without its text (SPEC 15a).",
+        "properties": {
+          "issued_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued On"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocumentKind"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "reviewed_on": {
+            "format": "date",
+            "title": "Reviewed On",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "kind",
+          "title",
+          "number",
+          "issuer",
+          "issued_on",
+          "status",
+          "source_url",
+          "reviewed_on"
+        ],
+        "title": "RegulationDocumentOut",
+        "type": "object"
       },
       "UnitTypeDetailOut": {
         "description": "A unit type with its whole price history, oldest first.",
@@ -1313,6 +1406,32 @@
         "summary": "Get Project",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/regulations": {
+      "get": {
+        "description": "List the corpus documents, newest first: kind, status, dates and official link.\n\nThe text is never listed; the advisor quotes it passage by passage.",
+        "operationId": "list_regulations_regulations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RegulationDocumentOut"
+                  },
+                  "title": "Response List Regulations Regulations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Regulations",
+        "tags": [
+          "regulations"
         ]
       }
     }

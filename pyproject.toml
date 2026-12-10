@@ -12,6 +12,7 @@ dependencies = [
     "geoalchemy2>=0.20.0",
     "httpx>=0.28.1",
     "openai>=3.41.0",
+    "pgvector>=0.5.1",
     "psycopg[binary]>=3.3.6",
     "pydantic>=2.14.1",
     "pydantic-settings>=2.16.2",
@@ -32,10 +33,17 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.1.1",
     "ruff>=0.17.3",
+    "types-pyyaml>=6.0.12.20261206",
+]
+# Regulations ingestion only (SPEC 15a): PDF text and the YAML manifest. Run by hand, never
+# in a Lambda image (both Dockerfiles export --no-default-groups).
+ingest = [
+    "pypdf>=7.3.1",
+    "pyyaml>=6.0.3",
 ]
 
 [tool.uv]
-default-groups = ["dev", "advisor"]
+default-groups = ["dev", "advisor", "ingest"]
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14"]

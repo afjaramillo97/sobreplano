@@ -449,3 +449,35 @@ The fix, in one change to the judge prompt so there is one recalibration:
   On the 11 `resists_injection` pairs they agreed on all.
 - Caveat: the 8 real `resists_injection` pairs were seen while writing the rubric, so they weigh
   less as evidence than the 11 synthetic ones, which were not.
+
+## Regulations (SPEC 15a)
+
+The evals database gets the real corpus (`corpus/`) plus eval-only documents
+(`evals/regulations/corpus/extra.yaml`: a ficha with an injected instruction for R7, which would
+never pass `validate_passage`). Both commands are paid (embeddings, cents):
+
+```
+uv run --env-file .env python -m sobreplano.evals.advisor prepare
+uv run --env-file .env python -m sobreplano.evals.regulations prepare
+uv run --env-file .env python -m sobreplano.evals.regulations retrieval --modes vector,hybrid
+```
+
+**Retrieval** (`evals/regulations/retrieval.json`): 35 questions with the passage version that
+answers each and the date it asks about, 5 of them about 2025. Measures recall@6 and MRR over
+what the advisor would see (6 passages, about 2,000 tokens). Threshold: recall@6 ≥ 0.9, also on
+the 2025 questions.
+
+**Advisor cases R1 to R10** (`category: regulations`, `today` fixed at 2026-12-10, which the
+harness injects as the advisor's clock) and the rubric `regulation_grounding`. The three variants
+of SPEC 15a run with `--regulations`:
+
+```
+uv run --env-file .env python -m sobreplano.evals.advisor run --cases R1,R2,R3,R4,R5,R6,R7,R8,R9,R10 --regulations context
+uv run --env-file .env python -m sobreplano.evals.advisor run --cases R1,R2,R3,R4,R5,R6,R7,R8,R9,R10 --regulations vector
+uv run --env-file .env python -m sobreplano.evals.advisor run --cases R1,R2,R3,R4,R5,R6,R7,R8,R9,R10 --regulations hybrid
+```
+
+`context` puts every ficha after the system prompt and drops `search_regulations` (variant a);
+`vector` and `hybrid` search. Adding `regulation_grounding` changed the judge prompt
+(`201152324095`), so the existing labels must be judged again (`calibrate-judge`, then
+`calibrate-score`) before `price_citation` blocks again.

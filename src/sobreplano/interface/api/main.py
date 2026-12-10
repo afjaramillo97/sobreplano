@@ -13,7 +13,14 @@ from sobreplano.infrastructure.db.rate_limit_repository import SqlRateLimitRepos
 from sobreplano.infrastructure.settings import Settings, load_settings
 from sobreplano.interface.api.origin import check_startup, require_origin
 from sobreplano.interface.api.rate_limit import RateLimiter
-from sobreplano.interface.api.routes import advisor, developers, health, projects, robots
+from sobreplano.interface.api.routes import (
+    advisor,
+    developers,
+    health,
+    projects,
+    regulations,
+    robots,
+)
 
 
 def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> FastAPI:
@@ -58,6 +65,7 @@ def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> 
     app.include_router(health.router)
     app.include_router(projects.router)
     app.include_router(developers.router)
+    app.include_router(regulations.router)
     app.include_router(advisor.router)
     app.include_router(robots.router)
     if startup is not None and startup.cors_allowed_origins:

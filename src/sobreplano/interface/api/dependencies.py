@@ -8,9 +8,10 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session, sessionmaker
 
 from sobreplano.application.ask_advisor import AskAdvisor
-from sobreplano.domain.ports import ProjectListingQuery
+from sobreplano.domain.ports import ProjectListingQuery, RegulationCatalog
 from sobreplano.infrastructure.advisor.checkpointer import open_checkpointer
 from sobreplano.infrastructure.db.project_listing_query import SqlProjectListingQuery
+from sobreplano.infrastructure.db.regulation_search import SqlRegulationCatalog
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface.advisor_composition import build_ask_advisor
 
@@ -35,6 +36,14 @@ def get_project_listing_query(session: SessionDep) -> ProjectListingQuery:
 
 
 ListingQueryDep = Annotated[ProjectListingQuery, Depends(get_project_listing_query)]
+
+
+def get_regulation_catalog(session: SessionDep) -> RegulationCatalog:
+    """Regulations catalog bound to the request's session."""
+    return SqlRegulationCatalog(session)
+
+
+RegulationCatalogDep = Annotated[RegulationCatalog, Depends(get_regulation_catalog)]
 
 
 def get_ask_advisor(request: Request, session: SessionDep) -> Iterator[AskAdvisor]:

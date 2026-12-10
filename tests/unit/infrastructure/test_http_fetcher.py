@@ -181,3 +181,27 @@ def test_allows_on_an_origin_with_unreadable_robots_is_a_fetch_error() -> None:
 
     with pytest.raises(FetchError):
         make_fetcher(handler).allows("https://cdn.example/a.webp")
+
+
+def test_fetch_file_returns_bytes_and_the_bare_content_type() -> None:
+    pdf = b"%PDF-1.4 bytes"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text=ROBOTS)
+        return httpx.Response(
+            200, content=pdf, headers={"Content-Type": "Application/PDF; charset=binary"}
+        )
+
+    with make_fetcher(handler) as fetcher:
+        fetched = fetcher.fetch_file("https://www.minvivienda.gov.co/normativa/d.pdf")
+    assert fetched.content == pdf
+    assert fetched.content_type == "application/pdf"
+    assert fetched.status == 200
+
+
+def test_fetch_file_respects_robots_txt() -> None:
+    handler, requests = site()
+    with make_fetcher(handler) as fetcher, pytest.raises(FetchError, match=r"robots\.txt"):
+        fetcher.fetch_file("https://londonogomez.com/admin/file.pdf")
+    assert [r.url.path for r in requests] == ["/robots.txt"]

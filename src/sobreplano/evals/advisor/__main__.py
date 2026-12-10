@@ -3,7 +3,8 @@
 import argparse
 from collections.abc import Sequence
 from contextlib import AbstractContextManager
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from sobreplano.domain.errors import AdvisorUnavailableError
+from sobreplano.domain.regulations import SearchMode
 from sobreplano.evals.advisor.calibration import (
     CALIBRATION_PATH,
     LABELS_PATH,
@@ -55,6 +57,7 @@ from sobreplano.evals.advisor.judge import (
     judge_prompt,
 )
 from sobreplano.evals.advisor.runner import AdvisorRunReport, run_advisor_evals
+from sobreplano.evals.regulations.corpus import eval_corpus, fichas_context
 from sobreplano.evals.report import (
     CostCap,
     UnknownPriceError,
@@ -67,7 +70,7 @@ from sobreplano.infrastructure.advisor.chat_models import build_chat_model
 from sobreplano.infrastructure.advisor.graph import SYSTEM_PROMPT
 from sobreplano.infrastructure.advisor.grounding import tool_definition_numbers
 from sobreplano.infrastructure.advisor.langgraph_advisor import LangGraphAdvisor
-from sobreplano.infrastructure.advisor.tools import build_tools
+from sobreplano.infrastructure.advisor.tools import RegulationTools, build_tools
 from sobreplano.infrastructure.advisor.tracing import (
     langfuse_callbacks,
     score_trace,
@@ -78,6 +81,7 @@ from sobreplano.infrastructure.advisor.tracing import (
 from sobreplano.infrastructure.db.engine import create_db_engine
 from sobreplano.infrastructure.db.project_listing_query import SqlProjectListingQuery
 from sobreplano.infrastructure.settings import Settings, load_settings
+from sobreplano.interface.advisor_composition import build_regulation_tools, today_in_bogota
 
 DEFAULT_MAX_COST_USD = Decimal("0.25")
 
@@ -100,6 +104,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     run_parser.add_argument("--allow-unknown-cost", action="store_true")
     run_parser.add_argument("--cases-file", type=Path, default=CASES_PATH)
     run_parser.add_argument("--no-judge", action="store_true", help="deterministic checks only")
+    run_parser.add_argument(
+        "--regulations",
+        choices=["hybrid", "vector", "context", "off"],
+        help="regulation tools (SPEC 15a): a search mode, every ficha in context without "
+        "search_regulations, or none; default REGULATION_SEARCH_MODE",
+    )
 
     # Judge calibration (SPEC 10): labeled pairs live in one file, apart from any report.
     add_parser = commands.add_parser(
@@ -209,13 +219,18 @@ def _run(args: argparse.Namespace) -> int:
     run_id = f"run-{datetime.now(UTC):%Y%m%dT%H%M%S}"
     tracer = LangfuseTurnTracer(settings, run_id, model) if tracing_enabled(settings) else None
     engine = create_db_engine(url)
+    clock = CaseClock()
+    variant: str = args.regulations or settings.regulation_search_mode.value
+    prompt_versions["regulations"] = variant
     try:
         with Session(engine) as session:
             query = SqlProjectListingQuery(session)
+            regulations, extra_context = _regulation_tools(settings, session, variant, clock)
             advisor = LangGraphAdvisor(
                 chat_model=lambda: chat_model,
                 model_name=model,
-                tools=lambda: build_tools(query),
+                tools=lambda: build_tools(query, regulations),
+                extra_context=extra_context,
                 # Memory per case run only: nothing reaches the database.
                 checkpointer=InMemorySaver(),
                 callbacks=langfuse_callbacks(settings),
@@ -232,13 +247,42 @@ def _run(args: argparse.Namespace) -> int:
                 judge=judge,
                 calibrated=calibrated,
                 tracer=tracer,
-                known_numbers=tool_definition_numbers(build_tools(query)),
+                known_numbers=tool_definition_numbers(build_tools(query, regulations)),
                 run_id=run_id,
+                on_case=clock.set_for,
             )
     finally:
         engine.dispose()
         shutdown_tracing(settings)  # send the traces and scores before exiting
     return _write(report)
+
+
+class CaseClock:
+    """The advisor's "today": the case's fixed date, or the real one in Bogotá."""
+
+    def __init__(self) -> None:
+        self.day = today_in_bogota().date()
+
+    def set_for(self, case: EvalCase) -> None:
+        """Set the date before a case runs."""
+        self.day = case.today or today_in_bogota().date()
+
+    def today(self) -> date:
+        """The date the advisor believes it is."""
+        return self.day
+
+
+def _regulation_tools(
+    settings: Settings, session: Session, variant: str, clock: CaseClock
+) -> tuple[RegulationTools | None, str]:
+    """The regulation tools of a variant and the extra system context it needs."""
+    if variant == "off":
+        return None, ""
+    tools = build_regulation_tools(settings, session)
+    if variant == "context":
+        documents, _ = eval_corpus()
+        return replace(tools, today=clock.today, search=False), fichas_context(documents)
+    return replace(tools, today=clock.today, mode=SearchMode(variant)), ""
 
 
 class LangfuseTurnTracer:

@@ -22,6 +22,7 @@ from sobreplano.domain.listings import (
 )
 from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.pricing import ObservationSource
+from sobreplano.domain.regulations import DocumentKind, DocumentStatus, LegalDocument
 
 
 class DeveloperOut(BaseModel):
@@ -220,6 +221,34 @@ class DeveloperSummaryOut(BaseModel):
             name=summary.name,
             website_url=summary.website_url,
             projects=summary.projects,
+        )
+
+
+class RegulationDocumentOut(BaseModel):
+    """A document of the regulations corpus, without its text (SPEC 15a)."""
+
+    slug: str
+    kind: DocumentKind
+    title: str
+    number: str | None
+    issuer: str
+    issued_on: date | None
+    status: DocumentStatus
+    source_url: str  # for a ficha, the norm it rests on
+    reviewed_on: date
+
+    @classmethod
+    def from_domain(cls, document: LegalDocument) -> "RegulationDocumentOut":
+        return cls(
+            slug=document.slug,
+            kind=document.kind,
+            title=document.title,
+            number=document.number,
+            issuer=document.issuer,
+            issued_on=document.issued_on,
+            status=document.status,
+            source_url=document.source_url,
+            reviewed_on=document.reviewed_on,
         )
 
 

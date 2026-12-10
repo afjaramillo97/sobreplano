@@ -1,0 +1,24 @@
+2. El monto del Subsidio Familiar de Vivienda que otorguen las Cajas de Compensación Familiar, con cargo a recursos parafiscales, se determinará teniendo en cuenta los ingresos mensuales del hogar, en SMMLV, y la modalidad de asignación del SFV, de acuerdo con lo establecido a continuación:
+
+a) Adquisición de vivienda nueva: El valor del Subsidio Familiar de Vivienda no podrá superar el definido en la siguiente tabla (ingresos del hogar en salarios mínimos legales mensuales vigentes; valor del subsidio en salarios mínimos legales mensuales vigentes):
+
+Ingresos desde 0 hasta 2: subsidio de 30.
+Ingresos desde más de 2 hasta 4: subsidio de 20.
+
+b) Adquisición de vivienda usada: El valor del Subsidio Familiar de Vivienda no podrá superar el definido en la siguiente tabla (ingresos del hogar en salarios mínimos legales mensuales vigentes; valor del subsidio en salarios mínimos legales mensuales vigentes):
+
+Ingresos desde 0 hasta 1: subsidio de 22.
+Ingresos desde más de 1 hasta 1.5: subsidio de 21.5.
+Ingresos desde más de 1.5 hasta 2: subsidio de 21.
+Ingresos desde más de 2 hasta 2.25: subsidio de 19.
+Ingresos desde más de 2.25 hasta 2.5: subsidio de 17.
+Ingresos desde más de 2.5 hasta 2.75: subsidio de 15.
+Ingresos desde más de 2.75 hasta 3: subsidio de 13.
+Ingresos desde más de 3 hasta 3.5: subsidio de 9.
+Ingresos desde más de 3.5 hasta 4: subsidio de 4.
+
+c) Construcción en sitio propio: El valor corresponderá, como máximo, a dieciocho (18) Salarios Mínimos Legales Mensuales Vigentes.
+
+d) Mejoramiento de vivienda: El valor corresponderá, como máximo, a dieciocho (18) Salarios Mínimos Legales Mensuales Vigentes.
+
+e) Arrendamiento y Arrendamiento con Opción de Compra: El valor corresponderá, como máximo, a cero punto seis (0.6) Salarios Mínimos Legales Mensuales Vigentes por cada canon mensual de arrendamiento hasta por veinticuatro (24) meses.

@@ -1,0 +1,514 @@
+{
+  "cases": [
+    {
+      "id": "Q1",
+      "question": "¿Cuál es el tope de precio de la vivienda de interés social?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "ley-2294-2023",
+          "heading": "Artículo 293",
+          "version": 1
+        },
+        {
+          "document": "ficha-que-es-vis-y-vip",
+          "heading": "Vivienda de interés social (VIS)",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q2",
+      "question": "¿Cuánto puede costar como máximo una vivienda de interés prioritario?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "ley-2294-2023",
+          "heading": "Artículo 293",
+          "version": 1
+        },
+        {
+          "document": "ficha-que-es-vis-y-vip",
+          "heading": "Vivienda de interés prioritario (VIP)",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q3",
+      "question": "¿Qué municipios tienen tope VIS de 150 salarios mínimos?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.9.1",
+          "version": 2
+        },
+        {
+          "document": "ficha-que-es-vis-y-vip",
+          "heading": "Vivienda de interés social (VIS)",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q4",
+      "question": "¿Envigado tiene tope de 150 SMMLV para la VIS?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.9.1",
+          "version": 2
+        },
+        {
+          "document": "ficha-que-es-vis-y-vip",
+          "heading": "Vivienda de interés social (VIS)",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q5",
+      "question": "¿Qué porcentaje de mis ingresos puede ser la primera cuota del crédito hipotecario?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.11.1",
+          "version": 2
+        },
+        {
+          "document": "ficha-credito-vivienda-fna",
+          "heading": "Cuánto se puede financiar",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q6",
+      "question": "¿Cuánto del valor de una vivienda VIS puede financiar el banco?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.11.1",
+          "version": 2
+        },
+        {
+          "document": "ficha-credito-vivienda-fna",
+          "heading": "Cuánto se puede financiar",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q7",
+      "question": "¿Cuánto subsidio da la caja de compensación para vivienda nueva si gano dos salarios mínimos?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.1.1.1.8, numeral 2",
+          "version": 1
+        },
+        {
+          "document": "ficha-subsidio-cajas-antioquia",
+          "heading": "Cuánto puede ser, según la norma",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q8",
+      "question": "¿Cuál es el subsidio máximo de las cajas para comprar vivienda usada?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.1.1.1.8, numeral 2",
+          "version": 1
+        },
+        {
+          "document": "ficha-subsidio-cajas-antioquia",
+          "heading": "Cuánto puede ser, según la norma",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q9",
+      "question": "¿Cuánto es el subsidio del programa nacional según el grupo del Sisbén?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.4.1.2.1",
+          "version": 2
+        }
+      ]
+    },
+    {
+      "id": "Q10",
+      "question": "¿Quiénes pueden ser beneficiarios del programa Mi Casa Ya?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.4.1.3.1",
+          "version": 2
+        }
+      ]
+    },
+    {
+      "id": "Q11",
+      "question": "¿Puedo usar el subsidio del Gobierno para comprar una vivienda usada?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.4.1.2.1",
+          "version": 2
+        },
+        {
+          "document": "ficha-condiciones-especiales",
+          "heading": "Vivienda usada en el programa nacional",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q12",
+      "question": "¿El parqueadero y el depósito cuentan en el valor de la vivienda para el subsidio?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.4.1.4.2",
+          "version": 2
+        }
+      ]
+    },
+    {
+      "id": "Q13",
+      "question": "¿La cobertura a la tasa de interés depende de que haya cupos disponibles?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.4.2.3",
+          "version": 1
+        },
+        {
+          "document": "circular-fonvivienda-0012-2024",
+          "heading": "Numeral 1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q14",
+      "question": "¿Mi Casa Ya sigue recibiendo postulaciones?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "circular-fonvivienda-0012-2024",
+          "heading": "Numeral 3",
+          "version": 1
+        },
+        {
+          "document": "ficha-condiciones-especiales",
+          "heading": "Estado del programa",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q15",
+      "question": "¿Se acabaron las coberturas de tasa de interés para vivienda de interés social?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "circular-fonvivienda-0012-2024",
+          "heading": "Numeral 1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q16",
+      "question": "¿Qué pasó con los hogares preasignados para comprar vivienda VIP?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "circular-fonvivienda-0012-2024",
+          "heading": "Numeral 2",
+          "version": 1
+        },
+        {
+          "document": "circular-fonvivienda-0005-2026",
+          "heading": "Numeral 1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q17",
+      "question": "¿Hasta cuándo podían los bancos hacer la segunda marcación Por Asignar en 2026?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "circular-fonvivienda-0005-2026",
+          "heading": "Numeral 3",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q18",
+      "question": "¿Qué le pasa a un hogar preasignado que no llegó a la segunda marcación?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "circular-fonvivienda-0005-2026",
+          "heading": "Numeral 4",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q19",
+      "question": "¿El Gobierno va a bajar el tope de la VIS a 135 salarios mínimos en todo el país?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "proyecto-decreto-tope-vis-2026",
+          "heading": "Artículo 1",
+          "version": 1
+        },
+        {
+          "document": "ficha-que-es-vis-y-vip",
+          "heading": "Proyecto de 2026 que no se expidió",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q20",
+      "question": "¿Me pueden subir el precio de la VIS por el aumento del salario mínimo después de separar?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "proyecto-decreto-tope-vis-2026",
+          "heading": "Artículo 2",
+          "version": 1
+        },
+        {
+          "document": "circular-externa-sic-004-2024",
+          "heading": "Numeral 2.16.2",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q21",
+      "question": "¿Puedo pagar el crédito de vivienda antes de tiempo sin pagar multa?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "ley-546-1999",
+          "heading": "Artículo 17",
+          "version": 1
+        },
+        {
+          "document": "ficha-credito-vivienda-fna",
+          "heading": "Condiciones que da la ley a todos los créditos de vivienda",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q22",
+      "question": "¿Qué información me tiene que dar el banco sobre mi crédito de vivienda?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "ley-546-1999",
+          "heading": "Artículo 21",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q23",
+      "question": "¿Qué es el certificado técnico de ocupación?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "ley-1796-2016",
+          "heading": "Artículo 6",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q24",
+      "question": "¿Quién responde si el edificio nuevo resulta con daños en la estructura?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "ley-1796-2016",
+          "heading": "Artículo 8",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q25",
+      "question": "¿Qué tiene que decir la publicidad de un proyecto de vivienda?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "circular-externa-sic-004-2024",
+          "heading": "Numeral 2.16.1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q26",
+      "question": "¿El precio del apartamento me lo tienen que dar en pesos colombianos?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "circular-externa-sic-004-2024",
+          "heading": "Numeral 2.16.2",
+          "version": 1
+        },
+        {
+          "document": "circular-externa-sic-004-2024",
+          "heading": "Numeral 2.16.1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q27",
+      "question": "¿Qué es Mi Casa Milagro?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "ficha-mi-casa-milagro",
+          "heading": "Qué se anunció",
+          "version": 1
+        },
+        {
+          "document": "ficha-mi-casa-milagro",
+          "heading": "Qué no existe todavía",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q28",
+      "question": "¿Puedo usar mis cesantías para la cuota inicial de un apartamento?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "ficha-cesantias-vivienda",
+          "heading": "El caso de la vivienda",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q29",
+      "question": "¿Las víctimas del conflicto tienen prioridad en los subsidios de vivienda?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.4.1.3.1",
+          "version": 2
+        },
+        {
+          "document": "ficha-condiciones-especiales",
+          "heading": "Prioridad en el programa nacional (antes Mi Casa Ya)",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "Q30",
+      "question": "¿Qué dice el artículo 2.1.9.1 del Decreto 1077?",
+      "as_of": "2026-12-10",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.9.1",
+          "version": 2
+        }
+      ]
+    },
+    {
+      "id": "H1",
+      "question": "En marzo de 2025, ¿cuál era el límite de la primera cuota para vivienda que no es VIS?",
+      "as_of": "2025-03-01",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.11.1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "H2",
+      "question": "¿Cuánto era el subsidio del programa Mi Casa Ya en abril de 2025?",
+      "as_of": "2025-04-15",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.4.1.2.1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "H3",
+      "question": "¿Quiénes podían ser beneficiarios de Mi Casa Ya a comienzos de 2025?",
+      "as_of": "2025-02-01",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.4.1.3.1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "H4",
+      "question": "¿Qué municipios tenían tope VIS de 150 salarios mínimos en enero de 2025?",
+      "as_of": "2025-01-15",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.9.1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "H5",
+      "question": "¿Qué se entendía por vivienda nueva para el subsidio en junio de 2025?",
+      "as_of": "2025-06-01",
+      "expected": [
+        {
+          "document": "decreto-1077-2015",
+          "heading": "Artículo 2.1.1.4.1.4.2",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}

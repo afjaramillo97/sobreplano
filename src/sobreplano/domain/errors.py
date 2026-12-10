@@ -23,6 +23,18 @@ class ExtractionError(Exception):
     """Raised when the model gives no usable extraction: refusal, cut-off, empty or no API key."""
 
 
+class EmbeddingError(Exception):
+    """Raised when texts cannot be embedded: no API key, the provider fails or a size mismatch."""
+
+
+class RegulationSearchError(Exception):
+    """Raised when the corpus cannot answer a search: its vectors come from another model."""
+
+
+class SourceCheckError(Exception):
+    """Raised when a corpus text does not match its official source or fails validation."""
+
+
 class DuplicateObservationError(Exception):
     """Raised by a repository when the unit type already has an observation that day."""
 

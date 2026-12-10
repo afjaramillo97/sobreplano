@@ -1,0 +1,15 @@
+Artículo 2.1.9.1 Precio Excepcional de la Vivienda de interés Social. El precio máximo de la vivienda de interés social será de ciento cincuenta (150) salarios mínimos mensuales legales vigentes para las viviendas que se ubiquen en los siguientes distritos y municipios:
+
+Aglomeración Bogotá (14 municipios): Bogotá, Cajicá, Chía, Cota, Facatativá, Funza, La Calera, Madrid, Mosquera, Sibaté, Soacha, Tabio, Tocancipá, Zipaquirá.
+
+Aglomeración Medellín (9 municipios): Bello, Caldas, Copacabana, Envigado, Girardota, Itagüí, La Estrella, Medellín, Sabaneta.
+
+Aglomeración Cali (5 municipios): Cali, Candelaria, Jamundí, Puerto Tejada, Yumbo.
+
+Aglomeración Barranquilla (10 municipios): Barranquilla, Galapa, Malambo, Palmar de Varela, Ponedera, Sabanagrande, Sabanalarga, Santo Tomás, Sitionuevo, Soledad.
+
+Aglomeración Cartagena (3 municipios): Cartagena, Clemencia, Turbaco.
+
+Aglomeración Bucaramanga (4 municipios): Bucaramanga, Floridablanca, Girón, Piedecuesta.
+
+Aglomeración Cúcuta (4 municipios): Cúcuta, Los Patios, San Cayetano, Villa del Rosario.

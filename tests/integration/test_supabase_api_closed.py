@@ -34,6 +34,12 @@ def test_the_media_table_is_among_them(session: Session) -> None:
     assert ("project_media", True) in public_tables(session)
 
 
+@pytest.mark.parametrize("table", ["legal_documents", "legal_passages", "minimum_wages"])
+def test_the_regulations_tables_are_among_them(session: Session, table: str) -> None:
+    # SPEC 15a: the corpus is read only by the API, never through Supabase.
+    assert (table, True) in public_tables(session)
+
+
 def test_every_public_table_has_row_level_security(session: Session) -> None:
     without_rls = [name for name, enabled in public_tables(session) if not enabled]
     assert without_rls == []

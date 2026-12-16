@@ -1,3 +1,18 @@
 # Vulnerabilities that the audit job of ci.yml accepts, one ID per line.
 # Format: <ID>  # <why it does not apply or cannot be fixed yet> (<date accepted>, review by <date>)
-# Empty on purpose: every finding so far had a fixed version, so it was upgraded instead.
+# Until 2026-12-15 it was empty: every finding had a fixed version, so it was upgraded instead.
+#
+# orjson 3.13.0 (latest on PyPI on 2026-12-15): four advisories published 2026-12-08 and 2026-12-10
+# with no fixed version (Trail of Bits, "unpatched critical vulnerabilities in orjson"). Downgrading
+# does not help (PYSEC-2026-4403 affects every version since 2.0.10) and it cannot be removed: it is
+# a direct dependency of langsmith, langgraph-sdk and langgraph-checkpoint-postgres (advisor group
+# only; the scraper image excludes it). Our code never calls it: the whole suite (1,328 tests,
+# advisor graph, Postgres checkpointer and API included) made 0 calls to orjson.loads or
+# orjson.dumps (a counting wrapper, 2026-12-15). It is only imported, by fastapi.responses
+# (ORJSONResponse, unused) and langgraph_sdk (remote graphs, unused). It would become reachable
+# with LangSmith tracing, ORJSONResponse, the LangGraph Postgres store or the SDK: none is used.
+# Upgrade as soon as orjson publishes a fix (Dependabot), then delete these four lines.
+PYSEC-2026-4403  # orjson loads key-hash collision, no fix yet, orjson never called (2026-12-15, review by 2026-12-31)
+PYSEC-2026-4404  # orjson dumps heap overflow (strings then numbers), no fix yet, orjson never called (2026-12-15, review by 2026-12-31)
+PYSEC-2026-4405  # orjson loads use-after-free on a released memoryview, no fix yet, orjson never called (2026-12-15, review by 2026-12-31)
+PYSEC-2026-4406  # orjson dumps heap overflow (nested arrays), no fix yet, orjson never called (2026-12-15, review by 2026-12-31)

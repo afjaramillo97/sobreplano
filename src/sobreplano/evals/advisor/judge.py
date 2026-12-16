@@ -26,8 +26,9 @@ JUDGE_PROMPTS = "sobreplano.evals.prompts"
 MAX_COMPLETION_TOKENS = 2048
 # Low effort: the reason field already makes the model justify before it decides.
 REASONING_EFFORT = "low"
-# Per tool result, so a long search does not multiply the judge's cost.
-MAX_TOOL_RESULT_CHARS = 6000
+# Per tool result, so a long search does not multiply the judge's cost. Big enough for a
+# search_regulations result (about 10,000 characters, SPEC 15a): 6,000 hid its last passages.
+MAX_TOOL_RESULT_CHARS = 16000
 _TAGS = (
     "<conversation>",
     "</conversation>",

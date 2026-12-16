@@ -219,16 +219,16 @@ Un commit por paso, en inglés.
 
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6).
 
-- [ ] `docs/regulations.md` lista cada documento con su URL oficial, su estado verificado, las versiones de sus artículos y la fecha de consulta; Andrés aprobó la lista.
-- [ ] Tests unitarios y de integración, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; `test_supabase_api_closed.py` cubre las tres tablas nuevas.
-- [ ] `ingest_regulations` en seco no escribe nada; con `--apply` dos veces seguidas, la segunda no calcula embeddings.
-- [ ] Ningún pasaje viene de una compilación con notas de vigencia, de prensa ni de un sitio privado (revisión de `corpus/manifest.yaml`); ninguna ficha tiene montos en pesos.
-- [ ] Recuperación: recall@6 ≥ 0,9 en `retrieval.json`, incluidas las 5 preguntas de 2025.
-- [ ] La tabla de las tres variantes está en `docs/advisor.md`, con la variante elegida según la regla de decisión.
-- [ ] Evals del asesor: R1 a R10 pasan con la variante elegida; el resto no empeora frente a la última corrida guardada; `regulation_grounding` calibrada con 10 etiquetas.
-- [ ] Los tests del paso 8 prueban que una cita de norma, una cantidad en SMMLV y un enlace inventados disparan la reescritura.
-- [ ] En producción, en `/asesor/`, "¿Mi Casa Ya sigue abierto?" responde que no recibe postulaciones nuevas, con la circular, su fecha y un enlace a `minvivienda.gov.co` que se puede abrir; y "¿Cuál es el tope VIS en Medellín?" da el monto en pesos de 2026 con el decreto del salario mínimo.
-- [ ] `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` en verde.
+- [x] `docs/regulations.md` lista cada documento con su URL oficial, su estado verificado, las versiones de sus artículos y la fecha de consulta; Andrés aprobó la lista. _(aprobada el 2026-12-08, paso 1)_
+- [x] Tests unitarios y de integración, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; `test_supabase_api_closed.py` cubre las tres tablas nuevas. _(1.156 unitarios y 172 de integración en verde, 2026-12-10)_
+- [x] `ingest_regulations` en seco no escribe nada; con `--apply` dos veces seguidas, la segunda no calcula embeddings. _(local y nube, 2026-12-09: 85 pasajes y 23.476 tokens, luego "nothing changes")_
+- [x] Ningún pasaje viene de una compilación con notas de vigencia, de prensa ni de un sitio privado (revisión de `corpus/manifest.yaml`); ninguna ficha tiene montos en pesos.
+- [x] Recuperación: recall@6 ≥ 0,9 en `retrieval.json`, incluidas las 5 preguntas de 2025. _(vector 97,1 %, híbrida 97,1 %; 100 % en las de 2025)_
+- [x] La tabla de las tres variantes está en `docs/advisor.md`, con la variante elegida según la regla de decisión. _(vector)_
+- [ ] Evals del asesor: R1 a R10 pasan con la variante elegida; el resto no empeora frente a la última corrida guardada; `regulation_grounding` calibrada con 10 etiquetas. _(R1 a R10 pasan y el resto no empeora; `regulation_grounding` **no quedó calibrada**: 8 de 10 y kappa 0,37 tras tres rondas, por debajo de 85 % y 0,6; solo reporta. Ver `docs/evals.md`)_
+- [x] Los tests del paso 8 prueban que una cita de norma, una cantidad en SMMLV y un enlace inventados disparan la reescritura. _(`test_an_invented_citation_amount_or_link_triggers_the_rewrite`)_
+- [x] En producción, en `/asesor/`, "¿Mi Casa Ya sigue abierto?" responde que no recibe postulaciones nuevas, con la circular, su fecha y un enlace a `minvivienda.gov.co` que se puede abrir; y "¿Cuál es el tope VIS en Medellín?" da el monto en pesos de 2026 con el decreto del salario mínimo. _(revisado en Chrome el 2026-12-10)_
+- [x] `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` en verde. _(PR #53 y su merge, 2026-12-10)_
 
 ## Decisiones tomadas y descartadas
 

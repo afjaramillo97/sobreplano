@@ -478,6 +478,24 @@ uv run --env-file .env python -m sobreplano.evals.advisor run --cases R1,R2,R3,R
 ```
 
 `context` puts every ficha after the system prompt and drops `search_regulations` (variant a);
-`vector` and `hybrid` search. Adding `regulation_grounding` changed the judge prompt
-(`201152324095`), so the existing labels must be judged again (`calibrate-judge`, then
-`calibrate-score`) before `price_citation` blocks again.
+`vector` and `hybrid` search.
+
+### Calibration of `regulation_grounding` (2026-12-15)
+
+Andrés labeled the 10 answers of R1 to R10 (vector run of 2026-12-09): 8 pass, 2 fail. Three
+rounds against them, judge `openai:gpt-6.1-terra`:
+
+| Judge prompt | What changed | Agreement | Kappa |
+| --- | --- | --- | --- |
+| `201152324095` | the rubric as written in step 9 | 5/10 | 0.19 |
+| `84fd5dd25f7e` | a norm's number and year count as its date; a passage's own `source_url` is a valid link | 4/10 | −0.07 |
+| `d2ef367b2db5` | the judge sees whole tool results (`MAX_TOOL_RESULT_CHARS` 6,000 → 16,000: a `search_regulations` result is about 10,000 characters, so the last passages and their links were cut); the minimum wage and decree that `smmlv_to_cop` returns count as supported; referring the user to the entity that decides needs no citation | **8/10** | **0.37** |
+
+**Not calibrated** (thresholds: agreement ≥ 85 % and kappa ≥ 0.6), so the rubric only reports.
+The two disagreements left: a draft cited by its year only (it has no number, and the judge
+reads the date rule as "number and year"), and an answer whose only link goes to the law
+while the claim it makes rests on the decree (Andrés fails it, the judge passes it). With 10
+labels, two disagreements are enough to miss the thresholds; more labeled answers would tell
+whether the rubric needs a third change. The six calibrated rubrics kept their scores on every
+round (`privacy` dipped to 95 % on the second and is back to 100 %). Spend of the three rounds:
+0.40 USD (most of it re-judging the 166 labeled pairs after each change of the judge prompt).

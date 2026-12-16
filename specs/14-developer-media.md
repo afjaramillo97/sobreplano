@@ -1,6 +1,6 @@
 # SPEC 14 — Imágenes, recorridos y videos de las constructoras, sin copiarlos
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 06, SPEC 07, SPEC 11a a 11d, SPEC 12, SPEC 13 (se implementa después: toca los mismos archivos)
 > **Fecha:** 2026-12-06
 > **Objetivo:** Mostrar en el sitio las fotos, renders, recorridos 3D y videos que cada constructora publica en su ficha, cargados desde su origen sin descargar ni guardar ninguna imagen, con crédito, leyenda de referencia y retiro a pedido.

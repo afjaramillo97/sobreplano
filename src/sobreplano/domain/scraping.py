@@ -68,6 +68,17 @@ class FetchedPage:
 
 
 @dataclass(frozen=True)
+class FetchedFile:
+    """A file as the fetcher returned it, as bytes: a PDF, a Word document or a page."""
+
+    url: str
+    status: int
+    content: bytes
+    content_type: str  # without parameters, lowercase; "" when the server sent none
+    fetched_at: datetime
+
+
+@dataclass(frozen=True)
 class ParsedProjectPage:
     """What the deterministic parser reads from an in-scope project page.
 

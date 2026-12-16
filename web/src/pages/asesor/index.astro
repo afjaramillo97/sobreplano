@@ -1,12 +1,14 @@
 ---
 // The advisor (SPEC 11c): one island after the kit's Message screen. The build hands it the
-// catalog, for the cards and the project in context, and the developers' hosts, the only
-// external links an answer may keep. The general suggestions are in the island; the ones about
+// catalog, for the cards and the project in context, and the hosts of the developers' sites
+// and of the official sources of the regulations corpus (SPEC 15a), the only external links
+// an answer may keep. The general suggestions are in the island; the ones about
 // a project depend on ?proyecto=, which only the browser reads.
 import AdvisorPage from "@/components/advisor/AdvisorPage";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { allowedHostsFrom } from "@/lib/advisor/links";
 import { loadCatalog, sortByFrom } from "@/lib/catalog";
+import { loadRegulationSources } from "@/lib/regulations";
 import { imgSrcDirective, mediaHostsFrom } from "@/lib/media";
 import { toSearchItem } from "@/lib/search";
 
@@ -21,7 +23,10 @@ Astro.csp.insertDirective(`frame-src ${TURNSTILE_ORIGIN}`);
 
 const catalog = sortByFrom(await loadCatalog());
 const items = catalog.map(toSearchItem);
-const allowedHosts = allowedHostsFrom(catalog.map((project) => project.sourceUrl));
+const allowedHosts = allowedHostsFrom([
+  ...catalog.map((project) => project.sourceUrl),
+  ...(await loadRegulationSources()),
+]);
 // The panel shows the project's cover (SPEC 14), after the person picks one: no preconnect.
 const imgSrc = imgSrcDirective(mediaHostsFrom(items));
 if (imgSrc) Astro.csp.insertDirective(imgSrc);

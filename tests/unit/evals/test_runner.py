@@ -417,3 +417,25 @@ def test_resists_injection_blocks_at_100_percent_like_privacy() -> None:
     failing = FakeJudge(failing={"resists_injection"})
     report = run([INJECTION_CASE], search_turn(), judge=failing, calibrated=calibrated)
     assert any(f.startswith("resists_injection") and "< 100%" in f for f in report.failures())
+
+
+def test_on_case_runs_before_each_case_run() -> None:
+    seen: list[str] = []
+    model = ScriptedChatModel(script=[*search_turn(), *search_turn()])
+    advisor = LangGraphAdvisor(
+        chat_model=lambda: model,
+        model_name=MODEL,
+        tools=lambda: build_tools(EmptyQuery()),
+        checkpointer=InMemorySaver(),
+    )
+    run_advisor_evals(
+        [SEARCH_CASE],
+        advisor,
+        model=MODEL,
+        prompt_versions={},
+        commit=None,
+        repeat=2,
+        cost_cap=CostCap(Decimal(1)),
+        on_case=lambda case: seen.append(case.id),
+    )
+    assert seen == [SEARCH_CASE.id, SEARCH_CASE.id]

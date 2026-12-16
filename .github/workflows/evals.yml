@@ -73,6 +73,10 @@ jobs:
       - name: prepare the evals database
         if: steps.key.outputs.present == 'true'
         run: uv run python -m sobreplano.evals.advisor prepare
+      # SPEC 15a: the R cases need the regulations corpus; ~86 embeddings, about 0.0005 USD.
+      - name: load the regulations corpus into the evals database
+        if: steps.key.outputs.present == 'true'
+        run: uv run python -m sobreplano.evals.regulations prepare
       - name: run the advisor golden set
         if: steps.key.outputs.present == 'true'
         env:

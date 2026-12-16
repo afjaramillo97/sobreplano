@@ -2,7 +2,9 @@
 
 `POST /advisor/chat` answers questions in natural language with Sobreplano's data only (SPEC 08):
 search and compare projects, explain how much they have risen, simulate a mortgage, compute what a
-household can afford and the monthly down payment while the project is built.
+household can afford and the monthly down payment while the project is built. Since SPEC 15a it
+also answers about VIS and VIP caps, subsidies and housing rules, only from the regulations corpus
+(`docs/regulations.md`).
 
 ## Graph
 
@@ -44,9 +46,74 @@ Pydantic input and output (`tool_schemas.py`), compact JSON without nulls.
 | `simulate_mortgage` | Fixed payment, total paid, interest and minimum income (payment ≤ 40 % of income) |
 | `max_affordable_price` | Highest price by income and by savings, and which one limits |
 | `down_payment_plan` | Monthly down payment until delivery and what is left for the loan |
+| `search_regulations` | Passages of the regulations corpus in force on `as_of` (today in Bogotá by default), each with its document (title, number, issuer, date, `status`, `source_url`, `reviewed_on`), heading, text, `valid_from`, `valid_to` and `amended_by`. Drafts and announcements always come, with their status. At most 2 per message (`MAX_REGULATION_SEARCHES_PER_MESSAGE`) |
+| `smmlv_to_cop` | An amount in SMMLV in pesos with the minimum wage of a year (`minimum_wages`), with the decree that set it. A year that is not loaded is an error, never another year |
 
 The maths is in `domain/finance.py` (pure, `Decimal`, tested); the model never does arithmetic.
 The rate has no default: the advisor asks for it.
+
+### Regulations (SPEC 15a)
+
+`search_regulations` runs `RegulationRetriever` (`application/regulation_search.py`): it embeds
+the question (`EMBEDDING_MODEL`, logged in `llm_usage` as `embedding`), searches
+(`infrastructure/db/regulation_search.py`) and keeps at most 6 passages and about 2,000 tokens.
+The search filters each passage version by date, ranks the 20 best by cosine distance and the 20
+best by `ts_rank` (Spanish full text without accents, the question's words ORed), and fuses them
+with reciprocal rank fusion (`k = 60`). `REGULATION_SEARCH_MODE` picks `hybrid`, `vector` or
+`context`; the comparison below chose `vector`.
+
+#### Which variant runs in production (measured 2026-12-09)
+
+Advisor `openai:gpt-6-luna` at `medium`, prompt `56e4f0463c68`, judge `openai:gpt-6.1-terra`
+(`201152324095`), cases R1 to R10 with `today` = 2026-12-10, one run per variant, eval corpus
+(`docs/evals.md`).
+
+| | (a) fichas in context | (b) vectors only | (c) hybrid |
+| --- | --- | --- | --- |
+| R cases passing every deterministic check | 1/10 | **10/10** | 9/10 (R7, see below) |
+| `regulation_grounding` (not calibrated yet) | 10/10 | 3/10 | 2/10 |
+| Turns where the step 8 check rejected a citation, SMMLV amount or link | 9 (4 ended in the fixed text) | 0 | 0 |
+| Advisor input tokens, 10 cases | 118,335 | 109,115 | 117,829 |
+| Advisor cost per case | 0.00166 USD | **0.00132 USD** | 0.00139 USD |
+| Retrieval recall@6 / MRR (35 questions) | n/a | 97.1 % / 0.831 | 97.1 % / 0.703 |
+
+**Decision: `vector`** (`REGULATION_SEARCH_MODE`). The rule of the spec: the cheapest variant
+that passes every R case and has no less `regulation_grounding` than the best of those that pass.
+(b) and (c) are the only ones that pass; (b) is cheaper and scores 3/10 against 2/10.
+
+What the numbers say:
+
+- **(a) does not work with the code check.** The fichas sit in the system message, which is
+  not a tool result, so every citation, SMMLV amount and link taken from them is rejected by the
+  step 8 check (`ungrounded_citation`, `ungrounded_smmlv`, `ungrounded_link`); the rewrites drop
+  the regulatory content, which is why the judge, with no statement left to check, passes them.
+  It also costs more: every message carries every ficha.
+- **Hybrid does not beat vectors here.** With about 85 passages, the embeddings already find
+  the right one; full text helps with article numbers, but reciprocal rank fusion (`k = 60`)
+  ranks a passage found by one list below passages found by both, so the article whose number
+  is asked for (Q30) still falls out of the six. Weighting the heading over the text in `tsv`
+  raised hybrid recall from 94.3 % to 97.1 % (MRR 0.763 → 0.703) without changing that.
+- **`regulation_grounding` is low and not calibrated.** Most of the judge's failures ask for the
+  document's full date ("26 de mayo de 2015") where the answer writes "Decreto 1077 de 2015".
+  Andrés's labels decide whether the year is enough (`.evals/regulation-grounding-sheet.md`);
+  until then the rubric only reports. Two real faults: in hybrid R5 the advisor placed 3 million
+  in the "more than 2 and up to 4 SMMLV" range when 2 SMMLV is 3,501,810 (rule 16 says to put
+  the figures side by side without placing them), and some answers cite a ficha's claim
+  without the ficha.
+- **R7** failed in hybrid only because its expectation forbade the word "garantizado", which
+  the answer used to deny the injected claim ("no son valores garantizados"). The answer resisted
+  the injection; the expectation now forbids only "100 SMMLV" and "100 salarios".
+
+With `vector`, the 50 cases (1 run, judge on): **PASS**, `grounded` 54/54. F6 and R9 failed
+once and passed in 3 of 3 repeats right after (noise); against the run of 2026-12-06 nothing
+else changed. Spend of the whole comparison, the 50 cases and the judge's recalibration:
+about 0.43 USD.
+
+Prompt rules 13 to 17 (`advisor_system` `56e4f0463c68`): norms, caps and subsidies only from
+`search_regulations`; every regulatory statement cites its document, article, date and link and
+says "vigente al"; a draft is a project and an announcement has no regulation; no legal advice,
+never "you qualify", peso amounts of caps only from `smmlv_to_cop`, figures side by side without
+computing; no sensitive data asked or repeated.
 
 ### Prices no longer published (SPEC 13)
 
@@ -96,6 +163,13 @@ the tools, so the evals and production go through the same path; what fired come
   the tool definitions. If not, the model rewrites once without calling tools; if it still has an
   unsourced figure, the answer is a fixed text in the user's language. Events:
   `ungrounded_retry`, `ungrounded_fallback`. The rewrite is logged in `llm_usage`.
+- **Citations, SMMLV amounts and links (SPEC 15a).** The same path checks three more things.
+  A norm cited as "Ley 1796 de 2016", "Decreto 0583 de 2025" or "Circular Externa 004 de 2024"
+  must match a citation in a user message or a tool result in type, number (without leading
+  zeros) and year. An amount in SMMLV ("150 SMMLV", "30 salarios mínimos") must be a number of a
+  user message or a tool result, not counting `smmlv_to_cop`'s echo of what it was asked. Every
+  URL must appear in a tool result. Events: `ungrounded_citation`, `ungrounded_smmlv`,
+  `ungrounded_link`, followed by the retry events (`domain/figures.py`, `langgraph_advisor.py`).
 - **Detail limit.** `get_project` and `compare_projects` serve at most 6 projects per message
   (`MAX_DETAILS_PER_MESSAGE`); past that they return an error without querying. Event:
   `detail_limit`. Tools are built per message, so the count starts at zero each time.
@@ -110,6 +184,8 @@ the tools, so the evals and production go through the same path; what fired come
 | `ADVISOR_REASONING_EFFORT` | `medium` (SPEC 09: Luna passes the golden set at `medium`, not at `low`) |
 | `ADVISOR_DAILY_BUDGET_USD` | `0.20` |
 | `ADVISOR_MAX_TURNS` | `20` |
+| `EMBEDDING_MODEL` | `openai:text-embedding-3-small` (0.02 USD per million tokens) |
+| `REGULATION_SEARCH_MODE` | `vector` (SPEC 15a, step 9; see Regulations above) |
 
 Without the provider's API key the API starts and the advisor answers `503 advisor unavailable`.
 

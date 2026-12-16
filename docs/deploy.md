@@ -92,6 +92,20 @@ uv run --env-file .env.cloud alembic check
 
 When a migration renames something the running image writes (SPEC 06's `0004` renames `page_extractions.content_sha256`), the old image breaks as soon as the migration runs. Migrate and merge back to back, outside 05:45–06:45, so no scheduled run falls in between; then apply Terraform if the change needs it, and invoke the Lambda by hand.
 
+### The regulations corpus (SPEC 15a)
+
+Migration `0011` needs the `vector` and `unaccent` extensions in the `extensions` schema; check
+that the cloud project offers them before migrating:
+
+```bash
+uv run --env-file .env.cloud python -c "from sqlalchemy import text; from sobreplano.infrastructure.db.engine import create_db_engine; print(create_db_engine().connect().execute(text(\"select name, default_version from pg_available_extensions where name in ('vector','unaccent')\")).all())"
+```
+
+Order: migrate `0011`; ingest the corpus with a dry run, then `--apply`
+(`docs/regulations.md`); then merge. The site's build reads `GET /regulations`, so the API must
+be deployed before the site (deploy-web waits for deploy-api); a site built against an older
+API fails instead of shipping without the official links.
+
 ## Copying the local history to the cloud
 
 Done once, on 2026-11-01, before the first cloud run, with the cloud database freshly migrated and empty. It preserves the price history recorded locally on 2026-10-30 and 2026-10-31. The `price_observations` triggers only block `UPDATE`, `DELETE` and `TRUNCATE`, so the `INSERT`s load fine.

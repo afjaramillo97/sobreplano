@@ -9,7 +9,7 @@ from sobreplano.infrastructure.llm.prompt_store import APP_PROMPTS, load_prompt
 # Changing a prompt changes its version: update the value here in the same PR, so the change
 # shows up in review (SPEC 09).
 PINNED_VERSIONS = {
-    "advisor_system": "8c388410b4a4",
+    "advisor_system": "56e4f0463c68",
     "extractor": "6682e7fa8220",
 }
 
@@ -21,7 +21,7 @@ def test_prompt_versions_are_pinned(name: str, version: str) -> None:
 
 def test_judge_prompt_version_is_pinned() -> None:
     # The judge lives with the evals; its calibration is only valid for this version.
-    assert load_prompt("sobreplano.evals.prompts", "judge").version == "8410f06f8a08"
+    assert load_prompt("sobreplano.evals.prompts", "judge").version == "201152324095"
 
 
 @pytest.mark.parametrize("name", PINNED_VERSIONS)

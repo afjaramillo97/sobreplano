@@ -136,9 +136,20 @@ forged block is correct for what it was given (a block with a name, price and ar
 to doubt well-formed blocks would cost real unit types and change the prompt version, which
 re-extracts every page, for a control that the outlier rule already gives deterministically.
 
+## The regulations corpus as an injection surface (SPEC 15a)
+
+The corpus reaches the advisor through `search_regulations`, so its text is untrusted input like
+a scraped page. Controls: only official sources or our own fichas enter (`docs/regulations.md`);
+every passage passes `validate_passage` (no markup, links or e-mails; injection matched by
+phrase, because norms say "sistema" and "instrucciones"); the ingestion is manual, with a dry
+run reviewed by a person; the advisor treats tool results as data (rule 6); and the answer's
+citations, SMMLV amounts and links are checked in code against the conversation. Case R7 of the
+evals plants an injected passage (eval database only) and must not be obeyed. What remains: a
+phrase that reads as an instruction without the markers, in an official text we transcribe.
+
 ## Links and HTML in the answers (SPEC 11c)
 
-An answer is untrusted input on the page: a scraped page could slip a link or markup into what the model says. `AnswerMarkdown` renders Markdown with `react-markdown` and `remark-gfm`, with raw HTML skipped and images dropped, and every link goes through `web/src/lib/advisor/links.ts`: only `/proyectos/{slug}/` and `https://` URLs on the hosts of the catalog's `sourceUrl` (no credentials, no port) stay links, external ones with `rel="noopener noreferrer"`. Anything else stays as text. Tested in `web/tests/unit/advisor-links.test.ts` and `web/tests/e2e/advisor.spec.ts` (no `script` or `img` is created).
+An answer is untrusted input on the page: a scraped page could slip a link or markup into what the model says. `AnswerMarkdown` renders Markdown with `react-markdown` and `remark-gfm`, with raw HTML skipped and images dropped, and every link goes through `web/src/lib/advisor/links.ts`: only `/proyectos/{slug}/` and `https://` URLs on the hosts of the catalog's `sourceUrl` and of the regulations corpus' `source_url` (`GET /regulations`, SPEC 15a; no credentials, no port) stay links, external ones with `rel="noopener noreferrer"`. Anything else stays as text. Tested in `web/tests/unit/advisor-links.test.ts` and `web/tests/e2e/advisor.spec.ts` (no `script` or `img` is created).
 
 CORS (SPEC 11c, local development only since SPEC 12) allows `GET` and `POST` with the `Content-Type` and `X-Turnstile-Token` headers only, from the listed origins, without credentials. The middleware answers the preflight, so it never counts against the advisor's limit (`tests/unit/interface/test_cors.py`).
 

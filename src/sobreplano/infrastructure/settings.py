@@ -5,6 +5,8 @@ from decimal import Decimal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 
+from sobreplano.domain.regulations import SearchMode
+
 
 class Settings(BaseSettings):
     """Environment-backed configuration; DATABASE_URL is required and non-empty."""
@@ -26,6 +28,13 @@ class Settings(BaseSettings):
     # 0.20 USD a day caps the worst month at 6 USD, inside the project's 20 USD budget.
     advisor_daily_budget_usd: Decimal = Decimal("0.20")
     advisor_max_turns: int = Field(default=20, gt=0)
+    # Regulations corpus (SPEC 15a): OpenAI's cheapest embedding model, checked on 2026-12-08.
+    # Changing it re-embeds the whole corpus; the search never mixes models.
+    embedding_model: str = "openai:text-embedding-3-small"
+    # How search_regulations finds passages: "hybrid", "vector" or "context". SPEC 15a, step 9
+    # (2026-12-09): vector is the cheapest variant that passes R1 to R10, with no less
+    # regulation_grounding than hybrid (docs/advisor.md).
+    regulation_search_mode: SearchMode = SearchMode.VECTOR
     # Langfuse Cloud (SPEC 09): optional; without both keys there are no traces.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

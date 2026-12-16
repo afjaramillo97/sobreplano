@@ -1,4 +1,4 @@
-"""Pure mortgage, affordability and off-plan down payment maths; no I/O, all in Decimal."""
+"""Pure mortgage, affordability, down payment and minimum-wage maths; no I/O, all in Decimal."""
 
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, localcontext
@@ -169,6 +169,20 @@ def max_affordable_price(
         down_payment_cop=down_payment,
         loan_cop=max_price - down_payment,
     )
+
+
+def smmlv_to_cop(amount_smmlv: Decimal, minimum_wage_cop: int) -> int:
+    """Pesos of an amount in minimum wages (SMMLV), rounded to the peso, halves up.
+
+    Raises:
+        DomainValidationError: if the amount or the minimum wage is not > 0.
+    """
+    if amount_smmlv <= 0:
+        raise DomainValidationError(f"amount_smmlv must be > 0, got {amount_smmlv}")
+    _check_positive("minimum_wage_cop", minimum_wage_cop)
+    with localcontext() as ctx:
+        ctx.prec = _PRECISION
+        return _round_cop(amount_smmlv * minimum_wage_cop)
 
 
 def down_payment_plan(

@@ -13,6 +13,7 @@ from sobreplano.domain.finance import (
     max_affordable_price,
     monthly_rate,
     simulate_mortgage,
+    smmlv_to_cop,
 )
 
 RATE = Decimal(12)
@@ -181,3 +182,27 @@ def test_boundaries_are_accepted() -> None:
         400_000_000, down_payment_pct=THIRTY, months=60, upfront_cop=120_000_000
     )
     assert plan.monthly_installment_cop == 0
+
+
+@pytest.mark.parametrize(
+    ("amount", "wage", "expected"),
+    [
+        (Decimal(150), 1_750_905, 262_635_750),  # VIS cap of Medellín, 2026
+        (Decimal(90), 1_750_905, 157_581_450),  # VIP cap, 2026
+        (Decimal(135), 1_423_500, 192_172_500),  # general VIS cap, 2025
+        (Decimal("0.6"), 1_750_905, 1_050_543),  # 1_050_543.0
+        (Decimal("0.5"), 1_423_501, 711_751),  # 711_750.5 rounds up
+        (Decimal("0.5"), 1_423_499, 711_750),  # 711_749.5 rounds up too
+        (Decimal("0.25"), 1_423_501, 355_875),  # 355_875.25 rounds down
+    ],
+)
+def test_smmlv_to_cop(amount: Decimal, wage: int, expected: int) -> None:
+    assert smmlv_to_cop(amount, wage) == expected
+
+
+@pytest.mark.parametrize(
+    ("amount", "wage"), [(Decimal(0), 1_750_905), (Decimal(-1), 1), (Decimal(1), 0)]
+)
+def test_smmlv_to_cop_rejects_non_positive_values(amount: Decimal, wage: int) -> None:
+    with pytest.raises(DomainValidationError):
+        smmlv_to_cop(amount, wage)

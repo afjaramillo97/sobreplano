@@ -49,3 +49,20 @@ def thread_source_numbers(messages: Sequence[AnyMessage]) -> list[Decimal]:
                 if isinstance(value, int | float) and not isinstance(value, bool)
             ]
     return numbers
+
+
+# smmlv_to_cop echoes the amount it was asked for: that echo must not ground the amount.
+SMMLV_ECHO_TOOLS = frozenset({"smmlv_to_cop"})
+
+
+def thread_source_texts(
+    messages: Sequence[AnyMessage], exclude_tools: frozenset[str] = frozenset()
+) -> list[str]:
+    """The texts of the thread's user messages and tool results, the sources of citations,
+    SMMLV amounts and links (SPEC 15a). Results of exclude_tools are left out."""
+    return [
+        message.text
+        for message in messages
+        if isinstance(message, HumanMessage)
+        or (isinstance(message, ToolMessage) and message.name not in exclude_tools)
+    ]

@@ -359,3 +359,82 @@ class DownPaymentPlanOut(BaseModel):
     @classmethod
     def from_domain(cls, result: DownPaymentPlan) -> "DownPaymentPlanOut":
         return cls.model_validate(result)
+
+
+# --- Regulations (SPEC 15a) ---
+
+MAX_SMMLV_AMOUNT = 1000  # well above any cap (280 SMMLV) or subsidy (30 SMMLV)
+
+
+class SearchRegulationsArgs(BaseModel):
+    """Arguments of search_regulations."""
+
+    query: str = Field(
+        min_length=3,
+        max_length=300,
+        description="What to look for, in the user's words or as a short question in Spanish: "
+        "a cap, a subsidy, a program, an article number.",
+    )
+    as_of: date | None = Field(
+        None,
+        description="Date the rules must be in force on (YYYY-MM-DD). Leave it empty for "
+        "today; set it only when the user asks how something was on a past date.",
+    )
+
+
+class SmmlvToCopArgs(BaseModel):
+    """Arguments of smmlv_to_cop."""
+
+    amount: float = Field(
+        gt=0, le=MAX_SMMLV_AMOUNT, description="Amount in minimum wages (SMMLV), e.g. 150."
+    )
+    year: int | None = Field(
+        None,
+        ge=2000,
+        le=2100,
+        description="Year of the minimum wage. Leave it empty for the current year; use the "
+        "year of as_of when answering about a past date.",
+    )
+
+
+class RegulationDocumentOut(BaseModel):
+    """The document a passage belongs to."""
+
+    title: str
+    kind: str
+    number: str | None = None
+    issuer: str
+    issued_on: date | None = None
+    status: str  # in_force, repealed, draft (a project) or announced (no regulation yet)
+    source_url: str
+    reviewed_on: date
+
+
+class RegulationPassageOut(BaseModel):
+    """One passage in force on as_of."""
+
+    document: RegulationDocumentOut
+    heading: str
+    text: str
+    valid_from: date
+    valid_to: date | None = None
+    amended_by: str | None = None
+    source_url: str | None = None  # the amending norm, when it is not the document
+
+
+class SearchRegulationsOut(BaseModel):
+    """Result of search_regulations."""
+
+    as_of: date
+    passages: list[RegulationPassageOut]
+
+
+class SmmlvToCopOut(BaseModel):
+    """Result of smmlv_to_cop."""
+
+    amount_smmlv: float
+    year: int
+    minimum_wage_cop: int
+    amount_cop: int
+    decree: str
+    source_url: str

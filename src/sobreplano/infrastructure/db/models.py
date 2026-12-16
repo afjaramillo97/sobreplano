@@ -1,4 +1,4 @@
-"""SQLAlchemy models for catalog, prices and scraping; Alembic is the only owner of the schema."""
+"""SQLAlchemy models for catalog, prices, scraping and regulations; Alembic owns the schema."""
 
 import enum
 from datetime import date, datetime
@@ -6,10 +6,12 @@ from decimal import Decimal
 from uuid import UUID
 
 from geoalchemy2 import Geography, WKBElement, WKTElement
+from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
     CHAR,
     BigInteger,
     CheckConstraint,
+    Computed,
     Date,
     DateTime,
     Enum,
@@ -24,12 +26,13 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from sobreplano.domain.catalog import Municipality
 from sobreplano.domain.media import MediaKind
 from sobreplano.domain.pricing import ObservationSource
+from sobreplano.domain.regulations import DocumentKind, DocumentStatus
 from sobreplano.domain.scraping import ScrapeRunStatus
 
 # Explicit names so migrations and `alembic check` agree on constraint names.
@@ -208,11 +211,12 @@ class PageExtractionRow(IdMixin, CreatedAtMixin, Base):
 
 
 class LlmUsageRow(IdMixin, CreatedAtMixin, Base):
-    """Row of `llm_usage`: one advisor LLM call with its tokens and cost (migration 0007)."""
+    """Row of `llm_usage`: one LLM or embedding call with its tokens and cost (migration 0007)."""
 
     __tablename__ = "llm_usage"
     __table_args__ = (
-        CheckConstraint("feature IN ('advisor')", name="feature_known"),
+        # "embedding": corpus and query embeddings (SPEC 15a, migration 0011).
+        CheckConstraint("feature IN ('advisor', 'embedding')", name="feature_known"),
         CheckConstraint("input_tokens >= 0 AND output_tokens >= 0", name="tokens_non_negative"),
         Index("ix_llm_usage_created_at", "created_at"),
     )
@@ -315,3 +319,90 @@ class ProjectMediaRow(IdMixin, CreatedAtMixin, Base):
     thumb_url: Mapped[str | None] = mapped_column(Text)  # the developer's own small variant
     width: Mapped[int | None] = mapped_column(SmallInteger)
     thumb_width: Mapped[int | None] = mapped_column(SmallInteger)
+
+
+EMBEDDING_DIMENSIONS = 1536  # text-embedding-3-small
+# Same expression as migration 0011; unaccent is wrapped because it is not IMMUTABLE. The
+# heading weighs more (A) than the text (B): ts_rank has no IDF, so without the weight a ficha
+# that repeats "Decreto 1077" outranks the article whose heading is the number asked for.
+PASSAGE_TSV = (
+    "setweight(to_tsvector('spanish'::regconfig, extensions.immutable_unaccent(heading)), 'A')"
+    " || setweight(to_tsvector('spanish'::regconfig, extensions.immutable_unaccent(text)), 'B')"
+)
+
+
+class LegalDocumentRow(IdMixin, TimestampsMixin, Base):
+    """Row of `legal_documents`: an official norm or one of our fichas, without its text."""
+
+    __tablename__ = "legal_documents"
+    __table_args__ = (
+        CheckConstraint("source_url LIKE 'https://%'", name="source_url_https"),
+        CheckConstraint("review_by IS NULL OR review_by >= reviewed_on", name="review_after_read"),
+    )
+
+    slug: Mapped[str] = mapped_column(Text, unique=True)
+    kind: Mapped[DocumentKind] = mapped_column(_str_enum(DocumentKind, "document_kind"))
+    title: Mapped[str] = mapped_column(Text)
+    number: Mapped[str | None] = mapped_column(Text)
+    issuer: Mapped[str] = mapped_column(Text)
+    issued_on: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[DocumentStatus] = mapped_column(_str_enum(DocumentStatus, "document_status"))
+    source_url: Mapped[str] = mapped_column(Text)
+    source_sha256: Mapped[str | None] = mapped_column(CHAR(64))
+    retrieved_on: Mapped[date | None] = mapped_column(Date)
+    reviewed_on: Mapped[date] = mapped_column(Date)
+    review_by: Mapped[date | None] = mapped_column(Date)
+    # Fichas only: the pages they cite, as [{"title", "url", "consulted_on"}].
+    sources: Mapped[list[dict[str, str]]] = mapped_column(JSONB, server_default=text("'[]'"))
+
+
+class LegalPassageRow(IdMixin, TimestampsMixin, Base):
+    """Row of `legal_passages`: one part of a version of an article, in force on a range of days.
+
+    valid_to is exclusive and null while the version still rules; a new version closes the
+    previous one, so rows are updated, not only inserted. A version longer than about 400
+    tokens is stored in parts that share its heading, version and dates.
+    """
+
+    __tablename__ = "legal_passages"
+    __table_args__ = (
+        UniqueConstraint("document_id", "heading", "version", "part"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint("part >= 1", name="part_positive"),
+        CheckConstraint("valid_to IS NULL OR valid_to > valid_from", name="valid_range"),
+        CheckConstraint(
+            "source_url IS NULL OR source_url LIKE 'https://%'", name="source_url_https"
+        ),
+        Index("ix_legal_passages_tsv", "tsv", postgresql_using="gin"),
+    )
+
+    document_id: Mapped[UUID] = mapped_column(ForeignKey("legal_documents.id", ondelete="CASCADE"))
+    heading: Mapped[str] = mapped_column(Text)
+    version: Mapped[int] = mapped_column(SmallInteger)
+    part: Mapped[int] = mapped_column(SmallInteger)
+    text: Mapped[str] = mapped_column(Text)
+    valid_from: Mapped[date] = mapped_column(Date)
+    valid_to: Mapped[date | None] = mapped_column(Date)
+    amended_by: Mapped[str | None] = mapped_column(Text)
+    # The amending norm the text was taken from, when it is not the document itself.
+    source_url: Mapped[str | None] = mapped_column(Text)
+    tsv: Mapped[str] = mapped_column(TSVECTOR, Computed(PASSAGE_TSV, persisted=True))
+    embedding: Mapped[list[float]] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS))
+    embedding_model: Mapped[str] = mapped_column(Text)
+    text_sha256: Mapped[str] = mapped_column(CHAR(64))
+
+
+class MinimumWageRow(TimestampsMixin, Base):
+    """Row of `minimum_wages`: the SMMLV of a year and the decree that set it."""
+
+    __tablename__ = "minimum_wages"
+    __table_args__ = (
+        CheckConstraint("year BETWEEN 2000 AND 2100", name="year_range"),
+        CheckConstraint("amount_cop > 0", name="amount_positive"),
+        CheckConstraint("source_url LIKE 'https://%'", name="source_url_https"),
+    )
+
+    year: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    amount_cop: Mapped[int] = mapped_column(Integer)
+    decree: Mapped[str] = mapped_column(Text)
+    source_url: Mapped[str] = mapped_column(Text)

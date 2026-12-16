@@ -9,8 +9,10 @@ import { MUNICIPALITY_NAMES } from "../projects";
 export const GENERAL_SUGGESTIONS: readonly string[] = [
   "¿Qué proyectos hay en Itagüí por menos de 300 millones?",
   "¿Cuáles proyectos han subido más desde que los siguen?",
-  "Compara los dos proyectos más baratos de Envigado",
   "Gano 6 millones y tengo 40 ahorrados, ¿qué puedo comprar?",
+  // Regulations (SPEC 15a); SPEC 11c allows 3 to 5, so the comparison one gave way.
+  "¿Mi Casa Ya sigue abierto?",
+  "¿Cuál es el tope VIS en Medellín?",
 ];
 
 export type SuggestionProject = { name: string; municipality: Municipality };

@@ -35,7 +35,7 @@ Each version takes its text from the decree that wrote it, because Función Púb
 | | 2 | from 2025-05-30 | Decreto 0584 de 2025, art. 1 (same nine municipalities, adds San Andrés rural VIS at 280 SMMLV) |
 | 2.1.11.1 (financing share, first payment) | 1 | 2021-03-09 to 2025-05-29 | Decreto 257 de 2021 (first payment 40 % for VIS, 30 % otherwise) |
 | | 2 | from 2025-05-30 | Decreto 0583 de 2025, art. 1 (40 % for all) |
-| 2.1.1.1.1.1.8, num. 2 (caja subsidy caps) | 1 | from 2019-08-26 | Decreto 1533 de 2019; Decreto 0775 de 2025, art. 3, restated it unchanged (30 and 20 SMMLV for new homes) |
+| 2.1.1.1.1.1.8, num. 2 (caja subsidy caps) | 1 | from 2019-08-26 | Decreto 1533 de 2019; Decreto 0775 de 2025, art. 3, restated it unchanged (30 and 20 SMMLV for new homes). `amended_by` and the ficha name both decrees |
 | 2.1.1.4.1.2.1 (Mi Casa Ya amount) | 1 | 2023-04-04 to 2025-07-08 | Decreto 490 de 2023, art. 1 |
 | | 2 | from 2025-07-09 | Decreto 0775 de 2025, art. 8 (adds used homes for special groups) |
 | 2.1.1.4.1.3.1 (beneficiaries) | 1 | 2023-04-04 to 2025-07-08 | Decreto 490 de 2023, art. 3 |

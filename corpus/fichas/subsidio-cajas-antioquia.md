@@ -28,7 +28,7 @@ Las cajas de compensación familiar otorgan un subsidio familiar de vivienda a s
 
 ## Cuánto puede ser, según la norma
 
-El artículo 2.1.1.1.1.1.8 del Decreto 1077 de 2015, numeral 2 (en la versión del Decreto 0775 de 2025), fija el monto máximo según los ingresos mensuales del hogar, medidos en SMMLV:
+El artículo 2.1.1.1.1.1.8 del Decreto 1077 de 2015, numeral 2, fija (desde el Decreto 1533 de 2019; el Decreto 0775 de 2025 lo reiteró sin cambios) el monto máximo según los ingresos mensuales del hogar, medidos en SMMLV:
 
 **Compra de vivienda nueva:**
 

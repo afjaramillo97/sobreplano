@@ -393,7 +393,7 @@ Each `wrangler secret` call deploys a new version of the Worker. For a minute or
 
 ### The Cloudflare zone (by hand, once)
 
-The zone `viviendasobreplano.com` was bought in Cloudflare Registrar on 2026-11-30 (DNSSEC, Always Use HTTPS, minimum TLS 1.2, SPF `v=spf1 -all`, DMARC `p=reject`). On 2026-12-01, in the dashboard:
+The zone `viviendasobreplano.com` was bought in Cloudflare Registrar on 2026-11-30 (DNSSEC, Always Use HTTPS, minimum TLS 1.2, SPF `v=spf1 -all` until Email Routing replaced it on 2026-12-15, DMARC `p=reject`). On 2026-12-01, in the dashboard:
 
 | What | Setting |
 | --- | --- |
@@ -412,17 +412,30 @@ developers to ask for a takedown. Cloudflare Email Routing forwards it to the ow
 inbox, which is written nowhere in the repository or on the site. It costs nothing and only
 receives: nothing is sent from the domain.
 
-1. Email → Email Routing → *Get started* in the zone `viviendasobreplano.com`.
-2. Custom address `contacto`, action *Send to an email*, destination the owner's inbox.
-   Cloudflare emails the destination a link to verify it; the rule stays inactive until it is
-   clicked.
-3. Let Email Routing add its records. It adds three `MX` records (`route1/2/3.mx.cloudflare.net`)
-   and replaces the SPF record: `v=spf1 -all` becomes
-   `v=spf1 include:_spf.mx.cloudflare.net ~all`, which forwarded mail needs to pass SPF. DMARC
-   (`p=reject`) stays as it is.
-4. Leave the catch-all off: mail to any other address of the domain is rejected.
-5. Check: send a message to `contacto@` from an outside account and see it arrive. In Email
-   Routing → *Activity log* it shows as *Forwarded*.
+Done on 2026-12-15, in this order (the dashboard's account section: *Servicio de correo
+electrónico → Enrutamiento de correo electrónico*):
+
+1. *Incorporar dominio*, zone `viviendasobreplano.com`, *Activar*. The wizard adds three `MX`
+   records (`route1/2/3.mx.cloudflare.net`, priorities 26, 53 and 82) and a DKIM `TXT` at
+   `cf2024-1._domainkey`. It lists the new SPF too, but **does not replace** the old one: the
+   overview then says "Registros DNS de correo electrónico mal configurados".
+2. *Dirección de destino → Añadir dirección*: the owner's inbox. An address that is already the
+   Cloudflare account's own shows *Verificado* at once; any other gets a verification email and
+   stays unusable until its link is clicked.
+3. *Reglas de enrutamiento → Crear regla de enrutamiento*: `contacto` @ `viviendasobreplano.com`,
+   action *Enviar a un correo electrónico*, the destination above. It is active on save. Leave
+   the catch-all as it comes (off, *Descartar*): mail to any other address of the domain is
+   dropped.
+4. *Configuración → Registros DNS*: the old `v=spf1 -all` shows *En conflicto* and the new one
+   *Faltante*. *Eliminar* the old one (permanent), then *Añadir registros faltantes*, which
+   creates `v=spf1 include:_spf.mx.cloudflare.net ~all`; forwarded mail needs it to pass SPF.
+   The first click did nothing visible: reload the page and click again. Between the two steps
+   the zone has no SPF at all, a few minutes. The summary then shows the records as *Bloqueado*.
+   DMARC (`p=reject`) stays as it is.
+5. Check: `dig +short TXT viviendasobreplano.com` gives only the new SPF, and
+   `dig +short MX viviendasobreplano.com` the three routes. Send a message to `contacto@` from an
+   outside account and see it arrive (also in the junk folder). In *Registro de actividad* it
+   shows as forwarded.
 
 A reply sent from the personal inbox shows that address to the developer. That is accepted for
 now: Email Routing does not send mail.

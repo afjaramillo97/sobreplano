@@ -254,3 +254,18 @@ Raised in the production review of SPEC 14 (2026-12-09).
   so the id starts with `/` and the URL is dropped ("not a YouTube video URL" in the log).
 - Idea: collapse repeated slashes in the path before reading the id, with a unit test for both
   URLs. The stored URL is still the canonical `https://www.youtube.com/watch?v={id}`.
+
+## LCP of Londoño Gómez project pages on phones
+
+Raised in the production check of SPEC 14's adjustments (2026-12-09, after PR #54).
+
+- With the gallery deferred, Atlántica fell from 2.6 MB to 733 KB on Lighthouse mobile, but its
+  LCP stayed at 4.7 to 4.9 s. The LCP is the first gallery photo, a 497 KB original: Londoño
+  Gómez's small variant is the 420 px Elementor crop, narrower than a phone's 100vw at its pixel
+  density, so the `srcset` picks the original. Capital's pages are lighter (Villa Vento about
+  2.9 s).
+- Accepted for now (owner's decision, 2026-12-10). Rejected: the 420 px crop as the first image on
+  phones, faster but visibly soft.
+- Options for a later spec: a WordPress size (`-768x…`, `-1024x…`) that the developer publishes on
+  the same page for that image, if one appears (on 2026-12-08 they covered about 5 % of the
+  gallery); or the "Vitrina" license, which would allow resized copies.

@@ -80,6 +80,8 @@ The originals are 16 times heavier than the crops and up to 5981 px wide: a card
 - Floor plans use their own `srcset`: the smallest size of at least 640 px is the `-768x…` one.
 - `THUMB_BUDGET_KB = 60` for both developers (owner's decision, 2026-12-08): the average crop is 28.3 KB, the heaviest 34.6 KB.
 
+**Gallery on another host (2026-12-10).** On the 2026-12-10 run, Madero de los Bosques and Parc Avignon served their galleries from `live-lg-make-global.pantheonsite.io/wp-content/uploads/…`, the Pantheon environment their WordPress runs on, instead of `londonogomez.com` (107 and 184 such URLs in the HTML; none the day before). The host allowlist dropped them: 42 and 92 lines `media URL dropped … (not an image on an allowed host)` in the log. Both pages kept only the cover, which comes from the `og:image` on `londonogomez.com`; the other 21 pages were unaffected. The owner decided not to allow that host (2026-12-10): it is the hosting platform's domain, not the developer's, and allowing it would open the allowlist and the CSP's `img-src` to it. By 2026-12-15 the developer had fixed both pages, and they show 15 photos again. If a gallery drops to the cover alone, look for these log lines before touching the selectors.
+
 ## Filters
 
 Before fetching a project page, from its URL: keep only `antioquia` with a municipality in `Municipality`, and skip slugs with "outlet" or "prueba". The cards' type ("Apartamentos", "Suites", "Lotes", "Mixto"…) is not used: Rionegro, El Retiro, La Ceja, Jericó and Barranquilla, where the lots and offices are, fall out by municipality.

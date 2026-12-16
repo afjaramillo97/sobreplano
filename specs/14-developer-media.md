@@ -420,7 +420,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [ ] Un correo de prueba a `contacto@viviendasobreplano.com` llega al buzón de Andrés.
 - [ ] `/constructoras/` responde `200` y está enlazada desde el pie; `/terminos/` tiene la cláusula 10.
 - [ ] `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` en verde.
-- [ ] (ajustes) Lighthouse móvil en producción sobre la ficha de Atlántica: menos de 1,2 MB en total (era 2,6 MB), y su LCP baja respecto de los 4,7 s del 9 dic.
+- [ ] (ajustes) Lighthouse móvil en producción sobre la ficha de Atlántica: menos de 1,2 MB en total (era 2,6 MB). Medido tras el merge del PR #54 (9 dic.): 733 KB. El LCP no bajó (4,7 a 4,9 s, contra 4,7 s antes): ahora lo limita la primera foto, un original de 497 KB, porque el recorte de 420 px de Londoño Gómez es más angosto que la pantalla de un celular. La mejora de ~2,2 s medida en local no se repitió en producción. Se acepta así (decisión de Andrés, 10 dic.; `docs/backlog.md`). Este criterio ya no exige que baje el LCP.
 - [ ] (ajustes) En producción, la portada de cada proyecto vigente de Capital es su `og:image` (o el `mini_` de esa misma imagen), y San Agustín ya no muestra la cancha. El LCP de `/proyectos/` en Lighthouse móvil no empeora más de un 10 % respecto de los 3,07 s del 9 dic.
 - [ ] (ajustes) En el listado publicado, con el mouse: ninguna foto 2 antes de pasar el mouse, y las flechas cambian de foto con el fundido. En el celular se desliza. Sin errores de CSP.
 - [ ] (ajustes) El botón del video dice "Ver video".
@@ -454,6 +454,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** hasta 15 fotos por proyecto (decisión de Andrés, 9 dic.), una muestra amplia que deja el resto en el sitio de la constructora. **No:** la galería completa (hasta 128 en Capital): es más difícil de defender sin licencia y le quita a la persona motivos para visitar a la constructora, que es lo que ella recibe a cambio; **no:** quedarse en 8, que en Capital es menos de una sexta parte de la mediana.
 - **Sí:** las fotos de la tarjeta se piden solo al primer gesto, y como máximo 5 por tarjeta. **No:** precargarlas, que multiplicaría el peso del listado.
 - **Sí:** el plano en un diálogo dentro de la página, con el latido de `media-pulse`. **No:** un spinner, que sería un bucle nuevo fuera del kit; **no:** la pestaña nueva como único camino, que obliga a cerrarla.
+- **Sí:** aceptar el LCP de las fichas de Londoño Gómez en el celular, limitado por el original de su primera foto (decisión de Andrés, 10 dic.). **No:** usar el recorte de 420 px como primera imagen en el celular: bajaría el LCP, pero la foto principal se vería borrosa.
 - **Sí:** "Ver video", sin decir qué muestra. **No:** "avance de obra", que no siempre es cierto y no se detecta.
 - **Sí:** diferir con JavaScript las imágenes de la galería después de la primera (decisión de Andrés, 9 dic.). **No:** mostrar en el celular una sola foto: se perdería el deslizar. Sin JavaScript, esas celdas muestran el dibujo.
 

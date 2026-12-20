@@ -405,6 +405,18 @@ def classification(
     )
 
 
+@dataclass(frozen=True)
+class Candidate:
+    """An item that goes on to an action: the item, its key, the sources that found it and the
+    model's reading (None if the classification failed, which never drops an item)."""
+
+    item: WatchItem
+    key: str
+    sources: tuple[str, ...]
+    classification: Classification | None
+    error: str | None = None
+
+
 def _plain(text: str) -> str:
     """Casefolded text without accents."""
     decomposed = unicodedata.normalize("NFKD", text.casefold())

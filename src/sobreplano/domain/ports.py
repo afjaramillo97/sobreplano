@@ -38,6 +38,7 @@ from sobreplano.domain.scraping import (
 )
 from sobreplano.domain.subsidy import BracketKey, SubsidyBracket
 from sobreplano.domain.watch import (
+    Candidate,
     Classification,
     CorpusEntry,
     SourceResult,
@@ -45,6 +46,7 @@ from sobreplano.domain.watch import (
     WatchMode,
     WatchRequest,
 )
+from sobreplano.domain.watch_state import RunState
 
 
 class CatalogRepository(Protocol):
@@ -301,3 +303,18 @@ class Classifier(Protocol):
     def classify(
         self, item: WatchItem, corpus: Sequence[CorpusEntry]
     ) -> Classification: ...  # ClassificationError
+
+
+class WatchState(Protocol):
+    """Where the corpus watch keeps its RunState between runs (state.json, SPEC 15c)."""
+
+    def load(self) -> RunState: ...  # an empty RunState the first time
+    def save(self, state: RunState) -> None: ...
+
+
+class WatchActions(Protocol):
+    """What the corpus watch does with what it found: issues (and, for the wage, a PR)."""
+
+    def known_keys(self) -> set[str]: ...  # watch keys of issues and PRs, open or closed
+    def open_issue(self, candidate: Candidate) -> str: ...  # its URL
+    def source_down(self, source: str, reason: str) -> str: ...  # its URL

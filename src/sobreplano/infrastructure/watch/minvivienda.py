@@ -1,4 +1,4 @@
-"""MinVivienda's list of norms (SPEC 15c): decrees, resolutions and circulars since the last run.
+"""MinVivienda's list of norms and its drafts open for comments (SPEC 15c).
 
 The list at /normativa is a server-rendered Drupal view, newest "Fecha de Norma" first, 20 a
 page. Only ?tipo= and ?page= are used: its year and entity facets (f[…]) are disallowed by
@@ -16,6 +16,7 @@ from bs4 import BeautifulSoup, Tag
 from sobreplano.domain.errors import FetchError, WatchSourceError
 from sobreplano.domain.scraping import FetchedPage
 from sobreplano.domain.watch import (
+    ItemKind,
     SourceResult,
     WatchItem,
     WatchMode,
@@ -151,3 +152,95 @@ def _row_date(row: Tag, field: str) -> date | None:
 
 def _text(tag: Tag | None) -> str:
     return " ".join(tag.get_text(" ").split()) if tag is not None else ""
+
+
+CONSULTAS_URL = "https://www.minvivienda.gov.co/participa/consulta-ciudadana"
+CONSULTAS_SOURCE = "minvivienda-consultas"
+CONSULTAS_MAX_PAGES = 4  # 30 rows a page: a page covers about two months of drafts
+
+
+class MinViviendaConsultasSource:
+    """Drafts of norms MinVivienda opens for comments: one item per row of the table of
+    normative instruments, dated by its publication.
+
+    The table keeps past rows, so a backtest reads them as they were published. The pager of
+    that table is ?page=0,,N (the page holds three views).
+    """
+
+    name = CONSULTAS_SOURCE
+
+    def __init__(self, fetcher: ListFetcher, max_pages: int = CONSULTAS_MAX_PAGES) -> None:
+        self._fetcher = fetcher
+        self._max_pages = max_pages
+
+    def runs_in(self, modes: frozenset[WatchMode]) -> bool:
+        """Weekly runs only: a draft stays open for comments about 15 days."""
+        return WatchMode.WEEKLY in modes
+
+    def collect(self, request: WatchRequest) -> SourceResult:
+        """Rows published within the request's dates, newest first, page by page.
+
+        Raises:
+            WatchSourceError: if a page cannot be fetched, answers other than 200, or its table
+                has no rows (its markup changed).
+        """
+        items: list[WatchItem] = []
+        pages = 0
+        for page in range(self._max_pages):
+            pages += 1
+            url = CONSULTAS_URL if page == 0 else f"{CONSULTAS_URL}?page=0%2C%2C{page}"
+            older = False
+            for row in self._rows(url):
+                item = parse_consulta_row(row)
+                if item is None:
+                    continue
+                if request.covers(item.issued_on):
+                    items.append(item)
+                if item.issued_on is not None and item.issued_on < request.since:
+                    older = True
+            if older:
+                break
+        return SourceResult(items=items, notes=[f"{self.name}: {len(items)} in {pages} pages"])
+
+    def _rows(self, url: str) -> list[Tag]:
+        try:
+            fetched = self._fetcher.fetch(url)
+        except FetchError as error:
+            raise WatchSourceError(f"{self.name}: {error}") from error
+        if fetched.status != 200:
+            raise WatchSourceError(f"{self.name}: HTTP {fetched.status} for {url}")
+        table = BeautifulSoup(fetched.html, "html.parser").select_one("table")
+        rows: list[Tag] = list(table.select("tbody tr")) if table is not None else []
+        if not rows:
+            raise WatchSourceError(f"{self.name}: no rows in {url}; did the markup change?")
+        return rows
+
+
+def parse_consulta_row(row: Tag) -> WatchItem | None:
+    """A row of the consultations table as a draft item, or None without a title link."""
+    link = row.select_one("td.views-field-title a[href]")
+    if link is None:
+        return None
+    title = " ".join(link.get_text(" ").split())
+    published = _iso_date(_text(row.select_one("td.views-field-field-fecha-de-publicacion")))
+    closes = _text(row.select_one("td.views-field-field-fecha-de-despublicacion"))
+    topic = _text(row.select_one("td.views-field-field-cp-tematica"))
+    return WatchItem(
+        source=CONSULTAS_SOURCE,
+        external_id=str(link["href"]),
+        kind=ItemKind.DRAFT,
+        title=title[:300],
+        url=urljoin(CONSULTAS_URL, str(link["href"])),
+        issued_on=published,
+        entity=topic or None,
+        excerpt=excerpt(
+            [f"Proyecto normativo en consulta pública: {title}", f"Comentarios hasta {closes}."]
+        ),
+    )
+
+
+def _iso_date(text: str) -> date | None:
+    try:
+        return date.fromisoformat(text.strip())
+    except ValueError:
+        return None

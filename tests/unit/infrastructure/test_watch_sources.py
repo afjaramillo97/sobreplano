@@ -14,7 +14,10 @@ from sobreplano.domain.watch import ItemKind, WatchMode, WatchRequest, watch_key
 from sobreplano.infrastructure.regulations.corpus_files import load_corpus
 from sobreplano.infrastructure.watch.check import CheckSource, corpus_norm_ids
 from sobreplano.infrastructure.watch.croma import CromaClient, CromaSource, funcion_publica_id
-from sobreplano.infrastructure.watch.minvivienda import MinViviendaNormativaSource
+from sobreplano.infrastructure.watch.minvivienda import (
+    MinViviendaConsultasSource,
+    MinViviendaNormativaSource,
+)
 from sobreplano.infrastructure.watch.pages import PageWatchSource, WatchedPage, main_text
 from sobreplano.infrastructure.watch.tavily import TavilyClient, TavilySource, allowed_host
 
@@ -373,3 +376,22 @@ def test_check_reports_documents_due_for_review() -> None:
 def test_corpus_norm_ids() -> None:
     pairs = corpus_norm_ids(load_corpus(CORPUS))
     assert all(norm_id.isdigit() for _, norm_id in pairs)
+
+
+# --- MinVivienda consultations ---------------------------------------------------------------
+
+
+def test_consultations_are_drafts_dated_by_publication() -> None:
+    html = (FIXTURES / "minvivienda-consultas.html").read_text(encoding="utf-8")
+    fetcher = FakeFetcher({"https://www.minvivienda.gov.co/participa/consulta-ciudadana": html})
+    source = MinViviendaConsultasSource(fetcher)
+    backtest = source.collect(_request(since=date(2025, 12, 1), until=date(2026, 8, 31)))
+    [draft] = backtest.items
+    assert draft.kind is ItemKind.DRAFT
+    assert draft.issued_on == date(2026, 1, 10)
+    assert draft.entity == "Viceministerio de Vivienda"
+    assert draft.url.endswith("/consultas-publicas/tope-vis")
+    assert "Comentarios hasta 2026-01-25." in draft.excerpt
+    assert fetcher.asked == ["https://www.minvivienda.gov.co/participa/consulta-ciudadana"]
+    weekly = source.collect(_request(since=date(2026, 11, 16)))
+    assert [item.issued_on for item in weekly.items] == [date(2026, 11, 20)]

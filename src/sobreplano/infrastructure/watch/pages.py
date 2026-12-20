@@ -1,5 +1,5 @@
 """Fixed pages the corpus watch fingerprints (SPEC 15c): a caja, the FNA and MinVivienda's
-consultations and press room.
+press room. Its consultations are rows with dates, read by MinViviendaConsultasSource.
 
 Each page is one source, so one that fails does not hide the others and its failures are
 counted on their own. The main text is taken with the page's selector, normalized without its
@@ -64,12 +64,6 @@ WATCHED_PAGES = (
         title="FNA, crédito hipotecario",
         url="https://www.fna.gov.co/personas/vivienda/credito-hipotecario",
         selector="#main-content",
-    ),
-    WatchedPage(
-        slug="minvivienda-consultas",
-        title="MinVivienda, proyectos normativos en consulta pública",
-        url="https://www.minvivienda.gov.co/participa/consulta-ciudadana",
-        selector=".region-content table tr",
     ),
     WatchedPage(
         slug="minvivienda-prensa",

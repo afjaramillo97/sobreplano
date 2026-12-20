@@ -1,0 +1,269 @@
+"""Unit tests for running the corpus watch: dedup, noise, failures, dry runs and actions."""
+
+from collections.abc import Sequence
+from datetime import date
+from decimal import Decimal
+
+from sobreplano.application.watch_regulations import (
+    MAX_CLASSIFIED_PER_RUN,
+    RegulationWatch,
+    WatchRun,
+)
+from sobreplano.domain.advisor import LlmCall
+from sobreplano.domain.errors import ClassificationError, WatchSourceError
+from sobreplano.domain.watch import (
+    Candidate,
+    ChangeKind,
+    Classification,
+    CorpusEntry,
+    ItemKind,
+    Relevance,
+    SourceResult,
+    WatchItem,
+    WatchMode,
+    WatchRequest,
+)
+from sobreplano.domain.watch_state import RunState
+
+TODAY = date(2026, 12, 21)
+WEEKLY = frozenset({WatchMode.WEEKLY})
+
+
+def _decree(number: str, source: str = "minvivienda", title: str | None = None) -> WatchItem:
+    return WatchItem(
+        source=source,
+        external_id=f"{source}-{number}",
+        kind=ItemKind.DECREE,
+        title=title or f"Decreto {number} de 2026",
+        url="https://www.minvivienda.gov.co/normativa",
+        number=number,
+        issued_on=date(2026, 12, 18),
+    )
+
+
+NOISE = WatchItem(
+    source="minvivienda",
+    external_id="r1",
+    kind=ItemKind.RESOLUTION,
+    title="Resolución 1057 - 2026",
+    url="https://www.minvivienda.gov.co/normativa",
+    number="1057",
+    issued_on=date(2026, 12, 18),
+    excerpt="Por la cual se asignan ciento siete (107) subsidios familiares de vivienda",
+)
+
+
+class FakeSource:
+    def __init__(
+        self,
+        name: str,
+        items: Sequence[WatchItem] = (),
+        error: str | None = None,
+        modes: frozenset[WatchMode] = WEEKLY,
+    ) -> None:
+        self.name = name
+        self.items = list(items)
+        self.error = error
+        self.modes = modes
+        self.requests: list[WatchRequest] = []
+
+    def runs_in(self, modes: frozenset[WatchMode]) -> bool:
+        return bool(modes & self.modes)
+
+    def collect(self, request: WatchRequest) -> SourceResult:
+        self.requests.append(request)
+        if self.error:
+            raise WatchSourceError(self.error)
+        return SourceResult(items=self.items, known={"k": "v"}, credits=1)
+
+
+class FakeClassifier:
+    model = "fake:model"
+
+    def __init__(self, no: set[str] | None = None, failing: set[str] | None = None) -> None:
+        self.no = no or set()
+        self.failing = failing or set()
+        self.seen: list[str] = []
+
+    def classify(self, item: WatchItem, corpus: Sequence[CorpusEntry]) -> Classification:
+        self.seen.append(item.title)
+        if item.title in self.failing:
+            raise ClassificationError("cut off")
+        relevant = Relevance.NO if item.title in self.no else Relevance.YES
+        call = LlmCall("fake:model", 10, 5, Decimal("0.001"), "v1")
+        return Classification(relevant, ("new",), ChangeKind.NEW_NORM, "resumen", 0.8, call)
+
+
+class FakeActions:
+    def __init__(self, known: set[str] | None = None) -> None:
+        self.known = known or set()
+        self.issues: list[Candidate] = []
+        self.down: list[tuple[str, str]] = []
+
+    def known_keys(self) -> set[str]:
+        return set(self.known)
+
+    def open_issue(self, candidate: Candidate) -> str:
+        self.issues.append(candidate)
+        return f"https://github.com/x/y/issues/{len(self.issues)}"
+
+    def source_down(self, source: str, reason: str) -> str:
+        self.down.append((source, reason))
+        return "https://github.com/x/y/issues/99"
+
+
+def _watch(
+    sources: Sequence[FakeSource],
+    classifier: FakeClassifier | None = None,
+    actions: FakeActions | None = None,
+) -> tuple[RegulationWatch, FakeClassifier, FakeActions]:
+    classifier = classifier or FakeClassifier()
+    actions = actions or FakeActions()
+    return RegulationWatch(sources, classifier, [], actions), classifier, actions
+
+
+def test_one_issue_per_norm_even_if_two_sources_find_it() -> None:
+    sources = [
+        FakeSource("minvivienda", [_decree("0159")]),
+        FakeSource("croma", [_decree("159", source="croma")]),
+    ]
+    watch, classifier, actions = _watch(sources)
+    state = RunState()
+    report = watch.run(WatchRun(WEEKLY, TODAY), state)
+    assert len(actions.issues) == 1
+    assert actions.issues[0].sources == ("minvivienda", "croma")
+    assert classifier.seen == ["Decreto 0159 de 2026"]
+    assert report.collected == 2
+    assert state.seen == {"decreto-159-2026": TODAY}
+    assert report.cost_usd == Decimal("0.001")
+
+
+def test_noise_is_dropped_before_the_model() -> None:
+    watch, classifier, actions = _watch([FakeSource("minvivienda", [NOISE])])
+    report = watch.run(WatchRun(WEEKLY, TODAY), RunState())
+    assert report.noise == 1
+    assert classifier.seen == []
+    assert actions.issues == []
+
+
+def test_a_second_run_does_not_repeat_issues() -> None:
+    watch, _, actions = _watch([FakeSource("minvivienda", [_decree("0001")])])
+    state = RunState()
+    watch.run(WatchRun(WEEKLY, TODAY), state)
+    report = watch.run(WatchRun(WEEKLY, date(2026, 12, 28)), state)
+    assert len(actions.issues) == 1
+    assert report.already_seen == 1
+
+
+def test_keys_of_existing_issues_are_not_repeated() -> None:
+    actions = FakeActions(known={"decreto-1-2026"})
+    watch, classifier, _ = _watch([FakeSource("minvivienda", [_decree("0001")])], actions=actions)
+    watch.run(WatchRun(WEEKLY, TODAY), RunState())
+    assert classifier.seen == []
+    assert actions.issues == []
+
+
+def test_irrelevant_items_are_remembered_but_open_nothing() -> None:
+    item = _decree("0002", title="Decreto de agua")
+    watch, _, actions = _watch(
+        [FakeSource("minvivienda", [item])], FakeClassifier(no={"Decreto de agua"})
+    )
+    state = RunState()
+    report = watch.run(WatchRun(WEEKLY, TODAY), state)
+    assert actions.issues == []
+    assert report.candidates == []
+    assert "decreto-2-2026" in state.seen
+
+
+def test_a_failed_classification_still_opens_an_issue() -> None:
+    item = _decree("0003", title="Decreto difícil")
+    watch, _, actions = _watch(
+        [FakeSource("minvivienda", [item])], FakeClassifier(failing={"Decreto difícil"})
+    )
+    watch.run(WatchRun(WEEKLY, TODAY), RunState())
+    [issue] = actions.issues
+    assert issue.classification is None
+    assert issue.error == "cut off"
+
+
+def test_a_failing_source_does_not_stop_the_run_and_alerts_on_the_third_failure() -> None:
+    broken = FakeSource("page:fna", error="HTTP 503")
+    watch, _, actions = _watch([broken, FakeSource("minvivienda", [_decree("0004")])])
+    state = RunState()
+    for week in range(4):
+        report = watch.run(WatchRun(WEEKLY, date(2026, 12, 7 + 7 * week)), state)
+        assert report.failed_sources == ["page:fna"]
+    assert actions.down == [("page:fna", "HTTP 503")]  # once, on the third failure
+    assert state.sources["page:fna"].failures == 4
+    assert len(actions.issues) == 1
+
+
+def test_a_list_that_goes_quiet_raises_an_alert() -> None:
+    source = FakeSource("minvivienda", [_decree("0005")])
+    watch, _, actions = _watch([source])
+    state = RunState()
+    watch.run(WatchRun(WEEKLY, date(2026, 11, 30)), state)
+    source.items = []
+    for week in range(3):
+        watch.run(WatchRun(WEEKLY, date(2026, 12, 7 + 7 * week)), state)
+    assert actions.down == [
+        ("minvivienda", "tres corridas seguidas sin elementos: ¿cambió su HTML?")
+    ]
+
+
+def test_since_is_the_day_after_the_last_good_run() -> None:
+    source = FakeSource("minvivienda")
+    watch, _, _ = _watch([source])
+    state = RunState()
+    watch.run(WatchRun(WEEKLY, date(2026, 12, 14)), state)
+    watch.run(WatchRun(WEEKLY, TODAY), state)
+    assert source.requests[0].since == date(2026, 12, 7)  # a week back the first time
+    assert source.requests[1].since == date(2026, 12, 15)
+    assert source.requests[1].known == {"k": "v"}
+
+
+def test_a_dry_run_acts_on_nothing_and_keeps_no_state() -> None:
+    watch, _, actions = _watch(
+        [FakeSource("minvivienda", [_decree("0006")]), FakeSource("x", error="boom")]
+    )
+    state = RunState()
+    report = watch.run(WatchRun(WEEKLY, TODAY, dry_run=True), state)
+    assert len(report.candidates) == 1
+    assert actions.issues == []
+    assert actions.down == []
+    assert state.seen == {}
+    assert state.sources["minvivienda"].last_success is None
+
+
+def test_a_backtest_passes_its_dates_to_the_sources() -> None:
+    source = FakeSource("minvivienda")
+    watch, _, _ = _watch([source])
+    run = WatchRun(WEEKLY, TODAY, dry_run=True, since=date(2025, 12, 1), until=date(2026, 8, 31))
+    watch.run(run, RunState())
+    assert source.requests[0].since == date(2025, 12, 1)
+    assert source.requests[0].until == date(2026, 8, 31)
+
+
+def test_sources_outside_the_modes_do_not_run() -> None:
+    weekly_only = FakeSource("minvivienda", [_decree("0007")])
+    watch, _, _ = _watch([weekly_only])
+    watch.run(WatchRun(frozenset({WatchMode.DAILY}), TODAY), RunState())
+    assert weekly_only.requests == []
+
+
+def test_classifications_are_capped_per_run() -> None:
+    items = [_decree(str(n)) for n in range(1, MAX_CLASSIFIED_PER_RUN + 6)]
+    watch, _, _ = _watch([FakeSource("minvivienda", items)])
+    state = RunState()
+    report = watch.run(WatchRun(WEEKLY, TODAY), state)
+    assert report.classified == MAX_CLASSIFIED_PER_RUN
+    assert report.deferred == 5
+    assert len(state.seen) == MAX_CLASSIFIED_PER_RUN  # the rest wait for the next run
+
+
+def test_the_report_is_plain_json() -> None:
+    watch, _, _ = _watch([FakeSource("minvivienda", [_decree("0008")])])
+    data = watch.run(WatchRun(WEEKLY, TODAY), RunState()).to_json()
+    assert data["counts"]["candidates"] == 1
+    assert data["candidates"][0]["key"] == "decreto-8-2026"
+    assert data["sources"][0]["credits"] == 1

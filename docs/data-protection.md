@@ -44,8 +44,21 @@ updated. A change of country, retention or purpose needs a new version of the te
 which asks for the permission again (`legal/README.md`, rule 6). In the code the model stays
 behind its setting, as today.
 
-**Contracts to keep on file** (art. 25): OpenAI's DPA (part of its Services Agreement, checked
-2026-12-20); still to check and note here: AWS, Supabase, Cloudflare and Langfuse.
+**Contracts to keep on file** (art. 25), read on 2026-12-20. Keep a PDF of each version with the
+date it was read; check them again before each policy version.
+
+| Processor | Contract | How it binds | Processor, security, confidentiality | Gap |
+| --- | --- | --- | --- | --- |
+| OpenAI | [Data Processing Addendum](https://openai.com/policies/data-processing-addendum/), in force since 2026-01-01 | "Supplements and is incorporated into" the OpenAI Services Agreement; accepted by using the Services | Yes | None |
+| Amazon Web Services | [AWS DPA](https://d1.awsstatic.com/legal/aws-dpa/aws-dpa.pdf) | "Supplements the AWS Customer Agreement" accepted with the account | Yes ("AWS will act as processor"; personnel bound to confidentiality; Security Standards) | None |
+| Supabase | [Supabase DPA](https://supabase.com/legal/dpa) | "Forms part of" the Terms of Service; accepting them has the effect of signing | Yes (s. 2, 5, 8) | None |
+| Cloudflare | [Customer DPA v6.4](https://www.cloudflare.com/cloudflare-customer-dpa/) | Incorporated by reference in the [Self-Serve Subscription Agreement](https://www.cloudflare.com/terms/), s. 6.1, **but only for personal data of European data subjects or under the CCPA** | Yes (cl. 3.1(c) and (d)) | Whether it covers Colombian data is for the lawyer (question 9). Cloudflare sees IPs and the routed email |
+| Langfuse | [ClickHouse DPA](https://clickhouse.com/legal/agreements/data-processing-addendum), which names Langfuse Cloud (s. 6.1) | Not shown to be automatic: the general terms mention a DPA only "if executed between the parties" | Yes (s. 5.1) | Production does not trace, so Langfuse only gets eval traces with synthetic questions. Request and sign the DPA before production gets `LANGFUSE_*` |
+
+**SES and the rights channel** (2026-12-20): the domain identity is verified with Easy DKIM
+(`SUCCESS`), the three CNAMEs are in Cloudflare as DNS only, and `datos@` forwards through Email
+Routing. Still to do by the owner: the SMTP key, "Send mail as" and leaving the SES sandbox
+(docs/deploy.md, "The rights channel datos@").
 
 ## Facts the texts rely on
 

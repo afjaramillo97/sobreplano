@@ -269,3 +269,29 @@ Raised in the production check of SPEC 14's adjustments (2026-12-09, after PR #5
 - Options for a later spec: a WordPress size (`-768x…`, `-1024x…`) that the developer publishes on
   the same page for that image, if one appears (on 2026-12-08 they covered about 5 % of the
   gallery); or the "Vitrina" license, which would allow resized copies.
+
+## Corpus watch: "corrige un error formal" resolutions
+
+Raised in the backtest of SPEC 15c (2026-12-20).
+
+- Of the 51 candidates of nine months, most were Fonvivienda resolutions whose epígrafe does not
+  say what they touch: "corrige un error formal en la Resolución …", "modifica parcialmente la
+  Resolución …", "continúa los procesos de postulación …". The model marks them `unsure`, so they
+  become issues.
+- They stay: "in doubt, not noise" (SPEC 15c), and the rate (4.1 per 100 items) is within the
+  bar. If closing them becomes a chore, options:
+  - add "corrige un error formal" to `is_noise` after reading a sample of the PDFs;
+  - or let the classifier read the first page of the PDF of an `unsure` resolution.
+
+## Corpus watch: sources that could replace a fallback
+
+Raised in step 1 of SPEC 15c (2026-12-20).
+
+- **Croma.** It is up to date, but Función Pública has almost none of MinVivienda's decrees (one
+  from 2025 on) and neither wage decree of 2026. If Croma adds the Diario Oficial or SUIN, its
+  search could replace MinVivienda's list as the main source of decrees.
+- **Comfama.** It answers bots with a Radware challenge, so it is watched through Tavily only. An
+  RSS feed or an API of its subsidy page would let it be a fixed page like Comfenalco's.
+- **Credits in the report.** The wage check's Tavily searches are not counted in the report's
+  credits (the Tavily source's are).
+

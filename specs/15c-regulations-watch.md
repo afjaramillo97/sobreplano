@@ -102,7 +102,7 @@ Un commit por paso, en inglés.
 3. **Fuentes.** `infrastructure/watch/`:
    - `CromaSource`: decretos, resoluciones y circulares desde la última corrida (`issued_from`), de las entidades del corpus (Ministerio de Vivienda, Ministerio del Trabajo, Presidencia, Fonvivienda), y las `amendments[]` de cada documento del manifiesto en la corrida mensual;
    - `MinViviendaNormativaSource`: las páginas de la lista de normativa hasta la fecha de la última corrida (mismo `SobreplanoBot/0.1`, `robots.txt` y 2 s entre peticiones que la ingesta);
-   - `PageWatchSource`: las páginas fijas del paso 1; un cambio de huella es un elemento con el diff del texto (máx. 2.000 caracteres);
+   - `PageWatchSource`: las páginas fijas del paso 1; un cambio de huella es un elemento con el diff del texto (máx. 2.000 caracteres); _(la de consultas públicas pasó a leerse por filas en el paso 5)_
    - `TavilySource`: 4 búsquedas básicas por semana (`topic: news`, últimos 7 días): "Mi Casa Milagro", "subsidio de vivienda caja de compensación Antioquia", "decreto vivienda de interés social", "salario mínimo decreto"; solo resultados de dominios `.gov.co` y de las cajas pasan como elementos; el resto se descarta;
    - `CheckSource`: `ingest_regulations --check` como biblioteca: huellas cambiadas y `review_by` vencidos.
    - Una fuente que falla no tumba la corrida: queda en el reporte y en el estado; **tres fallas seguidas abren un issue** "fuente caída".
@@ -117,6 +117,7 @@ Un commit por paso, en inglés.
    - junta, filtra, deduplica contra el estado y contra los issues abiertos o cerrados con el marcador `<!-- watch-key: … -->`, clasifica y ejecuta las acciones;
    - escribe un reporte JSON (fuentes, conteos, candidatos, costo) en el resumen del job;
    - `--since` permite el **backtest**: corrido en seco sobre el 1 de diciembre de 2025 al 28 de febrero de 2026, debe proponer el Decreto 1469 de 2025, el proyecto del tope VIS (9 de enero de 2026), la Circular 0005 de 2026 y el Decreto 0159 de 2026, y nada de ruido por encima de la meta del paso 4.
+     _Enmienda del 20 dic: la Circular 0005 de 2026 es del 25 de agosto de 2026, fuera del rango; Andrés amplió el backtest al 31 de agosto de 2026. La tabla de consultas de MinVivienda se lee por filas con su fecha de publicación (no como página fija), así el backtest ve los proyectos pasados; las páginas fijas y `--check` no corren en un backtest (no tienen pasado). `--max-classified` sube el tope de llamadas al modelo de una corrida._
    - Commit `feat:`.
 6. **Acciones.**
    - **Issue por candidato**, con la etiqueta `corpus-watch`: título "Normas: {tipo} {número} de {año} — {entidad}", enlace oficial, fecha, resumen del LLM, documentos del corpus que toca, qué hacer (los pasos de `docs/regulations.md` que aplican) y el marcador. Uno por norma, aunque varias fuentes la encuentren.
@@ -132,7 +133,7 @@ Un commit por paso, en inglés.
    - Commit `ci:`.
 8. **Ingesta tras el merge.**
    - `Dockerfile.api`: el target de mantenimiento copia `corpus/` (y `legal/` no); `deploy-api` también se dispara con cambios en `corpus/**`.
-   - `maintenance_handler`: el evento `{"task": "ingest_regulations", "apply": false|true}` corre la ingesta y devuelve el plan; sin `task`, sigue haciendo las limpiezas diarias. La Lambda de mantenimiento recibe `OPENAI_API_KEY` por SSM (para los embeddings de `--apply`) y su timeout sube a 900 s solo si la corrida en seco lo necesita (medirlo).
+   - `maintenance_handler`: el evento `{"task": "ingest_regulations", "apply": false|true}` corre la ingesta y devuelve el plan; sin `task`, sigue haciendo las limpiezas diarias. La Lambda de mantenimiento recibe `OPENAI_API_KEY` por SSM (para los embeddings de `--apply`) y su timeout sube a 900 s solo si la corrida en seco lo necesita (medirlo). _(Medido el 20 dic: 59 s en la imagen; el timeout se queda en 300 s.)_
    - Terraform: el rol de despliegue de GitHub puede invocar solo la Lambda de mantenimiento. **`terraform apply` con el OK de Andrés.**
    - `.github/workflows/regulations-ingest.yml`: con `workflow_run` de `deploy-api` exitoso en `main` y cambios en `corpus/**`, invoca la corrida en seco y pone el plan en el resumen; espera la aprobación del environment `corpus` (revisor requerido: Andrés); invoca `--apply`; dispara `deploy-web` para que `/normas/` y los enlaces del asesor se actualicen.
    - Tests del handler con el evento nuevo y el viejo.

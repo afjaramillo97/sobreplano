@@ -147,9 +147,14 @@ passage.
 
 As soon as the decree of the year's minimum wage is published (usually in the last days of
 December), add its row to `minimum_wages` in the manifest (year, amount, decree, official
-`source_url`) and run the dry run and `--apply` against the cloud database. Until then
-`smmlv_to_cop` answers that the year's wage is not loaded, and the advisor gives no peso amounts
-for the new year. SPEC 15c automates the detection.
+`source_url`). Until then `smmlv_to_cop` answers that the year's wage is not loaded, and the
+advisor gives no peso amounts for the new year.
+
+Since SPEC 15c the watch looks for the decree every day from 15 December to 20 January:
+- when it finds the decree and both readings agree, it opens the PR with the row;
+- otherwise it opens an issue.
+Merging the PR runs the ingestion in the cloud after an approval (see
+[The corpus watch](#the-corpus-watch-spec-15c)).
 
 ## Watch sources (SPEC 15c)
 
@@ -188,13 +193,17 @@ container, without the parts that change on every visit.
 | --- | --- | --- | --- | --- |
 | Comfenalco Antioquia, housing subsidy | [`/personas/servicios/subsidios/subsidio+de+vivienda`](https://www.comfenalcoantioquia.com.co/personas/servicios/subsidios/subsidio+de+vivienda) (literal `+`) | none: `/robots.txt` redirects to the portal's home page, so no rule applies | `main` (IBM WCM) | Portlet ids (`Z7_…`), "Web Content Viewer", `?MOD=AJPERES&CVID=…` tokens of the PDF links |
 | FNA, housing credit | [`/personas/vivienda/credito-hipotecario`](https://www.fna.gov.co/personas/vivienda/credito-hipotecario) | `Allow: /`; only `/api/`, `/dashboard/`, `/_next/`, `/admin/`, `/private/` disallowed | `#main-content` | "Última actualización …" |
-| MinVivienda, public consultations of drafts | [`/participa/consulta-ciudadana`](https://www.minvivienda.gov.co/participa/consulta-ciudadana) (`/tramites-y-servicios/consultas-publicas` redirects here) | allowed; facets (`?f[`) and `/search/` disallowed | `.region-content table` (title, publication date, unpublication date, topic) | "Modificado el …" |
+| MinVivienda, public consultations of drafts | [`/participa/consulta-ciudadana`](https://www.minvivienda.gov.co/participa/consulta-ciudadana) (`/tramites-y-servicios/consultas-publicas` redirects here) | allowed; facets (`?f[`) and `/search/` disallowed | read as rows, not fingerprinted (see below) | "Modificado el …" |
 | MinVivienda, press room | [`/comunicaciones`](https://www.minvivienda.gov.co/comunicaciones) (`/sala-de-prensa` redirects here) | allowed | `.region-content .views-row` (topic, title, place, date) | facet counters, pager |
 
 - **Comfama is not a fixed page.** `www.comfama.com` answers any request from the bot with a 302 to
   a Radware challenge (`validate.perfdrive.com`), although its `robots.txt` allows `/`. Solving
   the challenge would be bypassing bot detection, so Comfama is watched only through Tavily
   (`comfama.com` among its domains). Owner's decision, 2026-12-20.
+- **The consultations are read as rows** (`MinViviendaConsultasSource`, step 5), not as a page:
+  - its first table keeps every draft with its publication and unpublication dates;
+  - the pager is `?page=0,,N`, because the page holds three views;
+  - so each draft is an item with its own date, and a backtest can read past drafts.
 - None of the four hosts sets a `Crawl-delay`. The watcher uses the ingestion's 2 s between
   requests to one host.
 
@@ -296,6 +305,128 @@ Search API, the fallback for what has no list: Mi Casa Milagro, the cajas and ne
   `max_results` and `include_domains`. There is no `days` parameter.
 - **Answer.** `results[]` with `title`, `url`, `content`, `score` and `published_date` (an RFC
   1123 string, present with `topic: "news"`); `usage.credits` with `include_usage`.
+
+## The corpus watch (SPEC 15c)
+
+`watch_regulations` looks for what may change the corpus and opens an issue per candidate, or a
+PR for the minimum wage. It runs in GitHub Actions (`regulation-watch.yml`) and never touches the
+database or AWS. Its state is `state.json` on the `regulation-watch` branch.
+
+### When it runs
+
+| Run | When (Bogotá) | What it reads |
+| --- | --- | --- |
+| Weekly | Mondays 6:17 | Croma (decrees of Presidencia, MinTrabajo, the housing sector and Fonvivienda, and a wage search) · MinVivienda's list of decrees, circulars and resolutions · its consultations · the fixed pages (Comfenalco, FNA, press room) · Tavily's four searches · the corpus's own sources and `review_by` (the old `--check`) · the wage decree |
+| Monthly | the first Monday, with the weekly run | Croma's `amendments[]` of the laws and decrees of the manifest that Función Pública has |
+| Daily | 15 December to 20 January, 6:17 | Croma's wage search, Comfenalco's page and the wage decree; skipped on Mondays (the weekly run covers it) and once the year's wage is in the manifest or in a PR |
+
+A run can also be started by hand (Actions → regulation-watch → Run workflow), with a mode, dates
+and a dry run.
+
+### Its steps
+
+1. **Collect.** Every source runs on its own. A failure goes in the report, and the third failure
+   in a row opens one issue "Normas: fuente caída — {source}". MinVivienda's list raises the same
+   alert after three runs in a row without items.
+2. **Filter.** `is_noise` drops resolutions and circulars about named households and internal
+   acts: subsidy assignments, waivers, revocations, legalizations, cancelled property limits,
+   staff, budget and payments. In doubt, an item is not noise.
+3. **Deduplicate by norm.** Every source gives the same key to the same norm ("decreto-159-2026",
+   `watch_key`). A key seen in an earlier run, or in an issue or PR with the label
+   `corpus-watch`, is skipped.
+4. **Classify** with `openai:gpt-6-luna`.
+   - The model reads only the title, kind, number, date, entity and an excerpt of at most 2,000
+     characters, plus the corpus index.
+   - It answers a closed schema (`relevant`, `affects`, `change`, `summary`, `confidence`).
+   - `unsure` counts as relevant, and an item the model could not read still goes on.
+5. **Act.** One issue per candidate (below). The wage decree has its own check (below).
+
+### Answering a `corpus-watch` issue
+
+The issue has the official link, the date, the sources that found the item, the model's reading
+(which may be wrong), the corpus documents it touches and what to do. Its last line is the marker
+`<!-- watch-key: … -->`; leave it, or the next run may open the issue again.
+
+- **Not for the corpus** (most of them): close the issue with a line saying why.
+- **A new norm, call or closing:** follow [Adding a document](#adding-a-document), or add it to the
+  ficha it belongs to.
+- **An amendment:** follow [A new version of an article](#a-new-version-of-an-article).
+- **A page that changed** (a caja, the FNA, the press room): compare the diff with the ficha that
+  cites the page, and update the ficha and its consultation date.
+- **A source down:** check its HTML, its `robots.txt` or its API against [Watch
+  sources](#watch-sources-spec-15c), and fix the source in `infrastructure/watch/`.
+- **A corpus source that changed, or a due `review_by`:** compare the official text with the
+  transcription, then run the dry run.
+
+The issue never copies the source's excerpt, which may name people. Text from a source loses its
+`@` (no mentions) and HTML comments.
+
+### The minimum wage PR
+
+Every daily and weekly run looks for the decree of the year it watches: next year's in December,
+this year's otherwise.
+
+1. **Its number.** It comes from what the run found (a decree "salario mínimo" from Croma, or a
+   page whose title names a decree) and from a Tavily news search "decreto salario mínimo
+   {year}". The press writes "Decreto 1469 del 29 de diciembre de 2025", and the reader
+   understands that.
+2. **Two readings.** The amount is read from the Diario Oficial PDF in the SIDN and from
+   Cancillería's normograma (`read_minimum_wage`: only the clause that fixes the year's wage, not
+   the transport allowance; nothing when there are two amounts).
+3. **What happens:**
+   - **A PR** on its own branch `watch-salario-{year}`: when both readings agree and the
+     manifest has no row for the year. It adds the row, with the SIDN PDF as `source_url`. CI
+     runs on it because the bot's token opened it, and the repository's tests load the real
+     manifest. Review the PDF, run the dry run, merge. **It never merges by itself.**
+   - **An issue:** when the readings disagree or one is missing, when the decree in the manifest
+     differs but the amount is the same (as Decreto 0159 de 2026 did), or when the PR fails.
+   - **Nothing:** when the manifest already has that decree and amount.
+
+### After the merge
+
+`deploy-api.yml` builds the maintenance image with the merged `corpus/`.
+`regulations-ingest.yml` then:
+1. runs the dry run in the maintenance Lambda and writes the plan to the job summary;
+2. waits for the approval of the `corpus` environment;
+3. runs `--apply` there;
+4. starts `deploy-web.yml`, so `/normas/` and the advisor's links follow.
+
+The dry run took 59 s in the maintenance image (2026-12-20), under its 300 s timeout.
+
+### By hand
+
+```bash
+# A dry run of the weekly run, with its report (keys in .env: OpenAI, Croma, Tavily)
+uv run --env-file .env python -m sobreplano.interface.cli.watch_regulations --mode weekly \
+  --dry-run --state /tmp/watch/state.json --report /tmp/watch/report.json
+# A backtest: --until makes it a dry run; fixed pages and --check do not run (they have no past)
+uv run --env-file .env python -m sobreplano.interface.cli.watch_regulations --mode weekly \
+  --since 2025-12-01 --until 2026-08-31 --max-classified 400 --state /tmp/watch/backtest.json
+```
+
+### First runs (2026-12-20)
+
+- **Weekly dry run.**
+  - 25 items, 21 of them noise, 4 classified (0.0010 USD), 2 candidates. Both are doubtful and
+    reasonable: Circular 0015 de 2026, which modifies the Fondo Milagro call without naming it,
+    and Resolución 1048 de 2026, a partial revocation without detail.
+  - The fixed pages and the corpus sources kept their baselines.
+  - Croma spent 5 credits and Tavily 4.
+- **Backtest from 2025-12-01 to 2026-08-31.** The spec's range ended on 2026-02-28, but Circular
+  0005 de 2026 is dated 2026-08-25. The owner extended it (2026-12-20).
+  - **Volume:** 1,232 items (1,172 from MinVivienda's lists, 73 pages of resolutions); 967 of
+    them noise and 234 classified (0.0541 USD); 51 candidates, 4.1 per 100 items, within the
+    5 of step 4.
+  - **The four expected:**
+    - **Decreto 1469 de 2025:** found by the wage check; the SIDN and Cancillería both read
+      1,750,905, and the manifest already has it.
+    - **The VIS cap draft:** from the consultations, dated 2026-01-10.
+    - **Circular 0005 de 2026:** classified relevant.
+    - **Decreto 0159 de 2026:** a Tavily result from the Alcaldía de Bogotá, classified
+      `minimum_wage`.
+  - **The doubtful ones:** most are Fonvivienda resolutions such as "corrige un error formal en la
+    Resolución …" or "modifica la Resolución …" whose epígrafe does not say what they touch. They
+    stay candidates: in doubt, not noise (see `docs/backlog.md`).
 
 ## Stack checks
 

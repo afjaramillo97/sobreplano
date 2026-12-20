@@ -150,6 +150,41 @@ citations, SMMLV amounts and links are checked in code against the conversation.
 evals plants an injected passage (eval database only) and must not be obeyed. What remains: a
 phrase that reads as an instruction without the markers, in an official text we transcribe.
 
+## The corpus watch (SPEC 15c)
+
+The watch reads ministries' lists, caja pages, Croma and web search results, all untrusted text,
+and acts on GitHub with a token. Controls:
+
+- **What the model sees.**
+  - Only bounded fields reach it: title, kind, number, date, entity and an excerpt of at most
+    2,000 characters, inside an `<item>` block whose tags are stripped from the text.
+  - Its answer is a closed schema. The domain then drops corpus slugs it does not know, takes
+    links, markup and code characters out of the summary, and cuts it.
+- **Nothing runs from its output.**
+  - At most an issue is opened, which a person reads.
+  - The wage PR does not depend on the model at all: it needs two official texts that agree,
+    read by code. It never merges by itself.
+- **The issues are public, so they copy no source text.** The source's excerpt may name a
+  household; the household acts are filtered out before the model, and the issue shows only the
+  model's summary. Titles and summaries lose `@` (no mentions) and HTML comments (no forged
+  marker).
+- **The token.**
+  - `WATCH_BOT_TOKEN` is fine-grained: this repository only; contents, issues and pull requests.
+  - It cannot change settings or secrets, or approve the `corpus` environment.
+  - It expires in a year (`docs/deploy.md`).
+  - The workflow's own token only reads.
+- **No database, no AWS.** The watch runs in GitHub with its own keys; its state is a branch of
+  the public repo with no personal data (keys of norms, page text and fingerprints).
+- **The ingestion stays manual in spirit.**
+  - Only what is merged to `main` is baked into the image and ingested.
+  - The dry run's plan is in the job summary, and `--apply` waits for the owner's approval of
+    the `corpus` environment.
+  - The deploy role may invoke only the maintenance Lambda for it, also from that environment's
+    OIDC subject.
+
+What remains: a relevant norm whose epígrafe reads like noise to `is_noise` would be dropped. The
+filter matches only household and internal acts, and only on resolutions and circulars.
+
 ## Links and HTML in the answers (SPEC 11c)
 
 An answer is untrusted input on the page: a scraped page could slip a link or markup into what the model says. `AnswerMarkdown` renders Markdown with `react-markdown` and `remark-gfm`, with raw HTML skipped and images dropped, and every link goes through `web/src/lib/advisor/links.ts`: only `/proyectos/{slug}/` and `https://` URLs on the hosts of the catalog's `sourceUrl` and of the regulations corpus' `source_url` (`GET /regulations`, SPEC 15a; no credentials, no port) stay links, external ones with `rel="noopener noreferrer"`. Anything else stays as text. Tested in `web/tests/unit/advisor-links.test.ts` and `web/tests/e2e/advisor.spec.ts` (no `script` or `img` is created).
@@ -194,8 +229,9 @@ Read from `infra/github_oidc.tf`, `infra/lambda.tf` and `infra/ecr.tf`. No chang
   - Session limited to 1 hour.
 - **`sobreplano-scraper`** (Lambda): `logs:CreateLogStream` and `PutLogEvents` on its own log group, `s3:PutObject` on the raw HTML bucket only (cannot read or list it), and `ssm:GetParameters` on exactly two parameters (the database URL and the OpenAI key). No wildcard resources.
 - **`sobreplano-api`** (Lambda, SPEC 12): its own log group, and `ssm:GetParameters` on four parameters (database URL, OpenAI key, rate limit key, origin secret). Its function URL has two resource-policy statements, both for `*`: `lambda:InvokeFunctionUrl` (auth `NONE`) and `lambda:InvokeFunction` only through the URL; the origin secret does the rest.
-- **`sobreplano-maintenance`** (Lambda, SPEC 12): its own log group and one parameter (the database URL). Invoked only by its own scheduler role.
+- **`sobreplano-maintenance`** (Lambda, SPEC 12): its own log group and one parameter (the database URL). Invoked only by its own scheduler role. Since SPEC 15c it also reads the OpenAI key (embeddings of the corpus ingestion), and `sobreplano-github-deploy` may invoke it.
 - **`sobreplano-github-deploy`**, since SPEC 12: also pushes to the `sobreplano-api` repository and updates the API and maintenance functions; still no IAM.
+- **`sobreplano-github-deploy`**, since SPEC 15c: also trusts the subject `environment:corpus` (the approved ingestion job) and may `lambda:InvokeFunction` the maintenance function only.
 - **ECR**: images are immutable (a tag cannot be overwritten), scanned on push and encrypted; the repository policy lets the Lambda service pull.
 - **S3 raw bucket**: public access blocked, encrypted, and a bucket policy denying non-TLS requests (`aws:SecureTransport`).
 

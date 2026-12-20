@@ -161,6 +161,10 @@ class SubsidyProfile:
         )
 
 
+# The first words of the profile's system message: tracing masks the message by them.
+PROFILE_CONTEXT_HEADER = "Subsidy profile the person authorized for this conversation"
+
+
 def profile_context(profile: SubsidyProfile) -> str:
     """The profile as a system message for the advisor, built only from its codes.
 
@@ -170,8 +174,7 @@ def profile_context(profile: SubsidyProfile) -> str:
     income = profile.income_bracket
     caja = profile.caja
     return (
-        "Subsidy profile the person authorized for this conversation (household data, not a "
-        "question):\n"
+        f"{PROFILE_CONTEXT_HEADER} (household data, not a question):\n"
         f"- household monthly income bracket: {income.value} ({INCOME_BRACKET_LABELS[income]})\n"
         f"- caja de compensación: {caja.value} ({CAJA_LABELS[caja]})\n"
         "Use it only when the question needs it, and then say that the answer uses their "

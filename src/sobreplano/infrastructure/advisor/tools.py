@@ -18,12 +18,20 @@ from sobreplano.domain.finance import (
     smmlv_to_cop,
 )
 from sobreplano.domain.listings import ProjectFilters, ProjectSort, PublicationStatus
-from sobreplano.domain.ports import MinimumWageQuery, ProjectListingQuery, RegulationRetrieval
-from sobreplano.domain.regulations import RetrievedPassage, SearchMode
+from sobreplano.domain.ports import (
+    MinimumWageQuery,
+    ProjectListingQuery,
+    RegulationRetrieval,
+    SubsidyBracketQuery,
+)
+from sobreplano.domain.regulations import MinimumWage, RetrievedPassage, SearchMode
+from sobreplano.domain.subsidy import IncomeBracket, SubsidyBracket, locate_income
 from sobreplano.infrastructure.advisor.tool_schemas import (
     DEFAULT_SEARCH_LIMIT,
     AffordabilityOut,
     BestPricePerM2Out,
+    CajaSubsidyBracketArgs,
+    CajaSubsidyBracketOut,
     CompareProjectsArgs,
     CompareProjectsOut,
     ComparisonRowOut,
@@ -100,6 +108,15 @@ SMMLV_DESCRIPTION = (
     "(the current year by default), and return the decree that set that wage. Use it for "
     "every peso figure of a cap or a subsidy; never multiply yourself."
 )
+CAJA_BRACKET_DESCRIPTION = (
+    "Place a household's monthly income in the cajas de compensación subsidy table for new "
+    "housing, or describe a bracket of the user's subsidy profile by its code: the income "
+    "limits in SMMLV and in pesos, the maximum subsidy in SMMLV and in pesos, the maximum "
+    "share of the home's price, the minimum wage decree and the norm behind the table. Use "
+    "it every time an income must be placed in a bracket; never compare amounts yourself. It "
+    "gives a cap, not whether the household qualifies: the caja decides, and the caja "
+    "subsidy is only for its affiliates."
+)
 DOWN_PAYMENT_DESCRIPTION = (
     "Plan the down payment of an off-plan home: the monthly installment to pay until delivery "
     "and the amount left for the loan. The default down payment is 30 % of the price."
@@ -115,6 +132,9 @@ MAX_REGULATION_SEARCHES_PER_MESSAGE = 2
 REGULATION_LIMIT_RESULT = (
     '{"error": "regulation search limit for this message reached; answer with what you have"}'
 )
+BRACKETS_UNAVAILABLE_RESULT = (
+    '{"error": "the caja subsidy table has not been loaded; say you cannot check it"}'
+)
 REGULATION_UNAVAILABLE_RESULT = (
     '{"error": "the regulations search is unavailable right now; say you cannot check norms"}'
 )
@@ -126,6 +146,7 @@ class RegulationTools:
 
     retriever: RegulationRetrieval
     wages: MinimumWageQuery
+    brackets: SubsidyBracketQuery
     today: Callable[[], date]
     mode: SearchMode = SearchMode.HYBRID
     search: bool = True  # False drops search_regulations (the evals' fichas-in-context variant)
@@ -362,16 +383,84 @@ def _regulation_tools(regulations: RegulationTools) -> list[BaseTool]:
             )
         )
 
+    def caja_subsidy_bracket(
+        monthly_household_income_cop: int | None = None,
+        bracket: str | None = None,
+        year: int | None = None,
+    ) -> str:
+        wanted = year or regulations.today().year
+        wage = regulations.wages.get_wage(wanted)
+        if wage is None:
+            return (
+                f'{{"error": "the minimum wage of {wanted} has not been loaded; '
+                'do not use another year"}'
+            )
+        rows = regulations.brackets.brackets_on(regulations.today())
+        if not rows:
+            return (
+                '{"error": "the caja subsidy table has not been loaded; say you cannot check it"}'
+            )
+        if monthly_household_income_cop is not None:
+            located = locate_income(monthly_household_income_cop, wage.amount_cop, rows)
+            code = located.bracket if located is not None else IncomeBracket.OVER_4
+        else:
+            code = IncomeBracket(bracket)
+        return _json(_bracket_out(code, rows, wage, regulations))
+
     smmlv = _tool(smmlv_to_cop_tool, "smmlv_to_cop", SMMLV_DESCRIPTION, SmmlvToCopArgs)
+    caja = _tool(
+        caja_subsidy_bracket,
+        "caja_subsidy_bracket",
+        CAJA_BRACKET_DESCRIPTION,
+        CajaSubsidyBracketArgs,
+    )
     if not regulations.search:
-        return [smmlv]
+        return [smmlv, caja]
     search = _tool(
         search_regulations,
         "search_regulations",
         SEARCH_REGULATIONS_DESCRIPTION,
         SearchRegulationsArgs,
     )
-    return [search, smmlv]
+    return [search, smmlv, caja]
+
+
+def _bracket_out(
+    code: IncomeBracket,
+    rows: list[SubsidyBracket],
+    wage: MinimumWage,
+    regulations: RegulationTools,
+) -> CajaSubsidyBracketOut:
+    """The output for a bracket code; over_4 starts where the highest row ends."""
+    row = next((r for r in rows if r.bracket == code), None)
+    top = max(rows, key=lambda r: r.max_income_smmlv)
+    cited = row or top
+    document = regulations.brackets.get_document(cited.document_slug)
+    low = row.min_income_smmlv if row is not None else top.max_income_smmlv
+    high = row.max_income_smmlv if row is not None else None
+    subsidy = row.max_subsidy_smmlv if row is not None else None
+    return CajaSubsidyBracketOut(
+        bracket=code.value,
+        min_income_smmlv=float(low),
+        max_income_smmlv=None if high is None else float(high),
+        min_income_cop=_cop(low, wage),
+        max_income_cop=None if high is None else _cop(high, wage),
+        max_subsidy_smmlv=None if subsidy is None else float(subsidy),
+        max_subsidy_cop=None if subsidy is None else _cop(subsidy, wage),
+        max_price_share_pct=float(cited.max_price_share_pct),
+        year=wage.year,
+        minimum_wage_cop=wage.amount_cop,
+        decree=wage.decree,
+        decree_url=wage.source_url,
+        document=document.title if document is not None else cited.document_slug,
+        heading=cited.heading,
+        source_url=document.source_url if document is not None else "",
+        valid_from=cited.valid_from,
+    )
+
+
+def _cop(amount_smmlv: Decimal, wage: MinimumWage) -> int:
+    return 0 if amount_smmlv == 0 else smmlv_to_cop(amount_smmlv, wage.amount_cop)
 
 
 def _passage_out(found: RetrievedPassage) -> RegulationPassageOut:

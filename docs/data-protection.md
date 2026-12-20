@@ -51,6 +51,10 @@ Verified on 2026-12-19 unless said otherwise. Check them again before each polic
   8 characters of the client's HMAC.
 - **The site sets no cookies of its own**: `document.cookie` and `cookieStore` empty in `/asesor/`,
   and no third-party request on load (Chrome, 2026-12-19).
+- **Production does not trace** (checked 2026-12-20): the API and maintenance Lambdas get no
+  `LANGFUSE_*` (`infra/api.tf`). Only the evals (`evals.yml`) and local runs trace, with synthetic
+  questions. The mask, the deletion in `advisor_cleanup` and `purge_traces` are in place and do
+  nothing in production until it gets keys; the eval traces are not purged (owner's decision).
 
 ### Checks of step 1 (2026-12-20)
 

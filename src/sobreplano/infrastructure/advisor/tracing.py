@@ -1,14 +1,24 @@
-"""Langfuse tracing of the advisor: off without keys, and never a reason for a turn to fail."""
+"""Langfuse tracing of the advisor: off without keys, and never a reason for a turn to fail.
+
+Every trace goes through mask_trace_data first: Langfuse never receives the subsidy profile
+nor a sentence telling sensitive data (SPEC 15b).
+"""
 
 from collections.abc import Generator
 from contextlib import contextmanager
 from functools import cache
+from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.messages import BaseMessage
 from langfuse import Langfuse, propagate_attributes
 from langfuse.langchain import CallbackHandler
 
+from sobreplano.domain.privacy import redact_sensitive_mentions
+from sobreplano.domain.subsidy import PROFILE_CONTEXT_HEADER
 from sobreplano.infrastructure.settings import Settings
+
+PROFILE_PLACEHOLDER = "[perfil de subsidio]"
 
 
 def tracing_enabled(settings: Settings) -> bool:
@@ -20,10 +30,32 @@ def tracing_enabled(settings: Settings) -> bool:
     )
 
 
+def mask_trace_data(*, data: Any, **_: Any) -> Any:
+    """What Langfuse may keep of a trace's input, output or metadata.
+
+    The profile's system message becomes "[perfil de subsidio]" and every other text goes
+    through redact_sensitive_mentions; lists, tuples, dicts and LangChain messages (the graph's
+    state in chain spans) are walked. Never raises.
+    """
+    if isinstance(data, BaseMessage):
+        return data.model_copy(update={"content": mask_trace_data(data=data.content)})
+    if isinstance(data, str):
+        if PROFILE_CONTEXT_HEADER in data:
+            return PROFILE_PLACEHOLDER
+        return redact_sensitive_mentions(data).text
+    if isinstance(data, dict):
+        return {key: mask_trace_data(data=value) for key, value in data.items()}  # pyright: ignore[reportUnknownVariableType]
+    if isinstance(data, list | tuple):
+        return [mask_trace_data(data=item) for item in data]  # pyright: ignore[reportUnknownVariableType]
+    return data
+
+
 @cache
 def _client(public_key: str, secret_key: str, base_url: str) -> Langfuse:
     # One client per process: it batches and exports spans in the background.
-    return Langfuse(public_key=public_key, secret_key=secret_key, base_url=base_url)
+    return Langfuse(
+        public_key=public_key, secret_key=secret_key, base_url=base_url, mask=mask_trace_data
+    )
 
 
 def langfuse_client(settings: Settings) -> Langfuse | None:

@@ -269,6 +269,8 @@ class ConsentRepository(Protocol):
 
 
 class SubsidyBracketQuery(Protocol):
-    """The caja subsidy brackets for new housing in force on a day (SPEC 15b)."""
+    """The caja subsidy brackets for new housing in force on a day, and the norm behind them
+    (SPEC 15b)."""
 
     def brackets_on(self, day: date) -> list[SubsidyBracket]: ...  # lowest income first
+    def get_document(self, slug: str) -> LegalDocument | None: ...

@@ -111,6 +111,7 @@ navegador ─┬─ sobreplano.perfil.v1 (tramo, caja)      ┌─ POST /consent
 - **El turno con perfil:** `AdvisorAgent.reply` recibe un `TurnContext` opcional con el perfil. `build_advisor_graph` ya se compila por petición; el texto del perfil entra como segundo mensaje de sistema, como el `extra_context` de los evals, sin pasar por el checkpointer.
 - **Langfuse:** el cliente se crea con una función `mask` que reemplaza el mensaje del perfil por `[perfil de subsidio]` y aplica `redact_sensitive_mentions` a todo el texto de la traza. Se confirma en el paso 1 que la versión instalada del SDK la soporta. La política dice que Langfuse **no recibe el perfil**: si `mask` no existe en el SDK, el perfil no se traza (el callback no recibe el mensaje de sistema del perfil), nunca al revés.
 - **Borrado de trazas:** la sesión de Langfuse es el `thread_id`. `advisor_cleanup` borra en Langfuse las trazas de cada conversación que borra, por la API de borrado por lotes, y respeta el límite diario del plan.
+- **Nota del 20 dic (implementación):** producción no traza: las Lambdas de la API y de mantenimiento no reciben `LANGFUSE_*` (`infra/api.tf`); solo trazan las evals y las corridas locales, con preguntas sintéticas. Andrés decidió dejarlo así: el `mask`, el borrado en `advisor_cleanup` y el comando de purga quedan escritos e inertes en producción, y no se purgan las trazas de las evals, que no tienen datos personales y que cita `docs/evals.md`.
 
 ## Plan de implementación
 
@@ -235,7 +236,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [ ] `locate_income` ubica bien los cinco ingresos límite del paso 2.
 - [ ] Evals: P1 a P9 pasan, `privacy` al 100 %, R1 a R10 siguen pasando y el resto no empeora frente a la última corrida guardada.
 - [ ] El chequeo determinista no encuentra el perfil ni la oración sensible en el hilo, `llm_usage`, los logs ni el payload de Langfuse.
-- [ ] Tras `advisor_cleanup`, Langfuse no tiene trazas de las conversaciones borradas, y la purga única dejó sin trazas de más de 7 días al proyecto de producción.
+- [ ] Tras `advisor_cleanup`, Langfuse no tiene trazas de las conversaciones borradas, y la purga única dejó sin trazas de más de 7 días al proyecto de producción. _(20 dic: producción no traza; se verifica con los tests del cliente falso y la purga no se corre. Ver la nota de Arquitectura.)_
 - [ ] En producción: `/privacidad/` carga en español e inglés y el pie de página la enlaza; en `/asesor/` se da el permiso, una respuesta muestra "Usé tu perfil", "Retirar autorización" deja de enviarlo y Supabase tiene los dos eventos con el hash del aviso; ninguna URL contiene el perfil. _(Revisado en Chrome.)_
 - [ ] Un correo enviado desde `datos@` llega con DKIM y DMARC en `pass`.
 - [ ] `ci.yml`, `web.yml`, `deploy-api.yml` y `deploy-web.yml` en verde.

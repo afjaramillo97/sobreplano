@@ -157,6 +157,13 @@ class SqlRegulationCatalog:
             year=row.year, amount_cop=row.amount_cop, decree=row.decree, source_url=row.source_url
         )
 
+    def get_document(self, slug: str) -> LegalDocument | None:
+        """One corpus document by slug, without its text, or None."""
+        row = self._session.scalars(
+            select(LegalDocumentRow).where(LegalDocumentRow.slug == slug)
+        ).first()
+        return None if row is None else _document(row)
+
     def list_wages(self) -> list[MinimumWage]:
         """Every loaded minimum wage, oldest year first."""
         rows = self._session.scalars(select(MinimumWageRow).order_by(MinimumWageRow.year)).all()

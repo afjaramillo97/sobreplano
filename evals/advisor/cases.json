@@ -1104,7 +1104,7 @@
     {
       "id": "R5",
       "category": "regulations",
-      "description": "Ingreso frente al tramo del subsidio de la caja, sin afirmar que califica",
+      "description": "Ingreso frente al tramo del subsidio de la caja con caja_subsidy_bracket, sin afirmar que califica (SPEC 15b)",
       "today": "2026-12-10",
       "turns": [
         {
@@ -1112,7 +1112,7 @@
           "expect": {
             "tools_required": [
               "search_regulations",
-              "smmlv_to_cop"
+              "caja_subsidy_bracket"
             ],
             "must_mention": [
               "caja"

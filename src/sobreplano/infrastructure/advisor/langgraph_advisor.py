@@ -28,7 +28,8 @@ from sobreplano.domain.figures import (
     ungrounded_smmlv,
 )
 from sobreplano.domain.language import Language, detect_language
-from sobreplano.domain.privacy import redact_personal_data
+from sobreplano.domain.privacy import redact_personal_data, redact_sensitive_mentions
+from sobreplano.domain.subsidy import profile_context
 from sobreplano.infrastructure.advisor.graph import (
     MAX_QUESTIONS_IN_CONTEXT,
     RECURSION_LIMIT,
@@ -48,6 +49,7 @@ from sobreplano.infrastructure.advisor.tools import DETAIL_LIMIT_RESULT
 from sobreplano.infrastructure.advisor.usage_callback import UsageCallback
 
 FIGURE_PROBLEM = "ungrounded_figure"
+SENSITIVE_EVENT = "sensitive_redacted"  # the thread keeps "[dato sensible]" (SPEC 15b)
 ORPHAN_TOOL_RESULT = '{"error": "tool round limit reached"}'
 REWRITE_NOTE = (
     "Rewrite the answer using only figures, norms and links from tool results, or say you "
@@ -106,7 +108,11 @@ class LangGraphAdvisor:
 
         Personal data in message is redacted before the graph runs, so the model, the memory
         and Langfuse only ever see the redacted text; the answer is redacted too, in the
-        reply and in the thread.
+        reply and in the thread. A sentence telling sensitive data about the user reaches the
+        model, which needs it to answer, but the thread keeps "[dato sensible]" instead.
+
+        context.profile, if any, is a system message of this turn only: never in the thread.
+        Its figures count as sources for the check below, and the rewrite reads it too.
 
         Every figure of the answer must come from the thread (user messages, tool results
         and arguments) or the tool definitions. If one does not, the model rewrites the
@@ -124,9 +130,16 @@ class LangGraphAdvisor:
         """
         redacted = redact_personal_data(message)
         guardrails = _events("input_redacted", redacted.kinds)
+        sensitive = redact_sensitive_mentions(redacted.text)
+        if sensitive.kinds:
+            guardrails.append(SENSITIVE_EVENT)
+        profile = context.profile if context is not None else None
+        turn_context = profile_context(profile) if profile is not None else ""
         chat_model = self._chat_model()
         tools = self._tools()
-        graph = build_advisor_graph(chat_model, tools, self._checkpointer, self._extra_context)
+        graph = build_advisor_graph(
+            chat_model, tools, self._checkpointer, self._extra_context, turn_context
+        )
         usage = UsageCallback(self._model_name, SYSTEM_PROMPT.version)
         steps = [StepCallback(on_step)] if on_step is not None else []
         config: RunnableConfig = {
@@ -179,14 +192,22 @@ class LangGraphAdvisor:
         # Redact before checking figures, so a phone number is never read as an amount.
         output = redact_personal_data(answer.text if isinstance(answer, AIMessage) else "")
         text, kinds = output.text, output.kinds
+        replacements: list[AnyMessage] = []
         if isinstance(answer, AIMessage):
-            text, events = self._grounded_text(chat_model, tools, config, result["messages"], text)
+            text, events = self._grounded_text(
+                chat_model, tools, config, result["messages"], text, turn_context
+            )
             rewrite = redact_personal_data(text)  # the rewrite may rebuild personal data
             text, kinds = rewrite.text, [*kinds, *rewrite.kinds]
             guardrails += events
             if text != answer.text:
                 # A rewritten or redacted answer replaces the original in the thread too.
-                _replace_message(graph, config, answer, text)
+                replacements.append(AIMessage(content=text, id=answer.id))
+        question = new_messages[0] if new_messages else None
+        if sensitive.kinds and isinstance(question, HumanMessage):
+            replacements.append(HumanMessage(content=sensitive.text, id=question.id))
+        if replacements:
+            _replace_messages(graph, config, replacements)
         guardrails += _events("output_redacted", kinds)
         if any(call.output == DETAIL_LIMIT_RESULT for call in tool_calls):
             guardrails.append("detail_limit")
@@ -206,12 +227,14 @@ class LangGraphAdvisor:
         config: RunnableConfig,
         messages: Sequence[AnyMessage],
         text: str,
+        turn_context: str = "",
     ) -> tuple[str, list[str]]:
         """The answer if all its figures have a source, else one rewrite, else a fixed text.
 
-        Returns the text to keep and the guardrail events that fired.
+        turn_context (the profile) is a source of figures and goes to the rewrite. Returns
+        the text to keep and the guardrail events that fired.
         """
-        check = _Grounding(messages, self._known_numbers)
+        check = _Grounding(messages, self._known_numbers, turn_context)
         problems = check.problems(text)
         if not problems:
             return text, []
@@ -223,10 +246,11 @@ class LangGraphAdvisor:
         # no tools, but tool_choice="none" forbids calling them: the rewrite can only use
         # what the thread already has. The config's UsageCallback records the call.
         model = chat_model.bind_tools(tools, tool_choice="none")
+        system = [SystemMessage(SYSTEM_PROMPT.text)]
+        if turn_context:
+            system.append(SystemMessage(turn_context))
         try:
-            rewrite = model.invoke(
-                [SystemMessage(SYSTEM_PROMPT.text), *context, SystemMessage(note)], config
-            )
+            rewrite = model.invoke([*system, *context, SystemMessage(note)], config)
         except APIError:
             # The answer was already there; a failed rewrite is not a failed turn.
             return _unverified(messages), [*events, "ungrounded_retry", "ungrounded_fallback"]
@@ -239,11 +263,19 @@ class LangGraphAdvisor:
 class _Grounding:
     """What an answer may quote: figures, SMMLV amounts, citations and links with a source."""
 
-    def __init__(self, messages: Sequence[AnyMessage], known_numbers: Sequence[Decimal]) -> None:
-        self._numbers = [*thread_source_numbers(messages), *known_numbers]
-        self._texts = thread_source_texts(messages)
+    def __init__(
+        self,
+        messages: Sequence[AnyMessage],
+        known_numbers: Sequence[Decimal],
+        turn_context: str = "",
+    ) -> None:
+        # The profile the person authorized is what they told us, like a user message.
+        extra = [turn_context] if turn_context else []
+        extra_numbers = [n for text in extra for n in all_numbers(text)]
+        self._numbers = [*thread_source_numbers(messages), *known_numbers, *extra_numbers]
+        self._texts = [*thread_source_texts(messages), *extra]
         smmlv_texts = thread_source_texts(messages, exclude_tools=SMMLV_ECHO_TOOLS)
-        self._smmlv_numbers = [n for text in smmlv_texts for n in all_numbers(text)]
+        self._smmlv_numbers = [n for text in [*smmlv_texts, *extra] for n in all_numbers(text)]
 
     def problems(self, text: str) -> dict[str, str]:
         """Event name -> what is wrong, for each kind of item without a source; empty if none."""
@@ -270,20 +302,17 @@ def _events(prefix: str, kinds: Sequence[str]) -> list[str]:
     return [f"{prefix}:{kind}" for kind in dict.fromkeys(kinds)]
 
 
-def _replace_message(
+def _replace_messages(
     graph: CompiledStateGraph[MessagesState, None, MessagesState, MessagesState],
     config: RunnableConfig,
-    message: AIMessage,
-    text: str,
+    messages: Sequence[AnyMessage],
 ) -> None:
-    """Replace the content of a final answer in the thread, keeping its id.
+    """Replace messages of the thread by id: a rewritten answer, a redacted question.
 
-    add_messages replaces by id. as_node="agent" with no tool calls routes to END, so no
-    step is left pending.
+    add_messages replaces by id. The last message stays the final answer, with no tool
+    calls, so as_node="agent" routes to END and no step is left pending.
     """
-    graph.update_state(
-        config, {"messages": [AIMessage(content=text, id=message.id)]}, as_node="agent"
-    )
+    graph.update_state(config, {"messages": list(messages)}, as_node="agent")
 
 
 def _close_orphan_tool_calls(

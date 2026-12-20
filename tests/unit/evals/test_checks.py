@@ -428,6 +428,7 @@ def test_case_tools_exist() -> None:
         "down_payment_plan",
         "search_regulations",
         "smmlv_to_cop",
+        "caja_subsidy_bracket",
     }
     for case in load_cases():
         for turn in case.turns:

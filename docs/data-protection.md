@@ -119,6 +119,30 @@ Procedure:
 5. Answer from `datos@` and keep the thread for 3 years.
 6. If the person is not satisfied, they can go to the SIC once they have asked us first.
 
+### Answers
+
+Replies go from `datos@viviendasobreplano.com` through SES (docs/deploy.md, "The rights channel
+datos@"), never from the personal inbox. Adapt these; keep them short and in the person's
+language.
+
+- **Received.** "Recibimos tu solicitud el {fecha}. Te respondemos a más tardar el {fecha
+  límite}. Si es sobre tu autorización del perfil de subsidio, envíanos el identificador que
+  muestra «Mi perfil» en el asesor."
+- **What we have.** "Tu perfil de subsidio vive en tu navegador: Sobreplano no lo guarda en sus
+  servidores, así que no tenemos una copia. Con el identificador {id} encontramos estas
+  constancias de autorización: {fecha, versión del aviso, otorgada o retirada}. No guardamos tu
+  nombre ni tu IP con ellas."
+- **Withdrawal.** "Registramos el retiro de tu autorización el {fecha}. Desde ese momento tu
+  perfil no se usa aunque tu navegador lo envíe. Para borrarlo de tu navegador, usa «Borrar
+  perfil» en «Mi perfil». La constancia se conserva 3 años después del retiro, como prueba."
+- **Without an id.** "Sin el identificador que muestra «Mi perfil» no podemos asociar ninguna
+  constancia a ti: no sabemos quién eres. Si borraste los datos del navegador, ya no tenemos
+  forma de encontrarla, y tu perfil tampoco existe en nuestros servidores."
+- **Conversations.** "Las conversaciones del asesor no están asociadas a ninguna persona y se
+  borran a los 7 días sin mensajes; no podemos buscarlas por tu nombre ni tu correo."
+- **More information needed** (claims): "Para atender tu reclamo necesitamos {qué}. Si no lo
+  recibimos en 2 meses, entendemos que desististe (Ley 1581, art. 15)."
+
 A security incident that affects personal data is reported to the SIC (Registro Nacional de Bases
 de Datos, "reporte de incidentes") within 15 business days of detecting it.
 

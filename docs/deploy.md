@@ -440,6 +440,37 @@ electrónico → Enrutamiento de correo electrónico*):
 A reply sent from the personal inbox shows that address to the developer. That is accepted for
 now: Email Routing does not send mail.
 
+### The rights channel datos@ (SPEC 15b, by hand, once)
+
+`datos@viviendasobreplano.com` is the address the data protection policy gives for queries and
+claims. It receives through Cloudflare Email Routing, like `contacto@`, and **answers from the
+domain through Amazon SES**, never from the owner's personal inbox. SES costs 0.10 USD per 1,000
+emails. Each step that applies or sends to AWS needs the owner's OK.
+
+1. **Receiving.** In *Enrutamiento de correo electrónico → Reglas de enrutamiento*, a second rule:
+   `datos` @ `viviendasobreplano.com`, *Enviar a un correo electrónico*, the same destination as
+   `contacto@`. Nothing else changes in the zone.
+2. **SES in Terraform** (`infra/ses.tf`): the domain identity with Easy DKIM (2048 bits) and the
+   IAM user `sobreplano-ses-smtp`, allowed only `ses:SendRawEmail` as `datos@`.
+   `terraform -chdir=infra plan`, then `apply` with the owner's OK.
+3. **DKIM.** `terraform -chdir=infra output ses_dkim_records` gives three CNAMEs. Add them in
+   Cloudflare's DNS, *DNS only* (grey cloud). The SES console shows the identity *Verified* when
+   it reads them (minutes to hours). SPF stays as it is: DMARC (`p=reject`) passes on DKIM,
+   which is signed with the domain.
+4. **SMTP credentials**, never in the repo nor in the Terraform state:
+   `aws iam create-access-key --user-name sobreplano-ses-smtp`, then
+   `python3 scripts/ses_smtp_password.py us-east-1` with the secret on stdin. The SMTP user is
+   the access key id; the password is what the script prints. Keep both only in the mail client.
+5. **Sending as datos@.** In the owner's mail client, *Send mail as* `datos@viviendasobreplano.com`
+   through `email-smtp.us-east-1.amazonaws.com`, port 587, TLS, with those credentials. Gmail
+   confirms the address with a code sent to `datos@`, which arrives through step 1.
+6. **Out of the sandbox.** A new SES account only sends to verified addresses. Ask for
+   production access in the SES console (*Account dashboard → Request production access*):
+   transactional mail, a few replies a month to people who wrote first, bounces handled by hand.
+   Until AWS answers, reply only to addresses verified in the console.
+7. **Check.** Send from `datos@` to an outside mailbox and open the original: `dkim=pass` with
+   `header.d=viviendasobreplano.com` and `dmarc=pass`.
+
 ### First rollout (2026-12-01)
 
 Order, because each step needs the one before. The site's daily build reads `https://viviendasobreplano.com/api`, which only exists once the Worker is up, so the first Worker deploy is done from a laptop.

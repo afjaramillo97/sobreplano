@@ -23,8 +23,11 @@ resource "aws_iam_user" "ses_smtp" {
 
 data "aws_iam_policy_document" "ses_smtp" {
   statement {
-    actions   = ["ses:SendRawEmail"]
-    resources = [aws_sesv2_email_identity.domain.arn]
+    actions = ["ses:SendRawEmail"]
+    # SES also checks the recipient's identity while the account is in the sandbox (a verified
+    # address), so the resource is every identity of the account; the condition below still
+    # lets the user send only as datos@.
+    resources = ["arn:aws:ses:${var.region}:${local.account_id}:identity/*"]
 
     condition {
       test     = "StringEquals"

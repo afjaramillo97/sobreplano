@@ -196,7 +196,8 @@ export interface paths {
         };
         /**
          * List Regulations
-         * @description List the corpus documents, newest first: kind, status, dates and official link.
+         * @description List the corpus documents, newest first: kind, status, dates and official link, the
+         *     versions of the articles the advisor uses and a ficha's sources (for /normas/).
          *
          *     The text is never listed; the advisor quotes it passage by passage.
          */
@@ -346,6 +347,21 @@ export interface components {
          * @enum {string}
          */
         DocumentStatus: "in_force" | "repealed" | "draft" | "announced";
+        /**
+         * FichaSourceOut
+         * @description A page a ficha cites, with the day it was read.
+         */
+        FichaSourceOut: {
+            /**
+             * Consulted On
+             * Format: date
+             */
+            consulted_on: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -448,6 +464,28 @@ export interface components {
          * @enum {string}
          */
         ObservationSource: "manual" | "scraper";
+        /**
+         * PassageValidityOut
+         * @description A version of an article the advisor uses: when it rules and where it comes from, never
+         *     its text (SPEC 15c).
+         */
+        PassageValidityOut: {
+            /** Amended By */
+            amended_by: string | null;
+            /** Heading */
+            heading: string;
+            /** Source Url */
+            source_url: string | null;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+            /** Valid To */
+            valid_to: string | null;
+            /** Version */
+            version: number;
+        };
         /**
          * PricePointOut
          * @description One observed price on one day: the first price of a unit type or a history entry.
@@ -563,7 +601,8 @@ export interface components {
         PublicationStatus: "current" | "not_published" | "no_price";
         /**
          * RegulationDocumentOut
-         * @description A document of the regulations corpus, without its text (SPEC 15a).
+         * @description A document of the regulations corpus, without its text (SPEC 15a). Its articles' versions
+         *     and a ficha's sources are listed for /normas/ (SPEC 15c).
          */
         RegulationDocumentOut: {
             /** Issued On */
@@ -573,6 +612,10 @@ export interface components {
             kind: components["schemas"]["DocumentKind"];
             /** Number */
             number: string | null;
+            /** Passages */
+            passages: components["schemas"]["PassageValidityOut"][];
+            /** Review By */
+            review_by: string | null;
             /**
              * Reviewed On
              * Format: date
@@ -582,6 +625,8 @@ export interface components {
             slug: string;
             /** Source Url */
             source_url: string;
+            /** Sources */
+            sources: components["schemas"]["FichaSourceOut"][];
             status: components["schemas"]["DocumentStatus"];
             /** Title */
             title: string;

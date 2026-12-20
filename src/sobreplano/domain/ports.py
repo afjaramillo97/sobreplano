@@ -24,6 +24,7 @@ from sobreplano.domain.regulations import (
     LegalDocument,
     MinimumWage,
     PassageKey,
+    PassageValidity,
     PassageVersion,
     RetrievedPassage,
     SearchMode,
@@ -231,6 +232,8 @@ class RegulationCatalog(Protocol):
 
     def list_documents(self) -> list[LegalDocument]: ...
     def list_wages(self) -> list[MinimumWage]: ...  # oldest year first
+    # By document slug, each article's versions by heading then version (SPEC 15c).
+    def list_validity(self) -> dict[str, list[PassageValidity]]: ...
 
 
 class RegulationRetrieval(Protocol):

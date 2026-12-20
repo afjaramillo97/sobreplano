@@ -25,7 +25,26 @@ const STEPS = new Map<string, StepLabels>([
     "down_payment_plan",
     { running: "Calculando la cuota inicial…", done: "Calculó la cuota inicial" },
   ],
+  // The regulations corpus (SPEC 15a, 15b): an answer that used one links to /normas/.
+  ["search_regulations", { running: "Buscando en las normas…", done: "Consultó las normas" }],
+  ["smmlv_to_cop", { running: "Pasando a pesos…", done: "Pasó salarios mínimos a pesos" }],
+  [
+    "caja_subsidy_bracket",
+    { running: "Revisando el subsidio de la caja…", done: "Revisó el subsidio de la caja" },
+  ],
 ]);
+
+/** Tools that read the regulations corpus: their answers link to /normas/ (SPEC 15c). */
+export const REGULATION_TOOLS: ReadonlySet<string> = new Set([
+  "search_regulations",
+  "smmlv_to_cop",
+  "caja_subsidy_bracket",
+]);
+
+/** Whether an answer used the regulations corpus. */
+export function usedRegulations(tools: readonly string[]): boolean {
+  return tools.some((tool) => REGULATION_TOOLS.has(tool));
+}
 
 const OTHER_STEP: StepLabels = { running: "Consultando datos…", done: "Consultó datos" };
 

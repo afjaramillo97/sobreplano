@@ -7,7 +7,12 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from sobreplano.domain.regulations import DocumentKind, DocumentStatus, LegalDocument
+from sobreplano.domain.regulations import (
+    DocumentKind,
+    DocumentStatus,
+    LegalDocument,
+    PassageValidity,
+)
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface.api.dependencies import get_regulation_catalog
 from sobreplano.interface.api.main import create_app
@@ -30,6 +35,20 @@ CIRCULAR = LegalDocument(
 class FakeCatalog:
     def list_documents(self) -> list[LegalDocument]:
         return [CIRCULAR]
+
+    def list_validity(self) -> dict[str, list[PassageValidity]]:
+        return {
+            "circular-fonvivienda-0012-2024": [
+                PassageValidity("Numeral 1", 1, date(2024, 12, 16)),
+                PassageValidity(
+                    "Numeral 2",
+                    2,
+                    date(2025, 1, 1),
+                    amended_by="Circular X",
+                    source_url="https://www.minvivienda.gov.co/x.pdf",
+                ),
+            ]
+        }
 
 
 @pytest.fixture
@@ -55,6 +74,26 @@ def test_regulations_lists_metadata_only(client: TestClient) -> None:
             "status": "in_force",
             "source_url": "https://www.minvivienda.gov.co/sites/default/files/normativa/c.pdf",
             "reviewed_on": "2026-12-08",
+            "review_by": "2027-03-31",
+            "sources": [],
+            "passages": [
+                {
+                    "heading": "Numeral 1",
+                    "version": 1,
+                    "valid_from": "2024-12-16",
+                    "valid_to": None,
+                    "amended_by": None,
+                    "source_url": None,
+                },
+                {
+                    "heading": "Numeral 2",
+                    "version": 2,
+                    "valid_from": "2025-01-01",
+                    "valid_to": None,
+                    "amended_by": "Circular X",
+                    "source_url": "https://www.minvivienda.gov.co/x.pdf",
+                },
+            ],
         }
     ]
 

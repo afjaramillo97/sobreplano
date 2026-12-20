@@ -4,7 +4,7 @@
 import { lazy, Suspense } from "react";
 
 import ProjectCard from "@/components/ProjectCard";
-import { stepSummary } from "@/lib/advisor/labels";
+import { stepSummary, usedRegulations } from "@/lib/advisor/labels";
 import type { LinkPolicy } from "@/lib/advisor/links";
 import type { StoredMessage } from "@/lib/advisor/store";
 import { cardProject, knownProjects, messageTime } from "@/lib/advisor/view";
@@ -76,6 +76,14 @@ function AdvisorMessage({
             <span className="block font-bold text-action-soft-text">
               Usé tu perfil: {profileSummary(message.usedProfile)}
             </span>
+          )}
+          {usedRegulations(message.tools) && (
+            <a
+              href="/normas/"
+              className="block font-bold text-action-soft-text underline underline-offset-4 hover:text-action"
+            >
+              Normas que usa el asesor
+            </a>
           )}
         </>
       }

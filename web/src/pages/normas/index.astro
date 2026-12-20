@@ -1,0 +1,195 @@
+---
+// The norms the advisor uses (SPEC 15c): every document of the regulations corpus with its kind,
+// status, date, the versions of the articles the advisor quotes with their validity, its
+// official link and the day it was checked; the fichas with their sources; the minimum wages
+// with their decrees; and the day the watch last read the sources. Built from GET /regulations
+// and GET /minimum-wages, and from the watch's state.json: never the texts themselves.
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { formatCop, formatDate } from "@/lib/format";
+import {
+  articles,
+  fetchLastReview,
+  groupRegulations,
+  kindLabel,
+  lastDay,
+  loadMinimumWages,
+  loadRegulations,
+  type RegulationDocument,
+  rulesOn,
+  statusLabel,
+} from "@/lib/regulations";
+
+const documents = await loadRegulations();
+const wages = await loadMinimumWages();
+const lastReview = await fetchLastReview();
+const { norms, pending, fichas } = groupRegulations(documents);
+const today = new Date().toISOString().slice(0, 10);
+const linkClass = "font-bold text-action-soft-text underline underline-offset-4 hover:text-action";
+
+function issued(document: RegulationDocument): string | null {
+  return document.issued_on ? formatDate(document.issued_on) : null;
+}
+---
+
+<BaseLayout
+  title="Normas que usa el asesor"
+  description="Las normas y fichas con las que el asesor de Sobreplano responde sobre topes VIS, subsidios, crédito de vivienda y salario mínimo: su vigencia, su enlace oficial y cuándo las revisamos."
+>
+  <article class="page max-w-3xl py-12 lg:py-20">
+    <h1 class="text-h1 text-text-primary">Normas que usa el asesor</h1>
+    <p class="mt-4 text-body-lg text-text-secondary">
+      Cuando le preguntas por topes VIS, subsidios, crédito de vivienda o el salario mínimo, el
+      asesor responde solo con estas normas y fichas, y cita cuál usó. Cada una tiene su enlace
+      oficial y la fecha en que la revisamos.
+    </p>
+    <p class="mt-4 text-body text-text-secondary">
+      {
+        lastReview ? (
+          <>
+            Fuentes revisadas por última vez el{" "}
+            <time datetime={lastReview} class="font-bold">
+              {formatDate(lastReview)}
+            </time>
+            .{" "}
+          </>
+        ) : null
+      }
+      Revisamos las fuentes oficiales cada lunes; del 15 de diciembre al 20 de enero, a diario, para
+      el decreto del salario mínimo; y el primer lunes de cada mes, las modificaciones de las leyes.
+    </p>
+
+    <section aria-labelledby="normas-vigentes" class="mt-12">
+      <h2 id="normas-vigentes" class="text-h3 text-text-primary">Normas</h2>
+      <ul class="mt-6 flex flex-col gap-8">
+        {
+          norms.map((document) => (
+            <li id={document.slug} class="flex flex-col gap-2">
+              <h3 class="text-title text-text-primary">{document.title}</h3>
+              <p class="text-body-sm text-text-muted">
+                {kindLabel(document.kind)} · {statusLabel(document.status)}
+                {issued(document) && <> · del {issued(document)}</>} · última revisión:{" "}
+                {formatDate(document.reviewed_on)}
+              </p>
+              {document.passages.length > 0 && (
+                <ul class="flex list-disc flex-col gap-2 pl-6 text-body text-text-secondary">
+                  {articles(document.passages).map((article) => (
+                    <li>
+                      <span class="font-bold text-text-primary">{article.heading}</span>
+                      <ul class="mt-1 flex flex-col gap-1">
+                        {article.versions.map((version) => (
+                          <li class="text-body-sm">
+                            {rulesOn(version, today) ? "Vigente" : "Versión anterior"}: desde el{" "}
+                            {formatDate(version.valid_from)}
+                            {lastDay(version) && <> hasta el {formatDate(lastDay(version) ?? "")}</>}
+                            {version.amended_by && <> ({version.amended_by})</>}
+                            {version.source_url && (
+                              <>
+                                {" "}
+                                ·{" "}
+                                <a href={version.source_url} rel="noopener" class={linkClass}>
+                                  texto oficial
+                                </a>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p class="text-body-sm">
+                <a href={document.source_url} rel="noopener" class={linkClass}>
+                  Fuente oficial: {document.issuer}
+                </a>
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    {
+      pending.length > 0 && (
+        <section aria-labelledby="proyectos" class="mt-12">
+          <h2 id="proyectos" class="text-h3 text-text-primary">
+            Proyectos y anuncios
+          </h2>
+          <p class="mt-2 text-body text-text-secondary">
+            No son ley. El asesor los menciona como lo que son, y nunca como norma vigente.
+          </p>
+          <ul class="mt-6 flex flex-col gap-6">
+            {pending.map((document) => (
+              <li id={document.slug} class="flex flex-col gap-2">
+                <h3 class="text-title text-text-primary">{document.title}</h3>
+                <p class="text-body-sm text-text-muted">
+                  {statusLabel(document.status)}
+                  {issued(document) && <> · del {issued(document)}</>} · última revisión:{" "}
+                  {formatDate(document.reviewed_on)}
+                </p>
+                <p class="text-body-sm">
+                  <a href={document.source_url} rel="noopener" class={linkClass}>
+                    Fuente: {document.issuer}
+                  </a>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+
+    <section aria-labelledby="fichas" class="mt-12">
+      <h2 id="fichas" class="text-h3 text-text-primary">Fichas de Sobreplano</h2>
+      <p class="mt-2 text-body text-text-secondary">
+        Explicaciones en nuestras palabras de lo que dicen las normas, las cajas y el FNA, con los
+        montos en salarios mínimos.
+      </p>
+      <ul class="mt-6 flex flex-col gap-6">
+        {
+          fichas.map((document) => (
+            <li id={document.slug} class="flex flex-col gap-2">
+              <h3 class="text-title text-text-primary">{document.title}</h3>
+              <p class="text-body-sm text-text-muted">
+                Última revisión: {formatDate(document.reviewed_on)}
+              </p>
+              {document.sources.length > 0 && (
+                <ul class="flex list-disc flex-col gap-1 pl-6 text-body-sm text-text-secondary">
+                  {document.sources.map((source) => (
+                    <li>
+                      <a href={source.url} rel="noopener" class={linkClass}>
+                        {source.title}
+                      </a>{" "}
+                      (consultada el {formatDate(source.consulted_on)})
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section aria-labelledby="salario-minimo" class="mt-12">
+      <h2 id="salario-minimo" class="text-h3 text-text-primary">Salario mínimo</h2>
+      <p class="mt-2 text-body text-text-secondary">
+        Los montos de las normas están en salarios mínimos (SMMLV); el asesor los pasa a pesos con
+        el del año que corresponda.
+      </p>
+      <ul class="mt-6 flex flex-col gap-2 text-body text-text-secondary">
+        {
+          [...wages].reverse().map((wage) => (
+            <li>
+              <span class="font-bold text-text-primary">{wage.year}</span>:{" "}
+              <span class="tabular-nums">{formatCop(wage.amount_cop)}</span> ·{" "}
+              <a href={wage.source_url} rel="noopener" class={linkClass}>
+                {wage.decree}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </article>
+</BaseLayout>

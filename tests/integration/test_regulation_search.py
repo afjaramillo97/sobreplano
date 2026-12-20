@@ -187,3 +187,21 @@ def test_the_catalog_reads_a_loaded_minimum_wage(session: Session) -> None:
     catalog = SqlRegulationCatalog(session)
     assert catalog.get_wage(2099) == wage
     assert catalog.get_wage(2098) is None
+
+
+def test_the_catalog_lists_each_article_version_without_its_text(
+    search: SqlRegulationSearch, session: Session
+) -> None:
+    validity = SqlRegulationCatalog(session).list_validity()
+    decree = validity["test-search-decreto"]
+    assert [(v.heading, v.version) for v in decree] == [
+        ("Artículo 12", 1),
+        ("Artículo 40", 1),
+        ("Artículo 40", 2),
+        ("Artículo 9137", 1),
+    ]
+    old, new = decree[1], decree[2]
+    assert old.valid_to == date(2025, 5, 30)
+    assert new.valid_from == date(2025, 5, 30)
+    assert new.valid_to is None
+    assert not hasattr(new, "text")

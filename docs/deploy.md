@@ -388,7 +388,7 @@ Why one image per target: Lambda Web Adapter is an extension in `/opt/extensions
 | GitHub secret | `CROMA_API_KEY` | Croma's console → API keys, an organization key (`croma_live_…`) on the free plan (1,500 credits a month). Corpus watch (SPEC 15c) |
 | GitHub secret | `TAVILY_API_KEY` | app.tavily.com → API keys (`tvly-…`), free "Researcher" plan (1,000 credits a month). Corpus watch |
 | GitHub secret | `OPENAI_API_KEY` | already there for the evals (CI-only project with its own monthly limit); the watch's classifier uses it too, under 0.10 USD a month |
-| GitHub secret | `WATCH_BOT_TOKEN` | fine-grained token of the corpus watch, see [The corpus watch and its ingestion](#the-corpus-watch-and-its-ingestion-spec-15c). **Expires a year after it is created: write the date here** |
+| GitHub secret | `WATCH_BOT_TOKEN` | fine-grained token of the corpus watch, see [The corpus watch and its ingestion](#the-corpus-watch-and-its-ingestion-spec-15c). Created 2026-12-20 **without expiration** (owner's choice): rotate it by hand if it leaks or once a year |
 
 The Worker's secrets go up from a private temporary file, never on the command line:
 
@@ -519,12 +519,14 @@ The watch (`regulation-watch.yml`) and the ingestion after a corpus change
      - **Repository access:** only `afjaramillo97/sobreplano`.
      - **Permissions:** Contents read and write (the state branch and the wage branch), Issues
        read and write, Pull requests read and write; Metadata read comes with them.
-     - **Expiration:** one year.
+     - **Expiration:** none. The owner chose a token without expiration on 2026-12-20, against
+       GitHub's advice; the narrow scope above is what limits it.
    - Kept as a repository secret.
    - Why not the workflow's `GITHUB_TOKEN`: a PR opened with it does not trigger CI, and the wage
      PR needs CI.
-   - **To rotate it:** create the new one the same way, replace the secret, then revoke the old
-     one. When it lapses, the next run fails reading the issues and GitHub mails the failure.
+   - **To rotate it** (if it leaks, or as a yearly habit): create the new one the same way,
+     replace the secret, then revoke the old one. A revoked or invalid token makes the next run
+     fail reading the issues, and GitHub mails the failure.
 2. **The other secrets:** `CROMA_API_KEY` and `TAVILY_API_KEY` (above).
    - Without one of them its source fails in every run and, at the third run, opens a "fuente
      caída" issue.

@@ -171,7 +171,8 @@ and acts on GitHub with a token. Controls:
 - **The token.**
   - `WATCH_BOT_TOKEN` is fine-grained: this repository only; contents, issues and pull requests.
   - It cannot change settings or secrets, or approve the `corpus` environment.
-  - It expires in a year (`docs/deploy.md`).
+  - It does not expire (owner's choice, 2026-12-20): its narrow scope is the limit, and it is
+    rotated by hand if it leaks (`docs/deploy.md`).
   - The workflow's own token only reads.
 - **No database, no AWS.** The watch runs in GitHub with its own keys; its state is a branch of
   the public repo with no personal data (keys of norms, page text and fingerprints).

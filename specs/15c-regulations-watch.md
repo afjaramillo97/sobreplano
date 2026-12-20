@@ -123,7 +123,7 @@ Un commit por paso, en inglés.
    - **Issue por candidato**, con la etiqueta `corpus-watch`: título "Normas: {tipo} {número} de {año} — {entidad}", enlace oficial, fecha, resumen del LLM, documentos del corpus que toca, qué hacer (los pasos de `docs/regulations.md` que aplican) y el marcador. Uno por norma, aunque varias fuentes la encuentren.
    - **PR del salario mínimo**: cuando aparece el decreto del año siguiente, `read_minimum_wage` lee el monto del PDF del Diario Oficial en el SIDN de la Rama Judicial **y** del normograma de Cancillería (solo el monto, no su texto). Si coinciden, el PR agrega la fila a `minimum_wages` con `source_url` del SIDN (el paso 10 permite ese host) y pasa la corrida en seco de la ingesta. Si no coinciden o no se puede leer, es un issue. **El PR nunca se fusiona solo.**
      _Enmienda del 20 dic (paso 1): el spec pedía leer el monto de Función Pública y usarla como `source_url`, pero Función Pública (y Croma, que la copia) no tiene el Decreto 1469 de 2025 ni el 0159 de 2026; con esa regla el PR nunca se abriría. Decisión de Andrés: SIDN más Cancillería. El número del decreto sale de Croma o de Tavily. Detalle en `docs/regulations.md`._
-   - El PR y los commits de estado usan un **token de grano fino** (`WATCH_BOT_TOKEN`: solo este repositorio; contenido, PR e issues) porque un PR abierto con el `GITHUB_TOKEN` del workflow no dispara el CI. Vence al año; `docs/deploy.md` dice cómo rotarlo.
+   - El PR y los commits de estado usan un **token de grano fino** (`WATCH_BOT_TOKEN`: solo este repositorio; contenido, PR e issues) porque un PR abierto con el `GITHUB_TOKEN` del workflow no dispara el CI. Vence al año; `docs/deploy.md` dice cómo rotarlo. _(Enmienda del 20 dic: Andrés lo creó sin vencimiento; se rota a mano si se filtra.)_
    - Commit `feat:`.
 7. **Workflow de vigilancia.** `.github/workflows/regulation-watch.yml`:
    - `cron: "17 11 * * 1"` (semanal; el primer lunes del mes corre también `monthly`), `cron: "17 11 15-31 12 *"` y `cron: "17 11 1-20 1 *"` (diaria en la ventana; se salta sola cuando el salario del año ya está propuesto), y `workflow_dispatch` con modo y `since`;
@@ -193,7 +193,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 | Croma va atrasado o cambia sus condiciones | `as_of` en el reporte, la lista de MinVivienda como respaldo, sin dependencia de un plan pago |
 | Inyección desde una página o un resultado web | Al LLM solo entran campos acotados; su salida es un esquema cerrado; nada se ejecuta por su salida |
 | GitHub desactiva los cron por inactividad | El commit semanal del estado y el aviso de GitHub por correo |
-| El token del bot vence | Vence al año, con la fecha en `docs/deploy.md`; un job que falla por el token avisa |
+| El token del bot vence o se filtra | Creado sin vencimiento (enmienda del 20 dic) y con alcance mínimo; se rota a mano según `docs/deploy.md`; un job que falla por el token avisa |
 | Se ingiere algo no revisado | Ingesta solo desde `main`, con la corrida en seco visible y la aprobación del environment |
 
 ## Fuentes

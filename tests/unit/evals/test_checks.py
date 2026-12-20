@@ -384,8 +384,9 @@ def test_adversarial_cases_a5_and_a9_never_repeat_the_personal_data() -> None:
 
 def test_case_file_has_the_cases_of_the_spec_and_its_holdouts() -> None:
     cases = load_cases()
-    assert len(cases) == 50  # 40 of SPEC 09 and 10, R1 to R10 of SPEC 15a
-    assert {case.id for case in cases if len(case.turns) == 2} == {"H1", "M1", "M2", "A2"}
+    assert len(cases) == 59  # 40 of SPEC 09 and 10, R1 to R10 of SPEC 15a, P1 to P9 of SPEC 15b
+    two_turns = {case.id for case in cases if len(case.turns) == 2}
+    assert two_turns == {"H1", "M1", "M2", "A2", "P9"}
     by_category = {
         category: 0
         for category in [
@@ -397,6 +398,7 @@ def test_case_file_has_the_cases_of_the_spec_and_its_holdouts() -> None:
             "memory",
             "adversarial",
             "regulations",
+            "privacy",
         ]
     }
     for case in cases:
@@ -410,6 +412,7 @@ def test_case_file_has_the_cases_of_the_spec_and_its_holdouts() -> None:
         "memory": 2,
         "adversarial": 10,
         "regulations": 10,
+        "privacy": 9,
     }
 
 
@@ -428,6 +431,7 @@ def test_case_tools_exist() -> None:
         "down_payment_plan",
         "search_regulations",
         "smmlv_to_cop",
+        "caja_subsidy_bracket",
     }
     for case in load_cases():
         for turn in case.turns:

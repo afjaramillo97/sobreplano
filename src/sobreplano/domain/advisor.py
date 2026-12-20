@@ -1,4 +1,4 @@
-"""Advisor value types: one LLM call's usage and the advisor's reply to a message."""
+"""Advisor value types: one LLM call's usage, a turn's context and the reply to a message."""
 
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 from sobreplano.domain.errors import DomainValidationError
+from sobreplano.domain.subsidy import SubsidyProfile
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,16 @@ class AdvisorStep:
 
     tool: str  # name of the tool, as in tools_used
     phase: Literal["start", "end"]
+
+
+@dataclass(frozen=True)
+class TurnContext:
+    """What one turn knows besides the thread: never stored in the conversation (SPEC 15b).
+
+    profile is the subsidy profile, only when the person's permission is in force.
+    """
+
+    profile: SubsidyProfile | None = None
 
 
 @dataclass(frozen=True)

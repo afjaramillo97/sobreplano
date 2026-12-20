@@ -44,9 +44,10 @@ export function stepSummary(tools: readonly string[]): string[] {
   return [...new Set(tools.map(doneLabel))];
 }
 
+// "No escribas datos personales" moved to the notice of legal/notices/advisor_chat (SPEC 15b).
 export const NOTICE =
   "Respondo con los precios que publican las constructoras. No es asesoría financiera ni una " +
-  "oferta. No escribas datos personales.";
+  "oferta.";
 
 /** What the page does about an error, besides showing its text. */
 export type ErrorAction =

@@ -17,7 +17,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type StoredMessage =
   | { role: "user"; text: string; at: string }
-  | { role: "advisor"; text: string; tools: string[]; projects: string[]; at: string };
+  | {
+      role: "advisor";
+      text: string;
+      tools: string[];
+      projects: string[];
+      at: string;
+      /** The subsidy profile this answer used (SPEC 15b), for "Usé tu perfil". */
+      usedProfile?: { incomeBracket: string; caja: string };
+    };
 
 export type StoredConversation = {
   /** The server's thread_id. */
@@ -209,8 +217,15 @@ function isMessage(value: unknown): value is StoredMessage {
   }
   if (value.role === "user") return true;
   return (
-    value.role === "advisor" && isStringArray(value.tools) && isStringArray(value.projects)
+    value.role === "advisor" &&
+    isStringArray(value.tools) &&
+    isStringArray(value.projects) &&
+    (value.usedProfile === undefined || isUsedProfile(value.usedProfile))
   );
+}
+
+function isUsedProfile(value: unknown): boolean {
+  return isRecord(value) && typeof value.incomeBracket === "string" && typeof value.caja === "string";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

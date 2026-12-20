@@ -27,6 +27,29 @@ minimum_wages:
     decree: Decreto 1469 de 2025
     source_url: https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=191925
 
+# Caja subsidy for new housing by household income (SPEC 15b): ranges are (min, max] in SMMLV,
+# the subsidy is a cap, and no row covers more than 4 SMMLV. The 90 % share of the price is
+# art. 2.1.1.1.1.1.9 (ficha-subsidio-cajas-antioquia). Each row cites the passage behind it.
+subsidy_brackets:
+  - housing: new
+    bracket: up_to_2
+    min_income_smmlv: 0
+    max_income_smmlv: 2
+    max_subsidy_smmlv: 30
+    max_price_share_pct: 90
+    document: decreto-1077-2015
+    heading: Artículo 2.1.1.1.1.1.8, numeral 2
+    valid_from: 2019-08-26
+  - housing: new
+    bracket: over_2_up_to_4
+    min_income_smmlv: 2
+    max_income_smmlv: 4
+    max_subsidy_smmlv: 20
+    max_price_share_pct: 90
+    document: decreto-1077-2015
+    heading: Artículo 2.1.1.1.1.1.8, numeral 2
+    valid_from: 2019-08-26
+
 documents:
   # --- VIS and VIP caps -------------------------------------------------------
   - slug: ley-2294-2023

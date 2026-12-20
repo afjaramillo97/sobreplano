@@ -56,6 +56,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Consent
+         * @description Record one consent event; events are never changed or deleted.
+         *
+         *     Answers 422 when the hash is not the published notice's for that language, the purpose
+         *     version is not the active one, or a permission is granted without the age confirmation.
+         */
+        post: operations["record_consent_consents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/developers": {
         parameters: {
             query?: never;
@@ -88,6 +111,29 @@ export interface paths {
          * @description Return 200 if the database answers SELECT 1, else 503 with the same body shape.
          */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/minimum-wages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Minimum Wages
+         * @description List the loaded minimum wages, oldest year first, each with its decree and link.
+         *
+         *     The site shows the profile's income brackets in pesos of the year with them (SPEC 15b).
+         *     The Worker lets the edge keep the answer for a day.
+         */
+        get: operations["list_minimum_wages_minimum_wages_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -174,12 +220,24 @@ export interface components {
          */
         AreaBasis: "private" | "built";
         /**
+         * CajaOption
+         * @description The household's family compensation fund (caja de compensación), as the profile stores it.
+         * @enum {string}
+         */
+        CajaOption: "comfama" | "comfenalco_antioquia" | "other" | "none" | "undisclosed";
+        /**
          * ChatIn
          * @description A user message; without thread_id it starts a new conversation.
+         *
+         *     profile and consent_subject travel together: the server looks up that subject's
+         *     permission before the turn and uses the profile only if it is in force.
          */
         ChatIn: {
+            /** Consent Subject */
+            consent_subject?: string | null;
             /** Message */
             message: string;
+            profile?: components["schemas"]["ProfileIn"] | null;
             /** Thread Id */
             thread_id?: string | null;
         };
@@ -188,6 +246,7 @@ export interface components {
          * @description The advisor's answer and the conversation to continue it in.
          */
         ChatOut: {
+            profile_status: components["schemas"]["ProfileStatus"];
             /** Projects */
             projects: string[];
             /** Reply */
@@ -199,6 +258,57 @@ export interface components {
             thread_id: string;
             /** Tools Used */
             tools_used: string[];
+        };
+        /**
+         * ConsentIn
+         * @description A permission as the browser recorded it, with the version and hash of what was shown.
+         */
+        ConsentIn: {
+            /** Age Confirmed */
+            age_confirmed: boolean;
+            /**
+             * Channel
+             * @constant
+             */
+            channel: "web";
+            /** Granted */
+            granted: boolean;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "es" | "en";
+            /** Notice Hash */
+            notice_hash: string;
+            /** Notice Version */
+            notice_version: number;
+            /** Policy Version */
+            policy_version: number;
+            /** Purpose Code */
+            purpose_code: string;
+            /** Purpose Version */
+            purpose_version: number;
+            /**
+             * Subject Ref
+             * Format: uuid
+             */
+            subject_ref: string;
+        };
+        /**
+         * ConsentOut
+         * @description The stored event: its id (shown in "Mi perfil") and the server's time.
+         */
+        ConsentOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * DeveloperOut
@@ -258,6 +368,12 @@ export interface components {
             status: "ok" | "degraded";
         };
         /**
+         * IncomeBracket
+         * @description Household monthly income range, in minimum wages (SMMLV), as the profile stores it.
+         * @enum {string}
+         */
+        IncomeBracket: "up_to_2" | "over_2_up_to_4" | "over_4" | "undisclosed";
+        /**
          * LatestPriceOut
          * @description Most recent observed price of a unit type.
          */
@@ -307,6 +423,20 @@ export interface components {
             width: number | null;
         };
         /**
+         * MinimumWageOut
+         * @description The SMMLV of a year and the decree that set it (SPEC 15b).
+         */
+        MinimumWageOut: {
+            /** Amount Cop */
+            amount_cop: number;
+            /** Decree */
+            decree: string;
+            /** Source Url */
+            source_url: string;
+            /** Year */
+            year: number;
+        };
+        /**
          * Municipality
          * @description Municipalities of the Aburrá Valley; values are the slugs stored in the database.
          * @enum {string}
@@ -332,6 +462,21 @@ export interface components {
             price_cop: number;
             source: components["schemas"]["ObservationSource"];
         };
+        /**
+         * ProfileIn
+         * @description The subsidy profile kept in the browser: two codes, never free text (SPEC 15b).
+         */
+        ProfileIn: {
+            caja: components["schemas"]["CajaOption"];
+            income_bracket: components["schemas"]["IncomeBracket"];
+        };
+        /**
+         * ProfileStatus
+         * @description What happened to the profile a message brought: used, not sent, or refused for lack of a
+         *     permission in force (the turn then runs without it).
+         * @enum {string}
+         */
+        ProfileStatus: "used" | "not_sent" | "consent_missing";
         /**
          * ProjectDetailOut
          * @description A project with all its unit types and their price history.
@@ -600,6 +745,39 @@ export interface operations {
             };
         };
     };
+    record_consent_consents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_developers_developers_get: {
         parameters: {
             query?: never;
@@ -645,6 +823,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    list_minimum_wages_minimum_wages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinimumWageOut"][];
                 };
             };
         };

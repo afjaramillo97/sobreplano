@@ -1,4 +1,4 @@
-"""Request-scoped dependencies: database session, listing query and the advisor use case."""
+"""Request-scoped dependencies: database session, read queries, consents and the advisor."""
 
 from collections.abc import Callable, Generator, Iterator
 from contextlib import AbstractContextManager, contextmanager
@@ -8,8 +8,9 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session, sessionmaker
 
 from sobreplano.application.ask_advisor import AskAdvisor
-from sobreplano.domain.ports import ProjectListingQuery, RegulationCatalog
+from sobreplano.domain.ports import ConsentRepository, ProjectListingQuery, RegulationCatalog
 from sobreplano.infrastructure.advisor.checkpointer import open_checkpointer
+from sobreplano.infrastructure.db.consent_repository import SqlConsentRepository
 from sobreplano.infrastructure.db.project_listing_query import SqlProjectListingQuery
 from sobreplano.infrastructure.db.regulation_search import SqlRegulationCatalog
 from sobreplano.infrastructure.settings import Settings
@@ -44,6 +45,14 @@ def get_regulation_catalog(session: SessionDep) -> RegulationCatalog:
 
 
 RegulationCatalogDep = Annotated[RegulationCatalog, Depends(get_regulation_catalog)]
+
+
+def get_consent_repository(session: SessionDep) -> ConsentRepository:
+    """Consent purposes and events on the request's session."""
+    return SqlConsentRepository(session)
+
+
+ConsentRepositoryDep = Annotated[ConsentRepository, Depends(get_consent_repository)]
 
 
 def get_ask_advisor(request: Request, session: SessionDep) -> Iterator[AskAdvisor]:

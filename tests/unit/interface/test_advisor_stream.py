@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from test_rate_limit import Clock, InMemoryCounters
 
 from sobreplano.application.ask_advisor import AskAdvisor
-from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall
+from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
 from sobreplano.domain.errors import AdvisorLimitError, AdvisorUnavailableError
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface.api.dependencies import get_advisor_opener
@@ -39,13 +39,16 @@ class FakeAgent:
         self.error: Exception | None = None
         self.release: threading.Event | None = None  # when set, waits for it before answering
         self.messages: list[str] = []
+        self.contexts: list[TurnContext | None] = []
 
     def reply(
         self,
         thread_id: UUID,
         message: str,
         on_step: Callable[[AdvisorStep], None] | None = None,
+        context: TurnContext | None = None,
     ) -> AdvisorReply:
+        self.contexts.append(context)
         self.messages.append(message)
         for tool in ("search_projects", "get_project"):
             if on_step is not None:
@@ -177,6 +180,7 @@ def test_steps_come_in_order_and_the_answer_last(client: TestClient, world: Worl
         "reply": "Arrayanes del Sur es el más barato.",
         "tools_used": ["search_projects", "get_project"],
         "projects": ["arrayanes-del-sur"],
+        "profile_status": "not_sent",
         "remaining_today": 29,
     }
     assert world.threads.turns == {UUID(answer["thread_id"]): 1}

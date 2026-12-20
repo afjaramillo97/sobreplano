@@ -89,7 +89,34 @@ describe("AdvisorClient.send", () => {
         toolsUsed: ["search_projects"],
         projects: ["arrayanes-del-sur"],
         remainingToday: 27,
+        profileStatus: "not_sent",
       },
+    });
+  });
+
+  it("sends the subsidy profile with its consent subject and reads profile_status", async () => {
+    const { client, requests } = clientAnswering(
+      streamResponse([sse("answer", { ...ANSWER, profile_status: "consent_missing" })]),
+    );
+    const result = await client.send({
+      message: "¿Cuánto subsidio?",
+      threadId: null,
+      profile: { profile: { income_bracket: "up_to_2", caja: "comfama" }, subject: THREAD },
+    });
+    expect(JSON.parse(String(requests[0]?.init?.body))).toEqual({
+      message: "¿Cuánto subsidio?",
+      thread_id: null,
+      profile: { income_bracket: "up_to_2", caja: "comfama" },
+      consent_subject: THREAD,
+    });
+    expect(result.ok && result.answer.profileStatus).toBe("consent_missing");
+  });
+
+  it("refuses an unknown profile_status", async () => {
+    const { client } = clientAnswering(streamResponse([sse("answer", { ...ANSWER, profile_status: "maybe" })]));
+    expect(await client.send({ message: "Hola", threadId: null })).toEqual({
+      ok: false,
+      error: { kind: "unavailable" },
     });
   });
 

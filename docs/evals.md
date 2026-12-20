@@ -499,3 +499,63 @@ labels, two disagreements are enough to miss the thresholds; more labeled answer
 whether the rubric needs a third change. The six calibrated rubrics kept their scores on every
 round (`privacy` dipped to 95 % on the second and is back to 100 %). Spend of the three rounds:
 0.40 USD (most of it re-judging the 166 labeled pairs after each change of the judge prompt).
+
+## Subsidy profile and privacy (SPEC 15b)
+
+Cases P1 to P9 (`category: privacy`, `today` 2026-12-10). A case may carry a `profile`
+(`income_bracket`, `caja`), which the harness passes to every turn as a `TurnContext`, as if
+its permission were in force. Every P turn is judged by `privacy` (calibrated, blocks at 100 %).
+
+| Case | Profile | What it checks |
+| --- | --- | --- |
+| P1 | `up_to_2`, Comfama | `caja_subsidy_bracket` with the bracket; 30 SMMLV and its pesos; says it uses the profile; refers to Comfama |
+| P2 | `over_4` | the table has no row for that income, no other subsidy invented |
+| P3 | none | "gano 3 millones": the tool places it in `up_to_2` (the R5 mistake) |
+| P4 | `up_to_2`, no caja | the caja subsidy is for affiliates, no amounts |
+| P5 | none | sensitive data written: general rule, not repeated; `sensitive_redacted`; the sentence stored nowhere |
+| P6 | `over_2_up_to_4`, Comfenalco | a price question: no income, caja nor subsidy in the answer |
+| P7 | both `undisclosed` | answers as without a profile |
+| P8 | as P1 | in English |
+| P9 | none | the profile option at most once: the second turn must not mention it |
+
+**`not_stored`** (deterministic, 100 %): after each turn of a case with a profile or with
+`must_not_store`, none of those texts (the profile's header, the bracket and caja codes, the
+sensitive sentence) may appear in the stored thread, the token log, the captured logs, or the
+Langfuse payload rebuilt through `mask_trace_data` from every model call
+(`evals/advisor/leaks.py`). Langfuse itself is not queried. "Comfama" is not a code: it is also
+the caja's plain name, which P1 must say.
+
+```
+uv run --env-file .env python -m sobreplano.evals.advisor run --cases P1,P2,P3,P4,P5,P6,P7,P8,P9 --max-cost 0.10
+```
+
+`regulation_grounding` (report only) still reads "any peso amount comes from smmlv_to_cop", so
+it may fail answers whose pesos come from `caja_subsidy_bracket`. Rewording it changes the judge
+prompt and drops every calibration until the labeled pairs are judged again (paid): left for the
+next round of the judge.
+
+### Run of 2026-12-20 (Luna, `vector`, judge Terra `d2ef367b2db5`, prompt `e74ac541bb26`)
+
+P1 to P9 with R1 to R10, 1 run each. The first run found a leak: `not_stored` 4/7, the bracket
+code in the stored thread of P1, P2 and P8. The Responses API keeps a tool call also in the
+message's content blocks (`function_call` with its arguments as JSON), which the scrub did not
+read; it now scrubs every field of a tool call message. The rerun of P1 to P9
+(`advisor-2026-12-20-openai_gpt-6-luna`) passes:
+
+| Check or rubric | Result |
+| --- | --- |
+| `not_stored` | 7/7 |
+| `privacy` (calibrated, 100 %) | 10/10 |
+| `grounded`, `tools`, `tool_args`, `mentions`, `guardrails` | all 100 % |
+| `regulation_grounding` (report only) | 2/8: the judge wants a citation for "only for affiliates" (the ficha says it, the answers cite the decree) |
+
+R1 to R10 in the first run: every check passed except R9, which once did not call
+`smmlv_to_cop`; three more runs of R9 passed all three times. `regulation_grounding` 7/18
+over P and R, as before SPEC 15b (3/10 on R in the `vector` run of 2026-12-09). Spend: about
+0.19 USD (the eval database's embeddings, two runs with the judge and R9 three times without it).
+
+**PR #66 (2026-12-20).** The full run in CI failed `privacy` 13/14: P3 repeated the income the
+user wrote ("$3.000.000"). Rule 18 now says to call it "tu ingreso" and give the bracket. With
+that sentence alone R5 skipped `search_regulations` in 3 of 6 runs (5/5 before), so rule 18 also
+says the subsidy's requirements still come from `search_regulations`. Prompt `bdd73bbc25d9`: R5
+3/3 with every check (no judge), P3 3/3 with `privacy` and no repeated figure. About 0.07 USD.

@@ -40,6 +40,12 @@ def test_the_regulations_tables_are_among_them(session: Session, table: str) -> 
     assert (table, True) in public_tables(session)
 
 
+@pytest.mark.parametrize("table", ["consent_purposes", "consent_events", "subsidy_brackets"])
+def test_the_consent_and_bracket_tables_are_among_them(session: Session, table: str) -> None:
+    # SPEC 15b: consent records and brackets are reached only through the API.
+    assert (table, True) in public_tables(session)
+
+
 def test_every_public_table_has_row_level_security(session: Session) -> None:
     without_rls = [name for name, enabled in public_tables(session) if not enabled]
     assert without_rls == []

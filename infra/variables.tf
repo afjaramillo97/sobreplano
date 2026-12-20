@@ -75,3 +75,15 @@ variable "github_repository_subject" {
   type        = string
   default     = "afjaramillo97@128142098/sobreplano@1431332064"
 }
+
+variable "mail_domain" {
+  description = "Domain SES sends from (SPEC 15b)."
+  type        = string
+  default     = "viviendasobreplano.com"
+}
+
+variable "rights_email" {
+  description = "The only address the SES SMTP user may send as: the data rights channel."
+  type        = string
+  default     = "datos@viviendasobreplano.com"
+}

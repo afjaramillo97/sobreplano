@@ -19,14 +19,20 @@ type Fetch = (input: Request | string, init?: RequestInit) => Promise<Response>;
 export const API_PREFIX = "/api";
 export const STREAM_PATH = "/advisor/chat/stream";
 export const CHAT_PATH = "/advisor/chat";
+export const CONSENTS_PATH = "/consents";
 export const TURNSTILE_HEADER = "x-turnstile-token";
 export const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 // Turnstile's documented maximum; a longer one is refused without asking Cloudflare.
 const MAX_TOKEN_LENGTH = 2048;
 // The only client headers the API needs; cookies and the rest never leave the edge.
 const FORWARDED_HEADERS = ["content-type", "accept"] as const;
-// Public and already in the static site; the detail is not here, see cacheControl.
-const CACHED_PATHS = new Set(["/projects", "/developers"]);
+// Public and already in the static site; the detail is not here, see cacheControl. The
+// minimum wages change once a year, so a day is enough (SPEC 15b).
+const CACHED_PATHS = new Map([
+  ["/projects", 300],
+  ["/developers", 300],
+  ["/minimum-wages", 86_400],
+]);
 const ALLOWED_METHODS = "GET, HEAD, POST";
 // Lambda and its function URL add request ids and traces: they say what runs behind the edge.
 const AWS_HEADER_PREFIXES = ["x-amzn-", "x-amz-"] as const;
@@ -41,7 +47,7 @@ export function apiPath(pathname: string): string | null {
 /** Whether the bridge lets this method through to this API path. */
 export function isAllowed(method: string, path: string): boolean {
   if (method === "GET" || method === "HEAD") return true;
-  return method === "POST" && (path === STREAM_PATH || path === CHAT_PATH);
+  return method === "POST" && (path === STREAM_PATH || path === CHAT_PATH || path === CONSENTS_PATH);
 }
 
 /** The headers sent to the API: two of the client's, plus the origin secret and its IP. */
@@ -58,12 +64,13 @@ export function forwardHeaders(client: Headers, originSecret: string, clientIp: 
 
 /**
  * Cache-Control of an API response: five minutes for a 200 of the list and the developers,
- * no-store for everything else. Never the detail: a cached /projects/{slug} would skip
- * its rate limit per IP, the one that protects the price history.
+ * a day for the minimum wages, no-store for everything else. Never the detail: a cached
+ * /projects/{slug} would skip its rate limit per IP, the one that protects the price history.
  */
 export function cacheControl(method: string, path: string, status: number): string {
   const read = method === "GET" || method === "HEAD";
-  return read && status === 200 && CACHED_PATHS.has(path) ? "public, max-age=300" : "no-store";
+  const maxAge = CACHED_PATHS.get(path);
+  return read && status === 200 && maxAge !== undefined ? `public, max-age=${maxAge}` : "no-store";
 }
 
 /**

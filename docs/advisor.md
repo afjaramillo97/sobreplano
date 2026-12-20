@@ -48,6 +48,7 @@ Pydantic input and output (`tool_schemas.py`), compact JSON without nulls.
 | `down_payment_plan` | Monthly down payment until delivery and what is left for the loan |
 | `search_regulations` | Passages of the regulations corpus in force on `as_of` (today in Bogotá by default), each with its document (title, number, issuer, date, `status`, `source_url`, `reviewed_on`), heading, text, `valid_from`, `valid_to` and `amended_by`. Drafts and announcements always come, with their status. At most 2 per message (`MAX_REGULATION_SEARCHES_PER_MESSAGE`) |
 | `smmlv_to_cop` | An amount in SMMLV in pesos with the minimum wage of a year (`minimum_wages`), with the decree that set it. A year that is not loaded is an error, never another year |
+| `caja_subsidy_bracket` | SPEC 15b. Exactly one of a household's monthly income in pesos or a bracket code of the profile: the bracket (`locate_income`, `Decimal`, upper limits included), its limits in SMMLV and pesos, the maximum caja subsidy in SMMLV and pesos (none over 4 SMMLV), the 90 % share of the price, the year's wage and decree, and the norm behind the table (`subsidy_brackets`). It gives a cap, never whether a household qualifies |
 
 The maths is in `domain/finance.py` (pure, `Decimal`, tested); the model never does arithmetic.
 The rate has no default: the advisor asks for it.
@@ -175,6 +176,31 @@ the tools, so the evals and production go through the same path; what fired come
   `detail_limit`. Tools are built per message, so the count starts at zero each time.
 - **Per-IP limits** on `POST /advisor/chat`: 5 a minute and 30 a day, `503` if the counters
   are down. See `docs/security.md`.
+- **Sensitive mentions (SPEC 15b).** A sentence where the person tells sensitive data about
+  themselves or their household (a first-person or family marker followed by a term of Ley
+  1581, art. 5, or victim status: `redact_sensitive_mentions`) reaches the model, which answers
+  with the general rule, but the stored question keeps `[dato sensible]` and Langfuse's `mask`
+  does the same. Event: `sensitive_redacted`.
+
+## The subsidy profile (SPEC 15b)
+
+The site may send, with a message, a subsidy profile (`income_bracket`, `caja`: codes only) and
+the browser's consent id (`consent_subject`). Before the turn, the API reads the subject's last
+`advisor_profile` event (`profile_for_turn`): only a "yes" to the active notice version lets the
+profile through; otherwise the turn runs without it and answers `profile_status:
+consent_missing`. The answer always says `used`, `not_sent` or `consent_missing`.
+
+- `AskAdvisor` passes a `TurnContext` to the agent. `LangGraphAdvisor` adds `profile_context`
+  as a second system message on every model call of the turn, never in the checkpointed
+  thread, and the figure check counts its numbers as sources; the rewrite reads it too.
+- The thread keeps no bracket or caja code: a `caja_subsidy_bracket` call and its result are
+  stored with `[perfil de subsidio]` (`scrub_profile_codes`), and Langfuse's `mask` replaces the
+  profile message and the codes (`tracing.py`).
+- Prompt rules: **17** do not ask for sensitive data and, if written, answer with the general
+  rule without repeating it; **18** use the profile only when the question needs it, say so,
+  place an income only with `caja_subsidy_bracket` and never repeat the figure the user wrote ("tu ingreso"), no amounts without a caja, `undisclosed` is
+  unknown; **19** without a profile, mention the option at most once per conversation.
+- Eval cases P1 to P9 and the `not_stored` check: [evals.md](evals.md#subsidy-profile-and-privacy-spec-15b).
 
 ## Configuration
 
@@ -238,6 +264,17 @@ uv run --env-file .env python -m sobreplano.interface.cli.advisor_cleanup       
 
 Scheduling it comes with the API deploy (SPEC 12). `llm_usage` has no foreign key to the
 conversation, so the cost log survives the deletion.
+
+Since SPEC 15b the cleanup first deletes the conversation's Langfuse traces (its session is the
+`thread_id`), up to 10 delete requests a night (Hobby allows 50 a day of 1,000 traces each); a
+conversation whose traces could not all go waits for the next night. Production does not trace
+today (no `LANGFUSE_*` in its Lambdas), so that part does nothing there. For traces left from
+before, or from a night Langfuse was down:
+
+```bash
+uv run --env-file .env python -m sobreplano.interface.cli.purge_traces            # count
+uv run --env-file .env python -m sobreplano.interface.cli.purge_traces --apply    # delete
+```
 
 ## Measured cost
 

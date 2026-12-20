@@ -42,17 +42,21 @@ def build_advisor_graph(
     tools: Sequence[BaseTool],
     checkpointer: BaseCheckpointSaver[Any],
     extra_context: str = "",
+    turn_context: str = "",
 ) -> CompiledStateGraph[MessagesState, None, MessagesState, MessagesState]:
     """START → agent → (tools → agent)* → END, with memory per thread_id in checkpointer.
 
     Compiled per request, because the tools carry that request's database session.
     extra_context, if given, follows the system prompt as a second system message: the
     evals use it for the "every ficha in context" variant (SPEC 15a); production sends none.
+    turn_context (the subsidy profile, SPEC 15b) comes next, also as a system message: the
+    model reads it on every call of the turn, and it never enters the checkpointed thread.
     """
     model = chat_model.bind_tools(tools)
     system = [SystemMessage(SYSTEM_PROMPT.text)]
-    if extra_context:
-        system.append(SystemMessage(extra_context))
+    for text in (extra_context, turn_context):
+        if text:
+            system.append(SystemMessage(text))
 
     def agent(state: MessagesState) -> dict[str, list[BaseMessage]]:
         context = recent_messages(state["messages"], MAX_QUESTIONS_IN_CONTEXT)

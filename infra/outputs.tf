@@ -49,3 +49,16 @@ output "alerts_topic_arn" {
   description = "SNS topic of the error alarm."
   value       = aws_sns_topic.alerts.arn
 }
+
+output "ses_dkim_records" {
+  description = "The three DKIM CNAMEs to add in Cloudflare by hand (DNS only, not proxied)."
+  value = [
+    for token in aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens :
+    "${token}._domainkey.${var.mail_domain} CNAME ${token}.dkim.amazonses.com"
+  ]
+}
+
+output "ses_smtp_user" {
+  description = "IAM user whose access key, created by hand, becomes the SMTP credentials."
+  value       = aws_iam_user.ses_smtp.name
+}

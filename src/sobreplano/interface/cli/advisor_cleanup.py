@@ -1,12 +1,19 @@
-"""Delete advisor conversations without messages in 7 days: checkpoints and their row."""
+"""Delete advisor conversations without messages in 7 days: Langfuse traces, checkpoints, row."""
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from pydantic import ValidationError
 
 from sobreplano.infrastructure.advisor.checkpointer import open_checkpointer
+from sobreplano.infrastructure.advisor.trace_deletion import (
+    CLEANUP_DELETE_REQUESTS,
+    TraceDeleter,
+    build_trace_deleter,
+)
+from sobreplano.infrastructure.advisor.tracing import langfuse_client
 from sobreplano.infrastructure.db.advisor_thread_repository import SqlAdvisorThreadRepository
 from sobreplano.infrastructure.db.engine import create_db_engine, create_session_factory
 from sobreplano.infrastructure.settings import Settings, load_settings
@@ -14,16 +21,30 @@ from sobreplano.infrastructure.settings import Settings, load_settings
 RETENTION_DAYS = 7
 
 
+def settings_trace_deleter(settings: Settings) -> TraceDeleter | None:
+    """The nightly deleter over the process' Langfuse client; None when tracing is off."""
+    return build_trace_deleter(langfuse_client(settings), CLEANUP_DELETE_REQUESTS)
+
+
 def delete_inactive(
-    settings: Settings, now: datetime, *, dry_run: bool = False, null_pool: bool = False
+    settings: Settings,
+    now: datetime,
+    *,
+    dry_run: bool = False,
+    null_pool: bool = False,
+    trace_deleter: Callable[[Settings], TraceDeleter | None] = settings_trace_deleter,
 ) -> int:
     """Delete the conversations without messages since now minus RETENTION_DAYS.
 
-    Returns how many were deleted, or with dry_run how many would be.
+    Their Langfuse traces go first (SPEC 15b): a conversation whose traces could not all be
+    deleted (the day's request budget ran out) stays for the next run. trace_deleter builds
+    the deleter from the settings (None: tracing is off). Returns how many conversations
+    were deleted, or with dry_run how many would be.
 
     Raises:
         sqlalchemy.exc.SQLAlchemyError, psycopg.Error: if the database fails; what was
             deleted before stays deleted, and the next run finishes the rest.
+        Exception: whatever the Langfuse client raises; no conversation is deleted then.
     """
     cutoff = now - timedelta(days=RETENTION_DAYS)
     engine = create_db_engine(settings.database_url, null_pool=null_pool)
@@ -33,6 +54,7 @@ def delete_inactive(
             inactive = threads.list_inactive_since(cutoff)
             if dry_run:
                 return len(inactive)
+            inactive = without_traces(inactive, trace_deleter(settings))
             with open_checkpointer(settings.database_url) as checkpointer:
                 for thread_id in inactive:
                     # Checkpoints first (autocommit): if this stops halfway, the row is still
@@ -43,6 +65,20 @@ def delete_inactive(
             return len(inactive)
     finally:
         engine.dispose()
+
+
+def without_traces(inactive: list[UUID], traces: TraceDeleter | None) -> list[UUID]:
+    """Delete the Langfuse traces of these conversations; the ones left with none, in order.
+
+    With tracing off (traces is None) every conversation may go.
+
+    Raises:
+        Exception: whatever the Langfuse client raises.
+    """
+    if traces is None:
+        return inactive
+    done = set(traces.delete_sessions([str(thread_id) for thread_id in inactive]).done_sessions)
+    return [thread_id for thread_id in inactive if str(thread_id) in done]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

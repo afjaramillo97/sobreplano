@@ -37,7 +37,14 @@ from sobreplano.domain.regulations import (
     RetrievedPassage,
     SearchMode,
 )
-from sobreplano.infrastructure.db.models import LegalDocumentRow, LegalPassageRow, MinimumWageRow
+from sobreplano.domain.subsidy import SubsidyBracket
+from sobreplano.infrastructure.db.models import (
+    LegalDocumentRow,
+    LegalPassageRow,
+    MinimumWageRow,
+    SubsidyBracketRow,
+)
+from sobreplano.infrastructure.db.regulation_repository import NEW_HOUSING, to_bracket
 
 _FICHAS = (DocumentKind.FICHA, DocumentKind.ANNOUNCEMENT)
 CANDIDATES_PER_RANKING = 20  # best passages each ranking contributes to the fusion
@@ -127,7 +134,7 @@ class SqlRegulationSearch:
 
 
 class SqlRegulationCatalog:
-    """Lists the corpus documents and reads the minimum wages, in one session."""
+    """Lists the corpus documents and reads the minimum wages and subsidy brackets."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -149,6 +156,39 @@ class SqlRegulationCatalog:
         return MinimumWage(
             year=row.year, amount_cop=row.amount_cop, decree=row.decree, source_url=row.source_url
         )
+
+    def get_document(self, slug: str) -> LegalDocument | None:
+        """One corpus document by slug, without its text, or None."""
+        row = self._session.scalars(
+            select(LegalDocumentRow).where(LegalDocumentRow.slug == slug)
+        ).first()
+        return None if row is None else _document(row)
+
+    def list_wages(self) -> list[MinimumWage]:
+        """Every loaded minimum wage, oldest year first."""
+        rows = self._session.scalars(select(MinimumWageRow).order_by(MinimumWageRow.year)).all()
+        return [
+            MinimumWage(
+                year=row.year,
+                amount_cop=row.amount_cop,
+                decree=row.decree,
+                source_url=row.source_url,
+            )
+            for row in rows
+        ]
+
+    def brackets_on(self, day: date) -> list[SubsidyBracket]:
+        """The new-housing subsidy brackets in force on day, lowest income first."""
+        rows = self._session.scalars(
+            select(SubsidyBracketRow)
+            .where(
+                SubsidyBracketRow.housing == NEW_HOUSING,
+                SubsidyBracketRow.valid_from <= day,
+                or_(SubsidyBracketRow.valid_to.is_(None), SubsidyBracketRow.valid_to > day),
+            )
+            .order_by(SubsidyBracketRow.min_income_smmlv)
+        ).all()
+        return [to_bracket(row) for row in rows]
 
 
 def _in_force(as_of: date) -> ColumnElement[bool]:

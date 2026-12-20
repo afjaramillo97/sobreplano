@@ -21,7 +21,7 @@ from sobreplano.evals.advisor.database import (
     check_local,
     eval_database_url,
 )
-from sobreplano.evals.regulations.corpus import eval_corpus
+from sobreplano.evals.regulations.corpus import eval_brackets, eval_corpus
 from sobreplano.evals.regulations.retrieval import (
     load_retrieval_cases,
     run_retrieval,
@@ -73,11 +73,14 @@ def _prepare(session: Session, embedder: Embedder) -> int:
         repository.stored_documents(),
         repository.stored_wages(),
         embedder.model,
+        eval_brackets(),
+        repository.stored_brackets(),
     )
     result = RegulationIngester(repository, embedder, SqlLlmUsageRepository(session)).apply(plan)
     session.commit()
     print(
-        f"evals corpus: {len(documents)} documents, {result.passages_written} passages written, "
+        f"evals corpus: {len(documents)} documents, {len(plan.brackets)} subsidy brackets, "
+        f"{result.passages_written} passages written, "
         f"{result.embedded} embedded ({result.embedding_tokens} tokens)"
     )
     return 0

@@ -58,6 +58,20 @@ Barbosa was on the 150 SMMLV list of Decreto 1467 de 2019 and left it with Decre
 
 The 2026 decree was suspended by the Consejo de Estado on 2026-02-12. The transitory Decreto 0159 de 2026 (2026-02-19) kept the same amount, and the Consejo de Estado revoked the suspension in July 2026, so Decreto 1469 de 2025 governs again. The validity of the 23 % raise is still awaiting a final ruling. The amount was the same throughout the year.
 
+## Caja subsidy brackets (SPEC 15b)
+
+`subsidy_brackets:` in `corpus/manifest.yaml`, in SMMLV, each row with the document and heading
+of the passage behind it (Decreto 1077 de 2015, art. 2.1.1.1.1.1.8, numeral 2):
+
+| Bracket | Household income | Maximum caja subsidy | Share of the price |
+| --- | --- | --- | --- |
+| `up_to_2` | up to 2 SMMLV | 30 SMMLV | at most 90 % (art. 2.1.1.1.1.1.9) |
+| `over_2_up_to_4` | more than 2 and up to 4 SMMLV | 20 SMMLV | at most 90 % |
+
+`ingest_regulations` loads them like the minimum wages (dry run by default, `--apply` to write)
+and stops with a problem when the cited passage is not in the corpus for the bracket's whole
+validity. Over 4 SMMLV there is no row: `caja_subsidy_bracket` says so.
+
 ## What changed from the spec's initial list
 
 - **2026 minimum wage decree:** it is Decreto 1469 de 2025, not 0159 de 2026 (that one was transitory).

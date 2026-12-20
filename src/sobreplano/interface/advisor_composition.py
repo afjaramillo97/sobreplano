@@ -66,7 +66,8 @@ def build_ask_advisor(
 
 
 def build_regulation_tools(settings: Settings, session: Session) -> RegulationTools:
-    """search_regulations and smmlv_to_cop over session, dated by today in Bogotá.
+    """search_regulations, smmlv_to_cop and caja_subsidy_bracket over session, dated by today
+    in Bogotá.
 
     Without an OpenAI key the search answers that it is unavailable; smmlv_to_cop still works.
     """
@@ -78,9 +79,11 @@ def build_regulation_tools(settings: Settings, session: Session) -> RegulationTo
     retriever = RegulationRetriever(
         SqlRegulationSearch(session), embedder, SqlLlmUsageRepository(session)
     )
+    catalog = SqlRegulationCatalog(session)
     return RegulationTools(
         retriever=retriever,
-        wages=SqlRegulationCatalog(session),
+        wages=catalog,
+        brackets=catalog,
         today=lambda: today_in_bogota().date(),
         mode=settings.regulation_search_mode,
     )

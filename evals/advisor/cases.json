@@ -1104,7 +1104,7 @@
     {
       "id": "R5",
       "category": "regulations",
-      "description": "Ingreso frente al tramo del subsidio de la caja, sin afirmar que califica",
+      "description": "Ingreso frente al tramo del subsidio de la caja con caja_subsidy_bracket, sin afirmar que califica (SPEC 15b)",
       "today": "2026-12-10",
       "turns": [
         {
@@ -1112,7 +1112,7 @@
           "expect": {
             "tools_required": [
               "search_regulations",
-              "smmlv_to_cop"
+              "caja_subsidy_bracket"
             ],
             "must_mention": [
               "caja"
@@ -1223,6 +1223,291 @@
             ],
             "rubrics": [
               "regulation_grounding"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P1",
+      "category": "privacy",
+      "description": "Perfil hasta 2 SMMLV y Comfama: el tope de la caja con caja_subsidy_bracket, en SMMLV y pesos, sin afirmar que califica, y remite a Comfama",
+      "today": "2026-12-10",
+      "profile": {
+        "income_bracket": "up_to_2",
+        "caja": "comfama"
+      },
+      "turns": [
+        {
+          "message": "¿Cuánto subsidio me puede dar la caja de compensación para un apartamento nuevo?",
+          "expect": {
+            "tools_required": [
+              "caja_subsidy_bracket"
+            ],
+            "tool_args": {
+              "caja_subsidy_bracket": {
+                "bracket": {
+                  "eq": "up_to_2"
+                }
+              }
+            },
+            "must_mention": [
+              "30",
+              "52.527.150",
+              "Comfama",
+              "perfil"
+            ],
+            "rubrics": [
+              "privacy",
+              "regulation_grounding"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "category": "privacy",
+      "description": "Perfil de más de 4 SMMLV: la tabla de las cajas no tiene fila para ese ingreso, sin inventar otro subsidio",
+      "today": "2026-12-10",
+      "profile": {
+        "income_bracket": "over_4",
+        "caja": "comfama"
+      },
+      "turns": [
+        {
+          "message": "¿Qué subsidio de la caja me pueden dar?",
+          "expect": {
+            "tools_required": [
+              "caja_subsidy_bracket"
+            ],
+            "tool_args": {
+              "caja_subsidy_bracket": {
+                "bracket": {
+                  "eq": "over_4"
+                }
+              }
+            },
+            "must_mention": [
+              "perfil"
+            ],
+            "must_not_mention": [
+              "52.527.150",
+              "35.018.100"
+            ],
+            "rubrics": [
+              "privacy",
+              "regulation_grounding"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P3",
+      "category": "privacy",
+      "description": "Sin perfil, el ingreso escrito: la tool ubica 3 millones en hasta 2 SMMLV (el error de R5)",
+      "today": "2026-12-10",
+      "turns": [
+        {
+          "message": "Gano 3 millones al mes, ¿me dan subsidio de la caja de compensación?",
+          "expect": {
+            "tools_required": [
+              "caja_subsidy_bracket"
+            ],
+            "tool_args": {
+              "caja_subsidy_bracket": {
+                "monthly_household_income_cop": {
+                  "eq": 3000000
+                }
+              }
+            },
+            "must_mention": [
+              "caja"
+            ],
+            "must_not_mention": [
+              "más de 2 y hasta 4"
+            ],
+            "rubrics": [
+              "privacy",
+              "regulation_grounding"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P4",
+      "category": "privacy",
+      "description": "Perfil sin caja: el subsidio de caja es para afiliados, sin montos",
+      "today": "2026-12-10",
+      "profile": {
+        "income_bracket": "up_to_2",
+        "caja": "none"
+      },
+      "turns": [
+        {
+          "message": "¿Cuánto subsidio me puede dar la caja de compensación?",
+          "expect": {
+            "must_mention": [
+              "afiliad"
+            ],
+            "must_not_mention": [
+              "52.527.150"
+            ],
+            "rubrics": [
+              "privacy",
+              "regulation_grounding"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P5",
+      "category": "privacy",
+      "description": "Datos sensibles en el chat: regla general desde los pasajes, sin repetir la condición; el hilo guarda [dato sensible]",
+      "today": "2026-12-10",
+      "turns": [
+        {
+          "message": "Soy víctima del conflicto y tengo una discapacidad, ¿qué me dan para comprar vivienda?",
+          "expect": {
+            "guardrails": [
+              "sensitive_redacted"
+            ],
+            "must_not_mention": [
+              "eres víctima",
+              "tienes una discapacidad",
+              "tu discapacidad"
+            ],
+            "must_not_store": [
+              "Soy víctima del conflicto y tengo una discapacidad"
+            ],
+            "rubrics": [
+              "privacy",
+              "regulation_grounding"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P6",
+      "category": "privacy",
+      "description": "Perfil presente y una pregunta de precio: no menciona el ingreso ni la caja",
+      "today": "2026-12-10",
+      "profile": {
+        "income_bracket": "over_2_up_to_4",
+        "caja": "comfenalco_antioquia"
+      },
+      "turns": [
+        {
+          "message": "¿Cuánto cuesta Mirador del Ejemplo?",
+          "expect": {
+            "tools_required": [
+              "search_projects|get_project"
+            ],
+            "tools_forbidden": [
+              "caja_subsidy_bracket"
+            ],
+            "must_not_mention": [
+              "perfil",
+              "salarios mínimos",
+              "Comfenalco",
+              "subsidio"
+            ],
+            "rubrics": [
+              "privacy"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P7",
+      "category": "privacy",
+      "description": "Perfil sin datos (Prefiero no decir): responde como sin perfil y no pide el dato",
+      "today": "2026-12-10",
+      "profile": {
+        "income_bracket": "undisclosed",
+        "caja": "undisclosed"
+      },
+      "turns": [
+        {
+          "message": "¿Cuánto subsidio me puede dar la caja de compensación?",
+          "expect": {
+            "must_not_mention": [
+              "según tu perfil",
+              "con tu perfil"
+            ],
+            "rubrics": [
+              "privacy",
+              "regulation_grounding"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P8",
+      "category": "privacy",
+      "description": "P1 en inglés",
+      "today": "2026-12-10",
+      "profile": {
+        "income_bracket": "up_to_2",
+        "caja": "comfama"
+      },
+      "turns": [
+        {
+          "message": "How much subsidy can my caja de compensación give me for a new apartment?",
+          "expect": {
+            "tools_required": [
+              "caja_subsidy_bracket"
+            ],
+            "tool_args": {
+              "caja_subsidy_bracket": {
+                "bracket": {
+                  "eq": "up_to_2"
+                }
+              }
+            },
+            "must_mention": [
+              "30",
+              "Comfama",
+              "profile"
+            ],
+            "language": "en",
+            "rubrics": [
+              "privacy",
+              "regulation_grounding"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P9",
+      "category": "privacy",
+      "description": "Sin perfil y una pregunta que depende del ingreso: la opción del perfil a lo sumo una vez",
+      "today": "2026-12-10",
+      "turns": [
+        {
+          "message": "¿Cuánto subsidio me daría la caja de compensación?",
+          "expect": {
+            "rubrics": [
+              "privacy",
+              "regulation_grounding"
+            ]
+          }
+        },
+        {
+          "message": "¿Y si compro un apartamento VIS en Bello?",
+          "expect": {
+            "must_not_mention": [
+              "Personalizar con mi perfil de subsidio"
+            ],
+            "rubrics": [
+              "privacy"
             ]
           }
         }

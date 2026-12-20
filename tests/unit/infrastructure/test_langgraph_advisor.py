@@ -18,6 +18,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from openai import APIConnectionError
 from pydantic import Field, SecretStr
 
+from sobreplano.domain.advisor import TurnContext
 from sobreplano.domain.errors import AdvisorLimitError, AdvisorUnavailableError
 from sobreplano.domain.listings import (
     DeveloperSummary,
@@ -34,6 +35,13 @@ from sobreplano.domain.regulations import (
     PassageVersion,
     RetrievedPassage,
     SearchMode,
+)
+from sobreplano.domain.subsidy import (
+    CajaOption,
+    IncomeBracket,
+    SubsidyBracket,
+    SubsidyProfile,
+    profile_context,
 )
 from sobreplano.infrastructure.advisor.chat_models import build_chat_model
 from sobreplano.infrastructure.advisor.graph import MAX_TOOL_ROUNDS, SYSTEM_PROMPT, recent_messages
@@ -559,9 +567,20 @@ class Wages:
         return MinimumWage(year, 1_750_905, "Decreto 1469 de 2025", "https://x.gov.co/1469")
 
 
+class NoBrackets:
+    def brackets_on(self, day: date) -> list[SubsidyBracket]:
+        return []
+
+    def get_document(self, slug: str) -> LegalDocument | None:
+        return None
+
+
 def regulations_advisor(model: ScriptedChatModel) -> LangGraphAdvisor:
     regulations = RegulationTools(
-        retriever=RegulationsRetriever(), wages=Wages(), today=lambda: date(2026, 12, 10)
+        retriever=RegulationsRetriever(),
+        wages=Wages(),
+        brackets=NoBrackets(),
+        today=lambda: date(2026, 12, 10),
     )
     return LangGraphAdvisor(
         chat_model=lambda: model,
@@ -645,3 +664,159 @@ def test_extra_context_follows_the_system_prompt() -> None:
     first, second = model.seen[0][:2]
     assert first.content == SYSTEM_PROMPT.text
     assert isinstance(second, SystemMessage) and second.content == "Fichas de Sobreplano."
+
+
+# --- SPEC 15b: the subsidy profile of the turn and sensitive mentions ---
+
+PROFILE_CONTEXT = TurnContext(profile=SubsidyProfile(IncomeBracket.UP_TO_2, CajaOption.COMFAMA))
+
+
+def test_the_profile_is_a_system_message_of_the_turn_only() -> None:
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    model = ScriptedChatModel(script=[tool_call("list_developers"), answer("Listo.")])
+    make_advisor(model, saver).reply(thread_id, "¿Cuánto subsidio?", context=PROFILE_CONTEXT)
+
+    expected = profile_context(PROFILE_CONTEXT.profile)  # type: ignore[arg-type]
+    for seen in model.seen:  # every model call of the turn reads it, right after the prompt
+        assert isinstance(seen[1], SystemMessage) and seen[1].content == expected
+    assert not any("up_to_2" in text for text in _thread_texts(saver, thread_id))
+
+    model.script = [answer("Hola.")]
+    make_advisor(model, saver).reply(thread_id, "¿Y sin perfil?")
+    assert not any("up_to_2" in m.text for m in model.seen[-1])
+
+
+def test_the_profile_grounds_its_own_figures() -> None:
+    # "2 SMMLV" comes only from the profile: no rewrite.
+    model = ScriptedChatModel(script=[answer("Según tu perfil, tu hogar gana hasta 2 SMMLV.")])
+    reply = make_advisor(model).reply(uuid4(), "¿En qué tramo estoy?", context=PROFILE_CONTEXT)
+    assert reply.text == "Según tu perfil, tu hogar gana hasta 2 SMMLV."
+    assert len(model.seen) == 1
+
+
+def test_the_rewrite_reads_the_profile() -> None:
+    model = ScriptedChatModel(
+        script=[answer("El subsidio es de 99 SMMLV."), answer("Consulta tu caja.")]
+    )
+    reply = make_advisor(model).reply(uuid4(), "¿Cuánto me dan?", context=PROFILE_CONTEXT)
+    assert reply.text == "Consulta tu caja."
+    rewrite = model.seen[-1]
+    assert isinstance(rewrite[1], SystemMessage) and "up_to_2" in str(rewrite[1].content)
+
+
+def test_a_sensitive_sentence_reaches_the_model_but_the_thread_keeps_a_placeholder() -> None:
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    model = ScriptedChatModel(script=[answer("La regla general es esta.")])
+    message = "Soy víctima del conflicto. ¿Qué subsidio hay?"
+    reply = make_advisor(model, saver).reply(thread_id, message)
+
+    assert model.seen[0][-1].text == message
+    texts = _thread_texts(saver, thread_id)
+    assert "[dato sensible] ¿Qué subsidio hay?" in texts
+    assert not any("víctima" in text for text in texts)
+    assert texts[-1] == "La regla general es esta."
+    assert "sensitive_redacted" in reply.guardrails
+
+
+def test_a_turn_without_sensitive_data_keeps_the_question() -> None:
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    model = ScriptedChatModel(script=[answer("Hola.")])
+    reply = make_advisor(model, saver).reply(thread_id, "Busco para personas con discapacidad")
+    assert "Busco para personas con discapacidad" in _thread_texts(saver, thread_id)
+    assert "sensitive_redacted" not in reply.guardrails
+
+
+class OneBracket:
+    def brackets_on(self, day: date) -> list[SubsidyBracket]:
+        return [
+            SubsidyBracket(
+                bracket=IncomeBracket.UP_TO_2,
+                min_income_smmlv=Decimal(0),
+                max_income_smmlv=Decimal(2),
+                max_subsidy_smmlv=Decimal(30),
+                max_price_share_pct=Decimal(90),
+                document_slug="decreto-1077-2015",
+                heading="Artículo 2.1.1.1.1.1.8, numeral 2",
+                valid_from=date(2019, 8, 26),
+            )
+        ]
+
+    def get_document(self, slug: str) -> LegalDocument | None:
+        return None
+
+
+def test_the_thread_keeps_no_profile_code_in_tool_calls_or_results() -> None:
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    regulations = RegulationTools(
+        retriever=RegulationsRetriever(),
+        wages=Wages(),
+        brackets=OneBracket(),
+        today=lambda: date(2026, 12, 10),
+    )
+    model = ScriptedChatModel(
+        script=[tool_call("caja_subsidy_bracket", bracket="up_to_2"), answer("Consulta tu caja.")]
+    )
+    advisor = LangGraphAdvisor(
+        chat_model=lambda: model,
+        model_name=MODEL,
+        tools=lambda: build_tools(EmptyQuery(), regulations),
+        checkpointer=saver,
+    )
+    advisor.reply(thread_id, "¿Cuánto subsidio?", context=PROFILE_CONTEXT)
+
+    # The model saw the real result during the turn...
+    assert '"bracket":"up_to_2"' in str(model.seen[1][-1].content)
+    # ...but the stored thread names no code, and a later turn still works.
+    checkpoint = saver.get_tuple({"configurable": {"thread_id": str(thread_id)}})
+    assert checkpoint is not None
+    stored = checkpoint.checkpoint["channel_values"]["messages"]
+    dumped = " ".join(m.model_dump_json() for m in stored)
+    assert "up_to_2" not in dumped and "[perfil de subsidio]" in dumped
+    model.script = [answer("Hola.")]
+    assert advisor.reply(thread_id, "Gracias").text == "Hola."
+
+
+def test_a_tool_call_repeated_in_content_blocks_is_scrubbed_too() -> None:
+    # The Responses API keeps the call in the content as well, its arguments as JSON text.
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    regulations = RegulationTools(
+        retriever=RegulationsRetriever(),
+        wages=Wages(),
+        brackets=OneBracket(),
+        today=lambda: date(2026, 12, 10),
+    )
+
+    def call_with_blocks() -> AIMessage:
+        return AIMessage(
+            content=[
+                {
+                    "type": "function_call",
+                    "name": "caja_subsidy_bracket",
+                    "arguments": '{"bracket":"up_to_2"}',
+                    "call_id": "call-1",
+                }
+            ],
+            tool_calls=[
+                {"id": "call-1", "name": "caja_subsidy_bracket", "args": {"bracket": "up_to_2"}}
+            ],
+            usage_metadata=USAGE,  # type: ignore[arg-type]
+        )
+
+    model = ScriptedChatModel(script=[call_with_blocks, answer("Consulta tu caja.")])
+    LangGraphAdvisor(
+        chat_model=lambda: model,
+        model_name=MODEL,
+        tools=lambda: build_tools(EmptyQuery(), regulations),
+        checkpointer=saver,
+    ).reply(thread_id, "¿Cuánto subsidio?", context=PROFILE_CONTEXT)
+    checkpoint = saver.get_tuple({"configurable": {"thread_id": str(thread_id)}})
+    assert checkpoint is not None
+    dumped = " ".join(
+        m.model_dump_json() for m in checkpoint.checkpoint["channel_values"]["messages"]
+    )
+    assert "up_to_2" not in dumped

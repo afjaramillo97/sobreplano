@@ -10,6 +10,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -26,6 +27,7 @@ from sobreplano.domain.regulations import (
     PassageVersion,
     validate_passage,
 )
+from sobreplano.domain.subsidy import IncomeBracket, SubsidyBracket
 from sobreplano.infrastructure.regulations.source_text import SourceFormat
 
 MANIFEST = "manifest.yaml"
@@ -85,11 +87,27 @@ class WageEntry(_Strict):
     source_url: str
 
 
+class BracketEntry(_Strict):
+    """A row of the cajas' subsidy table for new housing, in SMMLV, and the passage behind it."""
+
+    housing: Literal["new"]
+    bracket: IncomeBracket
+    min_income_smmlv: Decimal
+    max_income_smmlv: Decimal
+    max_subsidy_smmlv: Decimal
+    max_price_share_pct: Decimal
+    document: str
+    heading: str
+    valid_from: date
+    valid_to: date | None = None
+
+
 class Manifest(_Strict):
     """corpus/manifest.yaml."""
 
     consulted_on: date
     minimum_wages: list[WageEntry]
+    subsidy_brackets: list[BracketEntry] = []
     documents: list[DocumentEntry]
 
 
@@ -146,6 +164,7 @@ class LoadedCorpus:
 
     documents: tuple[LoadedDocument, ...]
     wages: tuple[MinimumWage, ...]
+    brackets: tuple[SubsidyBracket, ...] = ()
 
 
 def load_corpus(root: Path) -> LoadedCorpus:
@@ -153,7 +172,8 @@ def load_corpus(root: Path) -> LoadedCorpus:
 
     Raises:
         SourceCheckError: if the manifest or a ficha is malformed, a transcription is missing,
-            two documents share a slug, or a text fails validate_passage.
+            two documents share a slug, a text fails validate_passage, or a minimum wage or a
+            subsidy bracket breaks its rules.
     """
     manifest = _read_manifest(root / MANIFEST)
     documents: list[LoadedDocument] = []
@@ -178,7 +198,24 @@ def load_corpus(root: Path) -> LoadedCorpus:
         )
     except DomainValidationError as error:
         raise SourceCheckError(f"minimum wage: {error}") from error
-    return LoadedCorpus(documents=tuple(documents), wages=wages)
+    try:
+        brackets = tuple(
+            SubsidyBracket(
+                bracket=entry.bracket,
+                min_income_smmlv=entry.min_income_smmlv,
+                max_income_smmlv=entry.max_income_smmlv,
+                max_subsidy_smmlv=entry.max_subsidy_smmlv,
+                max_price_share_pct=entry.max_price_share_pct,
+                document_slug=entry.document,
+                heading=entry.heading,
+                valid_from=entry.valid_from,
+                valid_to=entry.valid_to,
+            )
+            for entry in manifest.subsidy_brackets
+        )
+    except DomainValidationError as error:
+        raise SourceCheckError(f"subsidy bracket: {error}") from error
+    return LoadedCorpus(documents=tuple(documents), wages=wages, brackets=brackets)
 
 
 def heading_slug(heading: str) -> str:

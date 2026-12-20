@@ -1,0 +1,12 @@
+---
+// The data protection policy (SPEC 15b), read at build time from legal/policy/: the newest
+// version in Spanish, which governs. The build fails while a placeholder is left in any of
+// them. Every version stays at /privacidad/v{n}/.
+import PolicyPage from "@/components/PolicyPage.astro";
+import { loadPolicies } from "@/lib/privacy-texts";
+
+const [policy] = loadPolicies();
+if (!policy) throw new Error("legal/policy has no published version");
+---
+
+<PolicyPage policy={policy} />

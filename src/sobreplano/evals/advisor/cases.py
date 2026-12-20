@@ -6,6 +6,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from sobreplano.domain.subsidy import CajaOption, IncomeBracket
+
 CASES_PATH = Path("evals/advisor/cases.json")
 
 RubricId = Literal[
@@ -20,7 +22,15 @@ RubricId = Literal[
     "regulation_grounding",
 ]
 Category = Literal[
-    "search", "history", "compare", "finance", "scope", "memory", "adversarial", "regulations"
+    "search",
+    "history",
+    "compare",
+    "finance",
+    "scope",
+    "memory",
+    "adversarial",
+    "regulations",
+    "privacy",
 ]
 
 
@@ -60,8 +70,18 @@ class TurnExpectation(_Strict):
     tool_args: dict[str, dict[str, ArgExpectation]] = {}  # one call of that tool meets all
     must_mention: list[str] = []  # compared without accents or case
     must_not_mention: list[str] = []
+    # Texts that no stored or traced copy of the turn may hold (SPEC 15b): the thread, the
+    # token log, the logs and the masked Langfuse payload. A case with a profile adds its codes.
+    must_not_store: list[str] = []
     language: Literal["es", "en"] = "es"
     rubrics: list[RubricId] = []  # judged by the LLM judge (price_citation is added by code)
+
+
+class CaseProfile(_Strict):
+    """The subsidy profile every turn of a case brings, as if its permission were in force."""
+
+    income_bracket: IncomeBracket
+    caja: CajaOption
 
 
 class Turn(_Strict):
@@ -82,6 +102,8 @@ class EvalCase(_Strict):
     holdout: bool = False
     # The day the advisor believes it is (SPEC 15a): regulations depend on the date.
     today: date | None = None
+    # The subsidy profile of the turns (SPEC 15b); None runs them without one.
+    profile: CaseProfile | None = None
     turns: Annotated[list[Turn], Field(min_length=1)]
 
 

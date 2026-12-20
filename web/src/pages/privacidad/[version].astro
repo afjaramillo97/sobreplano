@@ -1,0 +1,18 @@
+---
+// Each published version of the policy at /privacidad/v{n}/ (legal/README.md, rule 4).
+import type { GetStaticPaths } from "astro";
+
+import PolicyPage from "@/components/PolicyPage.astro";
+import { loadPolicies } from "@/lib/privacy-texts";
+import type { Policy } from "@/lib/legal";
+
+export const getStaticPaths = (() =>
+  loadPolicies().map((policy) => ({
+    params: { version: `v${policy.version}` },
+    props: { policy },
+  }))) satisfies GetStaticPaths;
+
+const { policy } = Astro.props as { policy: Policy };
+---
+
+<PolicyPage policy={policy} />

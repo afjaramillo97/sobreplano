@@ -10,14 +10,48 @@
         "title": "AreaBasis",
         "type": "string"
       },
+      "CajaOption": {
+        "description": "The household's family compensation fund (caja de compensación), as the profile stores it.",
+        "enum": [
+          "comfama",
+          "comfenalco_antioquia",
+          "other",
+          "none",
+          "undisclosed"
+        ],
+        "title": "CajaOption",
+        "type": "string"
+      },
       "ChatIn": {
-        "description": "A user message; without thread_id it starts a new conversation.",
+        "description": "A user message; without thread_id it starts a new conversation.\n\nprofile and consent_subject travel together: the server looks up that subject's\npermission before the turn and uses the profile only if it is in force.",
         "properties": {
+          "consent_subject": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Subject"
+          },
           "message": {
             "maxLength": 1000,
             "minLength": 1,
             "title": "Message",
             "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "thread_id": {
             "anyOf": [
@@ -41,6 +75,9 @@
       "ChatOut": {
         "description": "The advisor's answer and the conversation to continue it in.",
         "properties": {
+          "profile_status": {
+            "$ref": "#/components/schemas/ProfileStatus"
+          },
           "projects": {
             "items": {
               "type": "string"
@@ -69,9 +106,105 @@
           "thread_id",
           "reply",
           "tools_used",
-          "projects"
+          "projects",
+          "profile_status"
         ],
         "title": "ChatOut",
+        "type": "object"
+      },
+      "ConsentIn": {
+        "description": "A permission as the browser recorded it, with the version and hash of what was shown.",
+        "properties": {
+          "age_confirmed": {
+            "title": "Age Confirmed",
+            "type": "boolean"
+          },
+          "channel": {
+            "const": "web",
+            "title": "Channel",
+            "type": "string"
+          },
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "locale": {
+            "enum": [
+              "es",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "notice_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Notice Hash",
+            "type": "string"
+          },
+          "notice_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Notice Version",
+            "type": "integer"
+          },
+          "policy_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Policy Version",
+            "type": "integer"
+          },
+          "purpose_code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Purpose Code",
+            "type": "string"
+          },
+          "purpose_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Purpose Version",
+            "type": "integer"
+          },
+          "subject_ref": {
+            "format": "uuid",
+            "title": "Subject Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_ref",
+          "purpose_code",
+          "purpose_version",
+          "notice_version",
+          "notice_hash",
+          "policy_version",
+          "granted",
+          "age_confirmed",
+          "channel",
+          "locale"
+        ],
+        "title": "ConsentIn",
+        "type": "object"
+      },
+      "ConsentOut": {
+        "description": "The stored event: its id (shown in \"Mi perfil\") and the server's time.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at"
+        ],
+        "title": "ConsentOut",
         "type": "object"
       },
       "DeveloperOut": {
@@ -187,6 +320,17 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "IncomeBracket": {
+        "description": "Household monthly income range, in minimum wages (SMMLV), as the profile stores it.",
+        "enum": [
+          "up_to_2",
+          "over_2_up_to_4",
+          "over_4",
+          "undisclosed"
+        ],
+        "title": "IncomeBracket",
+        "type": "string"
+      },
       "LatestPriceOut": {
         "description": "Most recent observed price of a unit type.",
         "properties": {
@@ -295,6 +439,35 @@
         "title": "MediaOut",
         "type": "object"
       },
+      "MinimumWageOut": {
+        "description": "The SMMLV of a year and the decree that set it (SPEC 15b).",
+        "properties": {
+          "amount_cop": {
+            "title": "Amount Cop",
+            "type": "integer"
+          },
+          "decree": {
+            "title": "Decree",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "amount_cop",
+          "decree",
+          "source_url"
+        ],
+        "title": "MinimumWageOut",
+        "type": "object"
+      },
       "Municipality": {
         "description": "Municipalities of the Aburrá Valley; values are the slugs stored in the database.",
         "enum": [
@@ -344,6 +517,33 @@
         ],
         "title": "PricePointOut",
         "type": "object"
+      },
+      "ProfileIn": {
+        "description": "The subsidy profile kept in the browser: two codes, never free text (SPEC 15b).",
+        "properties": {
+          "caja": {
+            "$ref": "#/components/schemas/CajaOption"
+          },
+          "income_bracket": {
+            "$ref": "#/components/schemas/IncomeBracket"
+          }
+        },
+        "required": [
+          "income_bracket",
+          "caja"
+        ],
+        "title": "ProfileIn",
+        "type": "object"
+      },
+      "ProfileStatus": {
+        "description": "What happened to the profile a message brought: used, not sent, or refused for lack of a\npermission in force (the turn then runs without it).",
+        "enum": [
+          "used",
+          "not_sent",
+          "consent_missing"
+        ],
+        "title": "ProfileStatus",
+        "type": "string"
       },
       "ProjectDetailOut": {
         "description": "A project with all its unit types and their price history.",
@@ -1095,6 +1295,48 @@
         ]
       }
     },
+    "/consents": {
+      "post": {
+        "description": "Record one consent event; events are never changed or deleted.\n\nAnswers 422 when the hash is not the published notice's for that language, the purpose\nversion is not the active one, or a permission is granted without the age confirmation.",
+        "operationId": "record_consent_consents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Consent",
+        "tags": [
+          "consents"
+        ]
+      }
+    },
     "/developers": {
       "get": {
         "description": "List developers ordered by name; the slug is what `GET /projects?developer=` takes.",
@@ -1150,6 +1392,32 @@
         "summary": "Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/minimum-wages": {
+      "get": {
+        "description": "List the loaded minimum wages, oldest year first, each with its decree and link.\n\nThe site shows the profile's income brackets in pesos of the year with them (SPEC 15b).\nThe Worker lets the edge keep the answer for a day.",
+        "operationId": "list_minimum_wages_minimum_wages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MinimumWageOut"
+                  },
+                  "title": "Response List Minimum Wages Minimum Wages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Minimum Wages",
+        "tags": [
+          "regulations"
         ]
       }
     },

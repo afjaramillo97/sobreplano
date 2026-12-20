@@ -4,7 +4,7 @@ from datetime import date
 from itertools import pairwise
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from sobreplano.domain.catalog import Municipality
 from sobreplano.domain.finance import (
@@ -438,3 +438,61 @@ class SmmlvToCopOut(BaseModel):
     amount_cop: int
     decree: str
     source_url: str
+
+
+# --- Caja subsidy brackets (SPEC 15b) ---
+
+MAX_MONTHLY_INCOME_COP = 1_000_000_000  # far above any household; refuses a typo, not a person
+
+
+class CajaSubsidyBracketArgs(BaseModel):
+    """Arguments of caja_subsidy_bracket: an income in pesos or a bracket code, not both."""
+
+    monthly_household_income_cop: int | None = Field(
+        None,
+        ge=0,
+        le=MAX_MONTHLY_INCOME_COP,
+        description="The household's monthly income in pesos, as the user wrote it. Leave it "
+        "empty when you pass bracket.",
+    )
+    bracket: Literal["up_to_2", "over_2_up_to_4", "over_4"] | None = Field(
+        None,
+        description="The bracket code of the user's subsidy profile. Leave it empty when you "
+        "pass monthly_household_income_cop.",
+    )
+    year: int | None = Field(
+        None,
+        ge=2000,
+        le=2100,
+        description="Year of the minimum wage. Leave it empty for the current year.",
+    )
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> "CajaSubsidyBracketArgs":
+        if (self.monthly_household_income_cop is None) == (self.bracket is None):
+            raise ValueError("pass exactly one of monthly_household_income_cop and bracket")
+        return self
+
+
+class CajaSubsidyBracketOut(BaseModel):
+    """Result of caja_subsidy_bracket: the bracket, its limits and its maximum subsidy.
+
+    Income limits are (min, max]; over_4 has no maximum and no caja subsidy row.
+    """
+
+    bracket: str
+    min_income_smmlv: float
+    max_income_smmlv: float | None
+    min_income_cop: int
+    max_income_cop: int | None
+    max_subsidy_smmlv: float | None  # None over 4 SMMLV: the table has no row
+    max_subsidy_cop: int | None
+    max_price_share_pct: float  # the subsidy never exceeds this share of the home's price
+    year: int
+    minimum_wage_cop: int
+    decree: str  # the decree of the minimum wage
+    decree_url: str
+    document: str  # the norm behind the table
+    heading: str
+    source_url: str
+    valid_from: date

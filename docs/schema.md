@@ -203,6 +203,27 @@ Migration `0011`. Three tables, all with RLS and no grants, like the rest:
 Not append-only: an ingestion closes old versions (`valid_to`) and replaces corrected text.
 `llm_usage.feature` also accepts `embedding`.
 
+## Consents and subsidy brackets (SPEC 15b)
+
+Migration `0012`. Three tables, all with RLS and no grants:
+
+- **`consent_purposes`**: one row per purpose and version (key `code`, `version`), with
+  `status` (`active`, `retired`), `notice_hashes` (`{"es": sha256, "en": sha256}` of the notice
+  files in `legal/`, normalized) and `created_on`. Only `advisor_profile` v1 exists; the
+  future purposes are in `docs/data-protection.md`, not here.
+- **`consent_events`**: the proof of each permission given, refused or withdrawn.
+  `subject_kind` (`anon`), `subject_ref` (the browser's random id), the purpose and its version
+  (foreign key), `granted`, `age_confirmed` (required when granted), the notice's version and
+  hash, `policy_version`, `channel` (`web`, `email`), `locale` and `created_at`
+  (`clock_timestamp()`, so two events of one transaction stay ordered). No IP, no name. Index
+  `(subject_ref, purpose_code, created_at)` for the check before each turn. **Append-only**: a
+  trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` unless the session sets
+  `sobreplano.consent_purge = 'on'`, for the retention purge the lawyer's period will need.
+- **`subsidy_brackets`**: the cajas' table for new housing, loaded from `corpus/manifest.yaml`
+  by `ingest_regulations`. Key `(housing, bracket, valid_from)`; income limits in SMMLV as
+  `(min, max]`, the maximum subsidy, the 90 % share of the price, and the `document_slug` and
+  `heading` of the passage behind it. Only `up_to_2` and `over_2_up_to_4` have rows.
+
 ## Conventions
 
 - Ids are UUIDs generated in the domain (`uuid4`), so an entity has an identity before it is saved.
@@ -214,4 +235,4 @@ Not append-only: an ingestion closes old versions (`valid_to`) and replaces corr
 
 ## Not in the schema yet
 
-Users and saved projects, VIS/VIP classification, project stage, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.
+Users (SPEC 17: `subject_kind` gets `user`) and saved projects, VIS/VIP classification, project stage, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.

@@ -128,8 +128,10 @@ def test_openapi_lists_every_route(client: TestClient) -> None:
     assert sorted(paths) == [
         "/advisor/chat",
         "/advisor/chat/stream",
+        "/consents",
         "/developers",
         "/health",
+        "/minimum-wages",
         "/projects",
         "/projects/{slug}",
         "/regulations",

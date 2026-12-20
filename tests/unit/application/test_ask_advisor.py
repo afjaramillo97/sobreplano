@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from sobreplano.application.ask_advisor import AskAdvisor
-from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall
+from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
 from sobreplano.domain.errors import (
     AdvisorBudgetExceededError,
     AdvisorLimitError,
@@ -31,13 +31,16 @@ class FakeAgent:
     def __init__(self, error: Exception | None = None) -> None:
         self.error = error
         self.calls: list[tuple[UUID, str]] = []
+        self.contexts: list[TurnContext | None] = []
 
     def reply(
         self,
         thread_id: UUID,
         message: str,
         on_step: Callable[[AdvisorStep], None] | None = None,
+        context: TurnContext | None = None,
     ) -> AdvisorReply:
+        self.contexts.append(context)
         self.calls.append((thread_id, message))
         if on_step is not None:
             on_step(AdvisorStep(tool="search_projects", phase="start"))

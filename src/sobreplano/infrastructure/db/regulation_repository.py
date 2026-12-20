@@ -17,7 +17,15 @@ from sobreplano.domain.regulations import (
     StoredDocument,
     StoredPassage,
 )
-from sobreplano.infrastructure.db.models import LegalDocumentRow, LegalPassageRow, MinimumWageRow
+from sobreplano.domain.subsidy import BracketKey, SubsidyBracket, bracket_key
+from sobreplano.infrastructure.db.models import (
+    LegalDocumentRow,
+    LegalPassageRow,
+    MinimumWageRow,
+    SubsidyBracketRow,
+)
+
+NEW_HOUSING = "new"  # the only housing kind with a caja table in the corpus (SPEC 15b)
 
 
 class SqlRegulationCorpusRepository:
@@ -199,6 +207,59 @@ class SqlRegulationCorpusRepository:
         statement = insert(MinimumWageRow).values(year=wage.year, **values)
         self._session.execute(statement.on_conflict_do_update(index_elements=["year"], set_=values))
         self._session.flush()
+
+    def stored_brackets(self) -> dict[BracketKey, SubsidyBracket]:
+        """Every stored subsidy bracket, by code and start."""
+        brackets = (to_bracket(row) for row in self._session.scalars(select(SubsidyBracketRow)))
+        return {bracket_key(bracket): bracket for bracket in brackets}
+
+    def save_bracket(self, bracket: SubsidyBracket) -> None:
+        """Insert the bracket or update it by (housing, bracket, valid_from)."""
+        values: dict[str, Any] = {
+            "valid_to": bracket.valid_to,
+            "min_income_smmlv": bracket.min_income_smmlv,
+            "max_income_smmlv": bracket.max_income_smmlv,
+            "max_subsidy_smmlv": bracket.max_subsidy_smmlv,
+            "max_price_share_pct": bracket.max_price_share_pct,
+            "document_slug": bracket.document_slug,
+            "heading": bracket.heading,
+        }
+        statement = insert(SubsidyBracketRow).values(
+            housing=NEW_HOUSING, bracket=bracket.bracket, valid_from=bracket.valid_from, **values
+        )
+        self._session.execute(
+            statement.on_conflict_do_update(
+                index_elements=["housing", "bracket", "valid_from"], set_=values
+            )
+        )
+        self._session.flush()
+
+    def delete_bracket(self, key: BracketKey) -> None:
+        """Delete one subsidy bracket row."""
+        code, valid_from = key
+        self._session.execute(
+            delete(SubsidyBracketRow).where(
+                SubsidyBracketRow.housing == NEW_HOUSING,
+                SubsidyBracketRow.bracket == code,
+                SubsidyBracketRow.valid_from == valid_from,
+            )
+        )
+        self._session.flush()
+
+
+def to_bracket(row: SubsidyBracketRow) -> SubsidyBracket:
+    """The domain bracket of a row; Numeric(5, 2) comes back as 2.00, equal to 2."""
+    return SubsidyBracket(
+        bracket=row.bracket,
+        min_income_smmlv=row.min_income_smmlv,
+        max_income_smmlv=row.max_income_smmlv,
+        max_subsidy_smmlv=row.max_subsidy_smmlv,
+        max_price_share_pct=row.max_price_share_pct,
+        document_slug=row.document_slug,
+        heading=row.heading,
+        valid_from=row.valid_from,
+        valid_to=row.valid_to,
+    )
 
 
 def _document(row: LegalDocumentRow) -> LegalDocument:

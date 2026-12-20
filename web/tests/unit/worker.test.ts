@@ -70,7 +70,9 @@ describe("isAllowed", () => {
     ["HEAD", "/projects/alpha", true],
     ["POST", "/advisor/chat/stream", true],
     ["POST", "/advisor/chat", true],
+    ["POST", "/consents", true],
     ["POST", "/projects", false],
+    ["POST", "/minimum-wages", false],
     ["PUT", "/advisor/chat/stream", false],
     ["DELETE", "/projects/alpha", false],
     ["OPTIONS", "/projects", false],
@@ -106,6 +108,9 @@ describe("cacheControl", () => {
   it.each([
     ["GET", "/projects", 200, "public, max-age=300"],
     ["HEAD", "/developers", 200, "public, max-age=300"],
+    ["GET", "/minimum-wages", 200, "public, max-age=86400"],
+    ["GET", "/minimum-wages", 429, "no-store"],
+    ["POST", "/consents", 201, "no-store"],
     ["GET", "/projects", 429, "no-store"],
     ["GET", "/projects", 500, "no-store"],
     ["GET", "/projects/alpha", 200, "no-store"],
@@ -283,6 +288,18 @@ describe("handleApi", () => {
     );
     expect(response.status).toBe(403);
     expect(calls).toHaveLength(0);
+  });
+
+  it("refuses a consent event without a token, like every POST", async () => {
+    const { apiCalls, fetchFn } = fakeFetch();
+    const response = await handleApi(
+      request("/api/consents", { method: "POST", body: "{}" }),
+      ENV,
+      fetchFn,
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ detail: "turnstile failed" });
+    expect(apiCalls()).toHaveLength(0);
   });
 
   it("refuses an advisor message without a token, and never wakes the Lambda", async () => {

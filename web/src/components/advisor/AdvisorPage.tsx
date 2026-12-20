@@ -5,6 +5,10 @@
 // One island (client:load). Its server render is the empty state; in the browser it reads the
 // stored conversations and the URL (?c=thread, ?proyecto=slug), sends one question at a time
 // and turns every failure into the text and action of §6.
+//
+// The subsidy profile (SPEC 15b) lives here too: it goes with a question only while the last
+// local record is a "yes" to the notice of this build, the person has not turned it off for
+// the conversation, and the server has not answered consent_missing since.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Icon from "@/components/Icon";
@@ -33,20 +37,56 @@ import { AdvisorClient, type AdvisorError } from "@/lib/advisor/stream";
 import { suggestionsFor } from "@/lib/advisor/suggestions";
 import { TurnstileTokens } from "@/lib/advisor/turnstile";
 import { conversationProjects, knownProjects, unansweredQuestion } from "@/lib/advisor/view";
+import { fetchMinimumWage, postConsent } from "@/lib/advisor/consents";
+import { localStorageOrNull } from "@/lib/browser-storage";
+import { readFinances } from "@/lib/finances-store";
+import {
+  addRecord,
+  EMPTY_PRIVACY,
+  exportData,
+  isAuthorized,
+  needsNewPermission,
+  readPrivacy,
+  type StoredPrivacy,
+  withSubject,
+  writePrivacy,
+} from "@/lib/privacy-store";
+import {
+  clearProfile,
+  type IncomeBracket,
+  profileForApi,
+  readProfile,
+  type StoredProfile,
+  suggestBracket,
+  writeProfile,
+} from "@/lib/profile-store";
 import type { SearchItem } from "@/lib/search";
+import { Switch } from "@/components/ui/switch";
 import { Composer } from "./Composer";
 import { ConversationList } from "./ConversationList";
 import { ProjectPanel } from "./ProjectPanel";
 import type { StepView } from "./StepTrace";
 import { Suggestions } from "./Suggestions";
+import { MyProfile, ProfileConsent, type ProfileNotice } from "./SubsidyProfile";
 import { Thread } from "./Thread";
+
+/** The legal texts of the build (SPEC 15b), read from legal/ by the page. */
+export type PrivacyTexts = {
+  notice: ProfileNotice;
+  policyVersion: number;
+  /** The line under the message box (legal/notices/advisor_chat), as HTML. */
+  chatNoticeHtml: string;
+};
 
 type Props = {
   /** The catalog of the build: the cards, the panel and the project in context come from it. */
   items: SearchItem[];
   /** Hosts of the developers' sites, the only external links an answer may keep. */
   allowedHosts: string[];
+  privacy: PrivacyTexts;
 };
+
+type ProfileSheet = "consent" | "profile" | null;
 
 type Pending = { question: string; steps: StepView[] };
 type Failure = { error: AdvisorError; question: string; at: Date };
@@ -56,18 +96,22 @@ const API_URL = import.meta.env.PUBLIC_API_URL as string | undefined;
 /** Without it (local development against the API) messages go without a Turnstile token. */
 const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined;
 
-export default function AdvisorPage({ items, allowedHosts }: Props) {
+export default function AdvisorPage({ items, allowedHosts, privacy: texts }: Props) {
   const catalog = useMemo(() => new Map(items.map((item) => [item.slug, item])), [items]);
   const policy = useMemo(() => linkPolicy(allowedHosts), [allowedHosts]);
   // Turnstile renders here, empty unless a challenge needs a click (SPEC 12 §4).
   const turnstileRef = useRef<HTMLDivElement>(null);
-  const client = useMemo(() => {
-    if (!API_URL) return null;
-    const tokens = TURNSTILE_SITE_KEY
-      ? new TurnstileTokens(TURNSTILE_SITE_KEY, () => turnstileRef.current)
-      : null;
-    return new AdvisorClient(API_URL, undefined, tokens ? () => tokens.token() : null);
+  // One fresh token per POST: every message and every consent event.
+  const tokenSource = useMemo(() => {
+    if (!API_URL || !TURNSTILE_SITE_KEY) return null;
+    const tokens = new TurnstileTokens(TURNSTILE_SITE_KEY, () => turnstileRef.current);
+    return () => tokens.token();
   }, []);
+  const client = useMemo(
+    () => (API_URL ? new AdvisorClient(API_URL, undefined, tokenSource) : null),
+    [tokenSource],
+  );
+  const noticeVersion = texts.notice.version;
 
   const [ready, setReady] = useState(false);
   const storage = useRef<Storage | null>(null);
@@ -90,6 +134,27 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
   const storeRef = useRef(store);
   storeRef.current = store;
 
+  // The subsidy profile and its permission, both only in this browser (SPEC 15b).
+  const privacyStorage = useRef<Storage | null>(null);
+  const [privacy, setPrivacy] = useState<StoredPrivacy>(EMPTY_PRIVACY);
+  const [profile, setProfile] = useState<StoredProfile | null>(null);
+  const [sheet, setSheet] = useState<ProfileSheet>(null);
+  const [minimumWage, setMinimumWage] = useState<number | null>(null);
+  const [suggestion, setSuggestion] = useState<IncomeBracket | null>(null);
+  // The server answered consent_missing: the profile stops going until a new permission.
+  const [refused, setRefused] = useState(false);
+  // "Responder sin mi perfil", for the open conversation only.
+  const [withoutProfile, setWithoutProfile] = useState(false);
+  const authorized = isAuthorized(privacy, noticeVersion);
+  const outdated = needsNewPermission(privacy, noticeVersion);
+  const profileOn = authorized && profile !== null && !refused;
+  // The values send() reads after its awaits.
+  const outgoing = useRef<{ profile: StoredProfile; subject: string } | null>(null);
+  outgoing.current =
+    profileOn && !withoutProfile && privacy.subjectRef && profile
+      ? { profile, subject: privacy.subjectRef }
+      : null;
+
   const active = activeId ? findConversation(store, activeId) : null;
   const projectSlug = active ? active.projectSlug : contextSlug;
   const project = projectSlug ? (catalog.get(projectSlug) ?? null) : null;
@@ -110,9 +175,106 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
     const slug = params.get("proyecto");
     if (id && findConversation(read, id)) setActiveId(id);
     else if (slug && catalog.has(slug)) setContextSlug(slug);
+    privacyStorage.current = localStorageOrNull();
+    setPrivacy(readPrivacy(privacyStorage.current));
+    setProfile(readProfile(privacyStorage.current));
+    // The footer's "Mi perfil" link.
+    if (window.location.hash === "#mi-perfil") setSheet("profile");
     setReady(true);
     inputRef.current?.focus();
   }, [catalog]);
+
+  // The footer's "Mi perfil" on this same page changes only the hash.
+  useEffect(() => {
+    const onHash = () => {
+      if (window.location.hash === "#mi-perfil") setSheet("profile");
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  // The brackets in pesos and the calculator's suggestion, once a profile screen opens.
+  useEffect(() => {
+    if (sheet === null || minimumWage !== null || !API_URL) return;
+    const year = new Date().getFullYear();
+    void fetchMinimumWage(API_URL, year).then((wage) => {
+      setMinimumWage(wage);
+      const income = readFinances(privacyStorage.current)?.incomeCop ?? null;
+      if (wage && income) setSuggestion(suggestBracket(income, wage));
+    });
+  }, [sheet, minimumWage]);
+
+  const savePrivacy = useCallback((next: StoredPrivacy) => {
+    setPrivacy(next);
+    writePrivacy(privacyStorage.current, next);
+  }, []);
+
+  /** Pantalla 2: record the permission, then keep the profile; false when it could not. */
+  const authorize = async (chosen: StoredProfile): Promise<boolean> => {
+    if (!API_URL) return false;
+    const withId = withSubject(privacy);
+    savePrivacy(withId);
+    const recorded = await postConsent(
+      API_URL,
+      {
+        subjectRef: withId.subjectRef as string,
+        noticeVersion,
+        noticeHash: texts.notice.hash,
+        policyVersion: texts.policyVersion,
+        granted: true,
+        ageConfirmed: true,
+      },
+      tokenSource,
+    );
+    if (!recorded.ok) return false;
+    savePrivacy(addRecord(withId, { id: recorded.id, at: recorded.createdAt, version: noticeVersion, granted: true }));
+    writeProfile(privacyStorage.current, chosen);
+    setProfile(chosen);
+    setRefused(false);
+    setSheet("profile");
+    return true;
+  };
+
+  /** "Retirar autorización": the profile goes first, then the event; false if it was not recorded. */
+  const withdraw = async (): Promise<boolean> => {
+    clearProfile(privacyStorage.current);
+    setProfile(null);
+    if (!API_URL || !privacy.subjectRef) return false;
+    const recorded = await postConsent(
+      API_URL,
+      {
+        subjectRef: privacy.subjectRef,
+        noticeVersion,
+        noticeHash: texts.notice.hash,
+        policyVersion: texts.policyVersion,
+        granted: false,
+        ageConfirmed: false,
+      },
+      tokenSource,
+    );
+    if (!recorded.ok) return false;
+    savePrivacy(addRecord(privacy, { id: recorded.id, at: recorded.createdAt, version: noticeVersion, granted: false }));
+    return true;
+  };
+
+  const download = () => {
+    const blob = new Blob([exportData(privacy, profile, new Date())], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "sobreplano-mis-datos.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const closeSheet = (open: boolean) => {
+    if (open) return;
+    // Closed without both boxes: the notice does not open by itself again (pantalla 1).
+    if (sheet === "consent" && !isAuthorized(privacy, noticeVersion)) {
+      savePrivacy({ ...privacy, promptDismissed: true });
+    }
+    setSheet(null);
+  };
 
   // The URL follows the open conversation, so a reload or a shared link brings it back.
   useEffect(() => {
@@ -173,9 +335,11 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
       setNotice(null);
       setDraft("");
 
+      const sent = outgoing.current;
       const result = await client.send({
         message: question,
         threadId: conversation?.id ?? null,
+        profile: sent ? { profile: profileForApi(sent.profile), subject: sent.subject } : null,
         onStep: (step) =>
           setPending((now) => {
             if (!now) return now;
@@ -198,7 +362,15 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
           tools: answer.toolsUsed,
           projects: answer.projects,
           at: new Date().toISOString(),
+          ...(sent && answer.profileStatus === "used"
+            ? { usedProfile: { incomeBracket: sent.profile.incomeBracket, caja: sent.profile.caja } }
+            : {}),
         };
+        if (sent && answer.profileStatus === "consent_missing") {
+          // The server has no permission in force: ask again, unless the person declined.
+          setRefused(true);
+          if (!readPrivacy(privacyStorage.current).promptDismissed) setSheet("consent");
+        }
         current = current
           ? appendMessage(current, reply)
           : newConversation(answer.threadId, [asked, reply], slug);
@@ -246,6 +418,7 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
   };
 
   const startNew = (keepProject: boolean, question = "") => {
+    setWithoutProfile(false);
     setActiveId(null);
     setContextSlug(keepProject ? projectSlug : null);
     setFailure(null);
@@ -256,6 +429,7 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
   };
 
   const select = (id: string) => {
+    setWithoutProfile(false);
     setActiveId(id);
     setFailure(null);
     setNotice(null);
@@ -433,7 +607,19 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
             </p>
           )}
           <div ref={turnstileRef} className="empty:hidden" />
+          {outdated && (
+            <div className="flex flex-col items-start gap-3 rounded-md border-(length:--border-width-default) border-border-input bg-bg-surface p-4">
+              <p className="text-body-sm text-text-primary">
+                Actualizamos el aviso de tu perfil de subsidio. No lo enviamos con tus preguntas hasta
+                que lo vuelvas a autorizar.
+              </p>
+              <Button type="button" size="sm" variant="soft" onClick={() => setSheet("consent")}>
+                Revisar el aviso
+              </Button>
+            </div>
+          )}
           <Composer
+            noticeHtml={texts.chatNoticeHtml}
             value={draft}
             onChange={setDraft}
             onSubmit={() => ask(draft)}
@@ -441,6 +627,28 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
             remaining={remainingLabel(remaining)}
             inputRef={inputRef}
           />
+          {/* After the box: the suggestions stay just before it for the keyboard. */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {profileOn ? (
+              <>
+                <label className="flex items-center gap-2 text-body-sm text-text-secondary">
+                  <Switch
+                    checked={withoutProfile}
+                    onCheckedChange={setWithoutProfile}
+                    aria-label="Responder sin mi perfil"
+                  />
+                  Responder sin mi perfil
+                </label>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setSheet("profile")}>
+                  Mi perfil
+                </Button>
+              </>
+            ) : (
+              <Button type="button" size="sm" variant="soft" onClick={() => setSheet(authorized ? "profile" : "consent")}>
+                Personalizar con mi perfil de subsidio
+              </Button>
+            )}
+          </div>
         </div>
       </section>
 
@@ -458,6 +666,40 @@ export default function AdvisorPage({ items, allowedHosts }: Props) {
         className="lg:hidden"
       >
         {panel}
+      </Sheet>
+      <Sheet
+        open={sheet !== null}
+        onOpenChange={closeSheet}
+        title={sheet === "profile" ? "Mi perfil" : "Personalizar con mi perfil de subsidio"}
+      >
+        {sheet === "consent" && (
+          <ProfileConsent
+            notice={texts.notice}
+            minimumWage={minimumWage}
+            suggestion={suggestion}
+            onSave={authorize}
+          />
+        )}
+        {sheet === "profile" && (
+          <MyProfile
+            profile={profile}
+            subjectRef={privacy.subjectRef}
+            records={privacy.records}
+            authorized={authorized}
+            minimumWage={minimumWage}
+            onChange={(next) => {
+              writeProfile(privacyStorage.current, next);
+              setProfile(next);
+            }}
+            onDelete={() => {
+              clearProfile(privacyStorage.current);
+              setProfile(null);
+            }}
+            onDownload={download}
+            onWithdraw={withdraw}
+            onAuthorize={() => setSheet("consent")}
+          />
+        )}
       </Sheet>
     </div>
   );

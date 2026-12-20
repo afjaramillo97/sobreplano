@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     rate_limit_detail_per_day: int = Field(default=40, gt=0)
     rate_limit_advisor_per_minute: int = Field(default=5, gt=0)
     rate_limit_advisor_per_day: int = Field(default=30, gt=0)
+    # Consent events are never deleted, so their writes are capped too (SPEC 15b).
+    rate_limit_consent_per_minute: int = Field(default=10, gt=0)
+    rate_limit_consent_per_day: int = Field(default=50, gt=0)
 
 
 def load_settings() -> Settings:

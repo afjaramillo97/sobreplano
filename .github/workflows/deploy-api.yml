@@ -11,6 +11,8 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      # The maintenance image carries the corpus; regulations-ingest.yml ingests it after this.
+      - "corpus/**"
       - "Dockerfile.api"
       - "uv.lock"
       - ".github/workflows/deploy-api.yml"

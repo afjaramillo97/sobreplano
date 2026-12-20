@@ -11,6 +11,7 @@ import { cardProject, knownProjects, messageTime } from "@/lib/advisor/view";
 import type { SearchItem } from "@/lib/search";
 import { Bubble } from "./Bubble";
 import { StepTrace, type StepView } from "./StepTrace";
+import { profileSummary } from "./SubsidyProfile";
 
 // react-markdown and remark-gfm are most of the page's weight; the empty page needs neither.
 const AnswerMarkdown = lazy(() => import("./AnswerMarkdown"));
@@ -71,6 +72,11 @@ function AdvisorMessage({
         <>
           <time dateTime={message.at}>{messageTime(message.at)}</time>
           {summary.length > 0 && <> · {summary.join(" · ")}</>}
+          {message.usedProfile && (
+            <span className="block font-bold text-action-soft-text">
+              Usé tu perfil: {profileSummary(message.usedProfile)}
+            </span>
+          )}
         </>
       }
       after={

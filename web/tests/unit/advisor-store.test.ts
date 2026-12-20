@@ -97,6 +97,17 @@ describe("readStore and writeStore", () => {
     expect(readStore(storage, NOW).conversations).toEqual([good]);
   });
 
+  it("keeps the profile an answer used, and drops a malformed one (SPEC 15b)", () => {
+    const storage = new MemoryStorage();
+    const used = { incomeBracket: "up_to_2", caja: "comfama" };
+    const kept = conversation("a", daysAgo(1));
+    kept.messages[1] = { ...(kept.messages[1] as StoredMessage & { role: "advisor" }), usedProfile: used };
+    const broken = { ...conversation("b", daysAgo(1)) };
+    broken.messages = [broken.messages[0] as StoredMessage, { ...(broken.messages[1] as object), usedProfile: "up_to_2" } as unknown as StoredMessage];
+    writeStore(storage, storeWith(kept, broken));
+    expect(readStore(storage, NOW).conversations).toEqual([kept]);
+  });
+
   it("works without storage: nothing to read, and a write says it failed", () => {
     expect(readStore(null, NOW)).toEqual(EMPTY_STORE);
     expect(writeStore(null, storeWith(conversation("a", daysAgo(0))))).toBe(false);

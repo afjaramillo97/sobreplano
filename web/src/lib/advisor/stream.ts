@@ -16,6 +16,9 @@ type ChatIn = components["schemas"]["ChatIn"];
 export type StepPhase = "start" | "end";
 export type AdvisorStep = { tool: string; phase: StepPhase };
 
+/** What happened to the subsidy profile the message brought (SPEC 15b). */
+export type ProfileStatus = "used" | "not_sent" | "consent_missing";
+
 export type AdvisorAnswer = {
   threadId: string;
   reply: string;
@@ -24,6 +27,8 @@ export type AdvisorAnswer = {
   projects: string[];
   /** Messages left today; null when the API does not count them. */
   remainingToday: number | null;
+  /** consent_missing: the server has no permission in force, and answered without it. */
+  profileStatus: ProfileStatus;
 };
 
 /** The failures of §6, by what the page does about them. */
@@ -53,6 +58,8 @@ export type SendOptions = {
   message: string;
   threadId: string | null;
   onStep?: (step: AdvisorStep) => void;
+  /** The subsidy profile and the browser's consent id, only with a permission in force. */
+  profile?: { profile: NonNullable<ChatIn["profile"]>; subject: string } | null;
 };
 
 /** The longest wait that still counts as the per-minute limit. */
@@ -100,8 +107,12 @@ export class AdvisorClient {
     }
   }
 
-  async #send({ message, threadId, onStep }: SendOptions): Promise<StreamResult> {
+  async #send({ message, threadId, onStep, profile }: SendOptions): Promise<StreamResult> {
     const body: ChatIn = { message, thread_id: threadId };
+    if (profile) {
+      body.profile = profile.profile;
+      body.consent_subject = profile.subject;
+    }
     const headers: Record<string, string> = {
       "content-type": "application/json",
       accept: "text/event-stream",
@@ -228,7 +239,7 @@ function parseStep(data: unknown): AdvisorStep | null {
 
 function parseAnswer(data: unknown): AdvisorAnswer | null {
   if (!isRecord(data)) return null;
-  const { thread_id, reply, tools_used, projects, remaining_today } = data;
+  const { thread_id, reply, tools_used, projects, remaining_today, profile_status } = data;
   if (typeof thread_id !== "string" || thread_id === "" || typeof reply !== "string") return null;
   if (!isStringArray(tools_used) || !isStringArray(projects)) return null;
   let remaining: number | null = null;
@@ -237,12 +248,16 @@ function parseAnswer(data: unknown): AdvisorAnswer | null {
     if (remaining_today < 0) return null;
     remaining = remaining_today;
   }
+  // An older API sends no profile_status: nothing was sent then.
+  const status = profile_status ?? "not_sent";
+  if (status !== "used" && status !== "not_sent" && status !== "consent_missing") return null;
   return {
     threadId: thread_id,
     reply,
     toolsUsed: tools_used,
     projects,
     remainingToday: remaining,
+    profileStatus: status,
   };
 }
 

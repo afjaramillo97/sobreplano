@@ -1,0 +1,64 @@
+/**
+ * The legal texts of legal/ for the build (SPEC 15b): read with import.meta.glob, so a new
+ * version is a new file and nothing else. Server side only: it runs in the pages' front matter.
+ */
+import { marked } from "marked";
+
+import { latest, noticeHash, parseNotice, parsePolicy, type Policy, versionOf } from "./legal";
+
+const profileNotices = import.meta.glob<string>("../../../legal/notices/advisor_profile/v*.es.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const chatNotices = import.meta.glob<string>("../../../legal/notices/advisor_chat/v*.es.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const policies = import.meta.glob<string>("../../../legal/policy/v*.es.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+/** Markdown of our own files to HTML; inline for one line, blocks for the rest. */
+function html(markdown: string, inline = false): string {
+  return inline ? marked.parseInline(markdown, { async: false }) : marked.parse(markdown, { async: false });
+}
+
+/** Every published policy, newest first. Throws when one still has a placeholder. */
+export function loadPolicies(): Policy[] {
+  return Object.entries(policies)
+    .map(([path, text]) => {
+      const policy = parsePolicy(text);
+      if (policy.version !== versionOf(path)) {
+        throw new Error(`${path} says version ${policy.version}`);
+      }
+      return policy;
+    })
+    .sort((a, b) => b.version - a.version);
+}
+
+/** The policy as HTML. */
+export function policyHtml(policy: Policy): string {
+  return html(policy.body);
+}
+
+/** What the advisor's island needs: the profile notice with its hash, and the chat's line. */
+export async function loadAdvisorTexts() {
+  const profile = latest(profileNotices);
+  const parsed = parseNotice(profile.text);
+  const [newestPolicy] = loadPolicies();
+  if (!newestPolicy) throw new Error("legal/policy has no published version");
+  return {
+    notice: {
+      version: profile.version,
+      hash: await noticeHash(profile.text),
+      html: html(parsed.body),
+      checkboxes: parsed.checkboxes,
+    },
+    policyVersion: newestPolicy.version,
+    chatNoticeHtml: html(latest(chatNotices).text.trim(), true),
+  };
+}

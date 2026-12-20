@@ -1,0 +1,43 @@
+---
+// One version of the data protection policy, laid out like the terms of use.
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import type { Policy } from "@/lib/legal";
+import { loadPolicies, policyHtml } from "@/lib/privacy-texts";
+
+type Props = { policy: Policy };
+const { policy } = Astro.props;
+const [newest] = loadPolicies();
+// Our own file, so its HTML is trusted. Its own "# " title is the page's h1. The tables scroll
+// inside their own box, so a phone never scrolls the page sideways; the box takes the focus, so
+// the keyboard can scroll it too.
+const tableBox =
+  '<div tabindex="0" class="mt-4 overflow-x-auto rounded-sm outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring">';
+const html = policyHtml(policy)
+  .replace(/^<h1>[^<]*<\/h1>\s*/, "")
+  .replaceAll("<table>", `${tableBox}<table>`)
+  .replaceAll("</table>", "</table></div>");
+---
+
+<BaseLayout
+  title="Política de tratamiento de datos"
+  description="Qué datos personales trata Sobreplano, para qué, con quién y cómo ejercer tus derechos."
+>
+  <article class="page max-w-3xl py-12 lg:py-20">
+    <h1 class="text-h1 text-text-primary">Política de tratamiento de datos</h1>
+    {
+      newest && newest.version !== policy.version && (
+        <p class="mt-2 text-body-sm text-text-muted">
+          Esta es la versión {policy.version}. La vigente está en{" "}
+          <a href="/privacidad/" class="font-bold text-action-soft-text underline underline-offset-2">
+            /privacidad/
+          </a>
+          .
+        </p>
+      )
+    }
+    <div
+      class="mt-8 text-body break-words text-text-secondary [&_a]:font-bold [&_a]:text-action-soft-text [&_a]:underline [&_h2]:mt-10 [&_h2]:text-h3 [&_h2]:text-text-primary [&_li]:mt-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_strong]:text-text-primary [&_table]:min-w-[560px] [&_table]:w-full [&_table]:text-body-sm [&_td]:border-t-(length:--border-width-default) [&_td]:border-border [&_td]:py-2 [&_td]:pr-4 [&_td]:align-top [&_th]:py-2 [&_th]:pr-4 [&_th]:text-left [&_th]:text-text-primary [&_ul]:list-disc [&_ul]:pl-6"
+      set:html={html}
+    />
+  </article>
+</BaseLayout>

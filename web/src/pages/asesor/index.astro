@@ -3,11 +3,13 @@
 // catalog, for the cards and the project in context, and the hosts of the developers' sites
 // and of the official sources of the regulations corpus (SPEC 15a), the only external links
 // an answer may keep. The general suggestions are in the island; the ones about
-// a project depend on ?proyecto=, which only the browser reads.
+// a project depend on ?proyecto=, which only the browser reads. The legal texts of the
+// subsidy profile come from legal/ (SPEC 15b).
 import AdvisorPage from "@/components/advisor/AdvisorPage";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { allowedHostsFrom } from "@/lib/advisor/links";
 import { loadCatalog, sortByFrom } from "@/lib/catalog";
+import { loadAdvisorTexts } from "@/lib/privacy-texts";
 import { loadRegulationSources } from "@/lib/regulations";
 import { imgSrcDirective, mediaHostsFrom } from "@/lib/media";
 import { toSearchItem } from "@/lib/search";
@@ -30,11 +32,13 @@ const allowedHosts = allowedHostsFrom([
 // The panel shows the project's cover (SPEC 14), after the person picks one: no preconnect.
 const imgSrc = imgSrcDirective(mediaHostsFrom(items));
 if (imgSrc) Astro.csp.insertDirective(imgSrc);
+// The subsidy profile's notice and the chat's line, from legal/ (SPEC 15b).
+const privacy = await loadAdvisorTexts();
 ---
 
 <BaseLayout
   title="Asesor"
   description="Pregúntale al asesor de Sobreplano por los proyectos sobre plano del Valle de Aburrá: responde con los precios que publican las constructoras y cuánto han subido, y simula tu crédito o tu cuota inicial."
 >
-  <AdvisorPage client:load items={items} allowedHosts={allowedHosts} />
+  <AdvisorPage client:load items={items} allowedHosts={allowedHosts} privacy={privacy} />
 </BaseLayout>

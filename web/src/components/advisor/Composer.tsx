@@ -12,6 +12,8 @@ export const MAX_MESSAGE_LENGTH = 1000;
 const count = new Intl.NumberFormat("es-CO");
 
 type Props = {
+  /** The line of legal/notices/advisor_chat (SPEC 15b), as HTML from the build. */
+  noticeHtml: string;
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
@@ -22,7 +24,7 @@ type Props = {
   inputRef: RefObject<HTMLTextAreaElement | null>;
 };
 
-export function Composer({ value, onChange, onSubmit, disabled, remaining, inputRef }: Props) {
+export function Composer({ noticeHtml, value, onChange, onSubmit, disabled, remaining, inputRef }: Props) {
   const empty = value.trim() === "";
   return (
     <form
@@ -73,15 +75,22 @@ export function Composer({ value, onChange, onSubmit, disabled, remaining, input
           </div>
         </div>
       </div>
-      <p id="pregunta-aviso" className="text-caption text-text-muted">
-        {NOTICE}{" "}
-        <a
-          href="/terminos/"
-          className="font-bold text-action-soft-text underline underline-offset-2 hover:text-action"
-        >
-          Términos de uso
-        </a>
-      </p>
+      <div id="pregunta-aviso" className="flex flex-col gap-1 text-caption text-text-muted">
+        <p>
+          {NOTICE}{" "}
+          <a
+            href="/terminos/"
+            className="font-bold text-action-soft-text underline underline-offset-2 hover:text-action"
+          >
+            Términos de uso
+          </a>
+        </p>
+        {/* Our own file from legal/, rendered at build time: who processes the messages. */}
+        <p
+          className="[&_a]:font-bold [&_a]:text-action-soft-text [&_a]:underline [&_a]:underline-offset-2"
+          dangerouslySetInnerHTML={{ __html: noticeHtml }}
+        />
+      </div>
     </form>
   );
 }

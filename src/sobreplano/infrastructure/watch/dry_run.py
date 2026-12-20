@@ -1,6 +1,6 @@
 """Actions of a dry run (SPEC 15c): they say what would happen and touch nothing."""
 
-from sobreplano.domain.watch import Candidate
+from sobreplano.domain.watch import Candidate, WageFinding
 
 
 class DryRunActions:
@@ -20,3 +20,7 @@ class DryRunActions:
     def source_down(self, source: str, reason: str) -> str:
         """Nothing: returns what would have been done."""
         return f"dry run: source down {source}"
+
+    def propose_wage(self, finding: WageFinding) -> str:
+        """Nothing: returns what would have been done."""
+        return f"dry run: PR for the {finding.year} minimum wage ({finding.decree})"

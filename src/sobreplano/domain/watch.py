@@ -417,6 +417,70 @@ class Candidate:
     error: str | None = None
 
 
+@dataclass(frozen=True)
+class WageFinding:
+    """A minimum wage decree found for a year, read twice (SPEC 15c, step 6).
+
+    amount is read from the official text (the Diario Oficial page in the SIDN), check_amount
+    from Cancillería's normograma; None when a text could not be read. problem says why the
+    finding cannot become a PR.
+    """
+
+    year: int
+    number: str
+    decree_year: int
+    amount: int | None
+    check_amount: int | None
+    official_url: str | None
+    check_url: str | None
+    problem: str | None = None
+
+    @property
+    def decree(self) -> str:
+        """ "Decreto 1469 de 2025", with the number in four digits as the Diario Oficial does."""
+        return f"Decreto {self.number.zfill(4)} de {self.decree_year}"
+
+    @property
+    def key(self) -> str:
+        """The decree's watch key, the same any source would give it."""
+        return f"{ItemKind.DECREE.value}-{_number_key(self.number)}-{self.decree_year}"
+
+    @property
+    def verified(self) -> bool:
+        """Whether both readings agree and the official text has a URL."""
+        return (
+            self.problem is None
+            and self.amount is not None
+            and self.amount == self.check_amount
+            and self.official_url is not None
+        )
+
+
+# "Decreto 1469 de 2025", "Decreto número 0159 de 2026", "Decreto 1469 del 29 de diciembre
+# de 2025" (how the press writes it).
+_WAGE_DECREE = re.compile(
+    r"\bdecreto\s+(?:numero\s+|no\.?\s*|nro\.?\s*)?(?P<number>\d{2,4})\s+(?:de|del)\s+"
+    r"(?:\d{1,2}\s+de\s+[a-z]+\s+(?:de|del)\s+)?(?P<year>20\d{2})\b"
+)
+_WAGE_WORDS = re.compile(r"\bsalario\s+minimo\b")
+
+
+def wage_decree_numbers(text: str, year: int) -> list[tuple[str, int]]:
+    """(number, decree year) of decrees a text names near "salario mínimo" that could set the
+    wage of year: issued that year or the one before. In order of appearance, without repeats.
+    """
+    plain = _plain(text)
+    found: dict[tuple[str, int], None] = {}
+    for match in _WAGE_DECREE.finditer(plain):
+        decree_year = int(match["year"])
+        if decree_year not in (year - 1, year):
+            continue
+        window = plain[max(0, match.start() - 300) : match.end() + 300]
+        if _WAGE_WORDS.search(window):
+            found.setdefault((match["number"].lstrip("0") or "0", decree_year), None)
+    return list(found)
+
+
 def _plain(text: str) -> str:
     """Casefolded text without accents."""
     decomposed = unicodedata.normalize("NFKD", text.casefold())

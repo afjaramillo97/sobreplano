@@ -42,6 +42,7 @@ from sobreplano.domain.watch import (
     Classification,
     CorpusEntry,
     SourceResult,
+    WageFinding,
     WatchItem,
     WatchMode,
     WatchRequest,
@@ -318,3 +319,12 @@ class WatchActions(Protocol):
     def known_keys(self) -> set[str]: ...  # watch keys of issues and PRs, open or closed
     def open_issue(self, candidate: Candidate) -> str: ...  # its URL
     def source_down(self, source: str, reason: str) -> str: ...  # its URL
+    def propose_wage(self, finding: WageFinding) -> str: ...  # the PR's URL; never merges
+
+
+class WageFinder(Protocol):
+    """Finds the decree that sets a year's minimum wage and reads its amount twice."""
+
+    def find(
+        self, year: int, items: Sequence[WatchItem], request: WatchRequest
+    ) -> list[WageFinding]: ...  # WatchSourceError if it cannot search at all

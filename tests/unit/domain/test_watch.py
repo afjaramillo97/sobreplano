@@ -19,6 +19,7 @@ from sobreplano.domain.watch import (
     page_snapshot,
     parse_norm_heading,
     read_minimum_wage,
+    wage_decree_numbers,
     wage_year,
     watch_key,
     windows,
@@ -493,3 +494,21 @@ def test_read_minimum_wage_without_a_clause() -> None:
 def test_excerpt_joins_and_cuts() -> None:
     assert excerpt(["  Uno  dos ", None, "", "tres"]) == "Uno dos\n\ntres"
     assert len(excerpt(["x" * 3_000])) == MAX_EXCERPT_CHARS
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Cuatrecasas, 2025-12-30, as Tavily returned it.
+        (
+            "El Gobierno Nacional a través del Decreto 1469 del 29 de diciembre de 2025, fijó el "
+            "salario mínimo legal para el año 2026 en un valor de COP $1.750.905",
+            [("1469", 2025)],
+        ),
+        ("Decreto número 0159 de 2026, salario mínimo transitorio", [("159", 2026)]),
+        ("El Decreto 1077 de 2015 no fija el salario mínimo", []),  # too old for 2026
+        ("El Decreto 1469 de 2025 fija el auxilio de conectividad", []),  # no salario mínimo
+    ],
+)
+def test_wage_decree_numbers(text: str, expected: list[tuple[str, int]]) -> None:
+    assert wage_decree_numbers(text, 2026) == expected

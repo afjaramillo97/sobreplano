@@ -19,7 +19,12 @@ from zoneinfo import ZoneInfo
 from pydantic import ValidationError
 
 from sobreplano.application.watch_regulations import RegulationWatch, WatchReport, WatchRun
-from sobreplano.domain.errors import ClassificationError, SourceCheckError, WatchSourceError
+from sobreplano.domain.errors import (
+    ClassificationError,
+    SourceCheckError,
+    WatchActionError,
+    WatchSourceError,
+)
 from sobreplano.domain.ports import WatchActions, WatchSource
 from sobreplano.domain.watch import SourceResult, WatchMode, WatchRequest, wage_year, windows
 from sobreplano.infrastructure.regulations.corpus_files import LoadedCorpus, load_corpus
@@ -30,6 +35,7 @@ from sobreplano.infrastructure.watch.classifier import build_classifier
 from sobreplano.infrastructure.watch.corpus_index import corpus_index
 from sobreplano.infrastructure.watch.croma import CromaClient, CromaSource
 from sobreplano.infrastructure.watch.dry_run import DryRunActions
+from sobreplano.infrastructure.watch.github import GitHubActions
 from sobreplano.infrastructure.watch.minvivienda import (
     MinViviendaConsultasSource,
     MinViviendaNormativaSource,
@@ -38,6 +44,7 @@ from sobreplano.infrastructure.watch.pages import page_sources
 from sobreplano.infrastructure.watch.settings import WatchSettings, secret
 from sobreplano.infrastructure.watch.state_store import JsonWatchState
 from sobreplano.infrastructure.watch.tavily import TavilyClient, TavilySource
+from sobreplano.infrastructure.watch.wage import SidnWageFinder
 
 BOGOTA = ZoneInfo("America/Bogota")
 DEFAULT_STATE = Path("state/state.json")
@@ -124,16 +131,49 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     backtest = args.until is not None
+    try:
+        actions: WatchActions = (
+            DryRunActions()
+            if dry_run
+            else GitHubActions(
+                secret(settings.watch_bot_token),
+                settings.github_repository,
+                today,
+                settings.watch_model,
+            )
+        )
+    except WatchActionError as error:
+        print(f"bad configuration: {error}")
+        return 2
+    tavily = _tavily(settings)
     with HttpFetcher(verify=official_sources_context()) as fetcher:
-        sources = _sources(settings, fetcher, corpus, args.corpus, backtest)
-        actions: WatchActions = DryRunActions()
-        watch = RegulationWatch(sources, classifier, corpus_index(corpus), actions)
+        sources = _sources(settings, fetcher, corpus, args.corpus, backtest, tavily)
+        watch = RegulationWatch(
+            sources,
+            classifier,
+            corpus_index(corpus),
+            actions,
+            wage_finder=SidnWageFinder(fetcher, tavily),
+            wages=corpus.wages,
+        )
         run = WatchRun(modes, today, dry_run=dry_run, since=args.since, until=args.until)
-        report = watch.run(run, state)
+        try:
+            report = watch.run(run, state)
+        except WatchActionError as error:
+            # Without the list of issues a run could repeat them: fail, and GitHub mails it.
+            print(f"cannot read the issues: {error}")
+            return 1
     if not dry_run:
         store.save(state)
     _write(report, args.report)
     return 0
+
+
+def _tavily(settings: WatchSettings) -> TavilyClient | None:
+    try:
+        return TavilyClient(secret(settings.tavily_api_key))
+    except WatchSourceError:
+        return None
 
 
 def _sources(
@@ -142,6 +182,7 @@ def _sources(
     corpus: LoadedCorpus,
     corpus_dir: Path,
     backtest: bool,
+    tavily: TavilyClient | None,
 ) -> list[WatchSource]:
     sources: list[WatchSource] = []
     try:
@@ -157,10 +198,10 @@ def _sources(
         # A fixed page has no past: a backtest cannot see what it said then.
         sources.extend(page_sources(fetcher))
         sources.append(CheckSource(fetcher, corpus_dir))
-    try:
-        sources.append(TavilySource(TavilyClient(secret(settings.tavily_api_key))))
-    except WatchSourceError as error:
-        sources.append(UnavailableSource("tavily", str(error)))
+    if tavily is not None:
+        sources.append(TavilySource(tavily))
+    else:
+        sources.append(UnavailableSource("tavily", "TAVILY_API_KEY is not set"))
     return sources
 
 

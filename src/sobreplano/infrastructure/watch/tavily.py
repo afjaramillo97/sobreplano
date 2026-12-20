@@ -103,9 +103,9 @@ class TavilyClient:
         self.credits = 0
 
     def search(
-        self, query: TavilyQuery, since: date, until: date | None = None
+        self, query: TavilyQuery, since: date | None, until: date | None = None
     ) -> list[TavilyResult]:
-        """A basic search for results published from since to until (today if None).
+        """A basic search for results published from since to until; None leaves a side open.
 
         Raises:
             WatchSourceError: on a network error, a non-200 status or an unexpected answer.
@@ -115,8 +115,9 @@ class TavilyClient:
             "topic": query.topic,
             "search_depth": "basic",
             "max_results": MAX_RESULTS,
-            "start_date": since.isoformat(),
         }
+        if since is not None:
+            body["start_date"] = since.isoformat()
         if until is not None:
             body["end_date"] = until.isoformat()
         if query.include_domains:

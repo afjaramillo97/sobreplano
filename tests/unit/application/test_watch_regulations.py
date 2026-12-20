@@ -1,6 +1,7 @@
 """Unit tests for running the corpus watch: dedup, noise, failures, dry runs and actions."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -10,7 +11,8 @@ from sobreplano.application.watch_regulations import (
     WatchRun,
 )
 from sobreplano.domain.advisor import LlmCall
-from sobreplano.domain.errors import ClassificationError, WatchSourceError
+from sobreplano.domain.errors import ClassificationError, WatchActionError, WatchSourceError
+from sobreplano.domain.regulations import MinimumWage
 from sobreplano.domain.watch import (
     Candidate,
     ChangeKind,
@@ -19,6 +21,7 @@ from sobreplano.domain.watch import (
     ItemKind,
     Relevance,
     SourceResult,
+    WageFinding,
     WatchItem,
     WatchMode,
     WatchRequest,
@@ -110,6 +113,9 @@ class FakeActions:
     def source_down(self, source: str, reason: str) -> str:
         self.down.append((source, reason))
         return "https://github.com/x/y/issues/99"
+
+    def propose_wage(self, finding: WageFinding) -> str:
+        return "https://github.com/x/y/pull/1"
 
 
 def _watch(
@@ -267,3 +273,124 @@ def test_the_report_is_plain_json() -> None:
     assert data["counts"]["candidates"] == 1
     assert data["candidates"][0]["key"] == "decreto-8-2026"
     assert data["sources"][0]["credits"] == 1
+
+
+# --- The minimum wage ------------------------------------------------------------------------
+
+
+SIDN = "https://sidn.ramajudicial.gov.co/x.pdf"
+WAGE_2026 = MinimumWage(2026, 1_750_905, "Decreto 1469 de 2025", "https://x.gov.co/1469")
+DAILY = frozenset({WatchMode.DAILY})
+
+
+class FakeFinder:
+    def __init__(self, findings: list[WageFinding]) -> None:
+        self.findings = findings
+        self.years: list[int] = []
+
+    def find(
+        self, year: int, items: Sequence[WatchItem], request: WatchRequest
+    ) -> list[WageFinding]:
+        self.years.append(year)
+        return self.findings
+
+
+class PrActions(FakeActions):
+    def __init__(self, fail: bool = False) -> None:
+        super().__init__()
+        self.fail = fail
+        self.prs: list[WageFinding] = []
+
+    def propose_wage(self, finding: WageFinding) -> str:
+        if self.fail:
+            raise WatchActionError("HTTP 422")
+        self.prs.append(finding)
+        return "https://github.com/x/y/pull/1"
+
+
+def _wage_watch(
+    findings: list[WageFinding], actions: PrActions, items: Sequence[WatchItem] = ()
+) -> RegulationWatch:
+    return RegulationWatch(
+        [FakeSource("croma", items, modes=DAILY)],
+        FakeClassifier(),
+        [],
+        actions,
+        wage_finder=FakeFinder(findings),
+        wages=[WAGE_2026],
+    )
+
+
+def test_a_verified_new_wage_becomes_a_pr_once() -> None:
+    finding = WageFinding(2027, "1600", 2026, 2_000_000, 2_000_000, SIDN, "https://c")
+    actions = PrActions()
+    state = RunState()
+    report = _wage_watch([finding], actions).run(WatchRun(DAILY, date(2026, 12, 30)), state)
+    assert actions.prs == [finding]
+    assert state.wage_year_proposed == 2027
+    assert report.wages == [(finding, "PR")]
+    assert actions.issues == []
+    second = _wage_watch([finding], actions).run(WatchRun(DAILY, date(2026, 12, 31)), state)
+    assert second.wages == [(finding, "ya visto")]
+    assert len(actions.prs) == 1
+
+
+def test_readings_that_disagree_open_an_issue_not_a_pr() -> None:
+    finding = WageFinding(2027, "1600", 2026, 2_000_000, 1_990_000, SIDN, "https://c")
+    actions = PrActions()
+    _wage_watch([finding], actions).run(WatchRun(DAILY, date(2026, 12, 30)), RunState())
+    assert actions.prs == []
+    [issue] = actions.issues
+    assert issue.key == "decreto-1600-2026"
+    assert issue.classification is not None
+    assert issue.classification.change is ChangeKind.MINIMUM_WAGE
+    assert "no coinciden" in issue.classification.summary
+
+
+def test_the_decree_in_the_manifest_needs_nothing() -> None:
+    finding = WageFinding(2026, "1469", 2025, 1_750_905, 1_750_905, SIDN, "https://c")
+    actions = PrActions()
+    report = _wage_watch([finding], actions).run(WatchRun(DAILY, date(2026, 1, 5)), RunState())
+    assert report.wages == [(finding, "ya está en el manifiesto")]
+    assert actions.issues == []
+    assert actions.prs == []
+
+
+def test_a_new_decree_with_the_same_amount_is_an_issue() -> None:
+    transitory = WageFinding(2026, "0159", 2026, 1_750_905, 1_750_905, SIDN, "https://c")
+    actions = PrActions()
+    _wage_watch([transitory], actions).run(WatchRun(DAILY, date(2026, 1, 20)), RunState())
+    [issue] = actions.issues
+    assert issue.classification is not None
+    assert "mismo monto" in issue.classification.summary
+
+
+def test_a_failed_pr_falls_back_to_an_issue() -> None:
+    finding = WageFinding(2027, "1600", 2026, 2_000_000, 2_000_000, SIDN, "https://c")
+    actions = PrActions(fail=True)
+    state = RunState()
+    report = _wage_watch([finding], actions).run(WatchRun(DAILY, date(2026, 12, 30)), state)
+    assert report.wages == [(finding, "issue (falló el PR)")]
+    assert len(actions.issues) == 1
+    assert state.wage_year_proposed is None
+
+
+def test_a_croma_item_for_the_wage_decree_is_not_classified_again() -> None:
+    finding = WageFinding(2027, "1600", 2026, 2_000_000, 2_000_000, SIDN, "https://c")
+    decree = replace(
+        _decree("1600", source="croma", title="Decreto 1600 de 2026"),
+        issued_on=date(2026, 12, 29),
+    )
+    actions = PrActions()
+    watch = _wage_watch([finding], actions, items=[decree])
+    report = watch.run(WatchRun(DAILY, date(2026, 12, 30)), RunState())
+    assert report.classified == 0
+    assert report.already_seen == 1
+
+
+def test_a_backtest_looks_for_the_wage_of_its_last_year() -> None:
+    finder = FakeFinder([])
+    watch = RegulationWatch([], FakeClassifier(), [], PrActions(), wage_finder=finder)
+    run = WatchRun(WEEKLY, TODAY, dry_run=True, since=date(2025, 12, 1), until=date(2026, 8, 31))
+    watch.run(run, RunState())
+    assert finder.years == [2026]

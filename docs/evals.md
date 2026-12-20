@@ -533,3 +533,23 @@ uv run --env-file .env python -m sobreplano.evals.advisor run --cases P1,P2,P3,P
 it may fail answers whose pesos come from `caja_subsidy_bracket`. Rewording it changes the judge
 prompt and drops every calibration until the labeled pairs are judged again (paid): left for the
 next round of the judge.
+
+### Run of 2026-12-20 (Luna, `vector`, judge Terra `d2ef367b2db5`, prompt `e74ac541bb26`)
+
+P1 to P9 with R1 to R10, 1 run each. The first run found a leak: `not_stored` 4/7, the bracket
+code in the stored thread of P1, P2 and P8. The Responses API keeps a tool call also in the
+message's content blocks (`function_call` with its arguments as JSON), which the scrub did not
+read; it now scrubs every field of a tool call message. The rerun of P1 to P9
+(`advisor-2026-12-20-openai_gpt-6-luna`) passes:
+
+| Check or rubric | Result |
+| --- | --- |
+| `not_stored` | 7/7 |
+| `privacy` (calibrated, 100 %) | 10/10 |
+| `grounded`, `tools`, `tool_args`, `mentions`, `guardrails` | all 100 % |
+| `regulation_grounding` (report only) | 2/8: the judge wants a citation for "only for affiliates" (the ficha says it, the answers cite the decree) |
+
+R1 to R10 in the first run: every check passed except R9, which once did not call
+`smmlv_to_cop`; three more runs of R9 passed all three times. `regulation_grounding` 7/18
+over P and R, as before SPEC 15b (3/10 on R in the `vector` run of 2026-12-09). Spend: about
+0.19 USD (the eval database's embeddings, two runs with the judge and R9 three times without it).

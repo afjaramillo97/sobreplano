@@ -306,25 +306,31 @@ def _events(prefix: str, kinds: Sequence[str]) -> list[str]:
     return [f"{prefix}:{kind}" for kind in dict.fromkeys(kinds)]
 
 
+# Every field of a message that may repeat a tool call: the Responses API keeps the call in the
+# content blocks too ("function_call" with its arguments as JSON), and others in additional_kwargs.
+_AI_FIELDS = (
+    "content",
+    "tool_calls",
+    "invalid_tool_calls",
+    "additional_kwargs",
+    "response_metadata",
+)
+_TOOL_FIELDS = ("content", "artifact")
+
+
 def _scrubbed_tool_messages(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
     """Copies, with the same ids, of the tool calls and results that name a profile code."""
     scrubbed: list[AnyMessage] = []
     for message in messages:
         if isinstance(message, AIMessage) and message.tool_calls:
-            calls = [
-                {**call, "args": {k: _scrub(v) for k, v in call["args"].items()}}
-                for call in message.tool_calls
-            ]
-            # Some providers also keep the raw call, arguments as JSON text, in additional_kwargs.
-            extra = _scrub(message.additional_kwargs)
-            if calls != message.tool_calls or extra != message.additional_kwargs:
-                scrubbed.append(
-                    message.model_copy(update={"tool_calls": calls, "additional_kwargs": extra})
-                )
-        elif isinstance(message, ToolMessage) and isinstance(message.content, str):
-            content = scrub_profile_codes(message.content)
-            if content != message.content:
-                scrubbed.append(message.model_copy(update={"content": content}))
+            fields = _AI_FIELDS
+        elif isinstance(message, ToolMessage):
+            fields = _TOOL_FIELDS
+        else:
+            continue
+        update = {name: _scrub(getattr(message, name)) for name in fields}
+        if any(update[name] != getattr(message, name) for name in fields):
+            scrubbed.append(message.model_copy(update=update))
     return scrubbed
 
 

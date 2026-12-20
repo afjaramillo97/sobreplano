@@ -20,6 +20,7 @@ from sobreplano.domain.regulations import (
     PassageVersion,
     passage_parts,
 )
+from sobreplano.domain.subsidy import SubsidyBracket
 from sobreplano.infrastructure.regulations.corpus_files import load_corpus
 
 REAL_CORPUS = Path("corpus")
@@ -93,6 +94,15 @@ def eval_corpus(
         )
         documents.append(CorpusDocument(document, None, None, tuple(passage_parts(passages))))
     return documents, loaded.wages
+
+
+def eval_brackets(real: Path = REAL_CORPUS) -> tuple[SubsidyBracket, ...]:
+    """The caja subsidy brackets of the real corpus (SPEC 15b), for caja_subsidy_bracket.
+
+    Raises:
+        SourceCheckError: if the real corpus is malformed.
+    """
+    return load_corpus(real).brackets
 
 
 def fichas_context(documents: Sequence[CorpusDocument]) -> str:

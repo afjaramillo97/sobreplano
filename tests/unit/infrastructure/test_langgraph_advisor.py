@@ -778,3 +778,45 @@ def test_the_thread_keeps_no_profile_code_in_tool_calls_or_results() -> None:
     assert "up_to_2" not in dumped and "[perfil de subsidio]" in dumped
     model.script = [answer("Hola.")]
     assert advisor.reply(thread_id, "Gracias").text == "Hola."
+
+
+def test_a_tool_call_repeated_in_content_blocks_is_scrubbed_too() -> None:
+    # The Responses API keeps the call in the content as well, its arguments as JSON text.
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    regulations = RegulationTools(
+        retriever=RegulationsRetriever(),
+        wages=Wages(),
+        brackets=OneBracket(),
+        today=lambda: date(2026, 12, 10),
+    )
+
+    def call_with_blocks() -> AIMessage:
+        return AIMessage(
+            content=[
+                {
+                    "type": "function_call",
+                    "name": "caja_subsidy_bracket",
+                    "arguments": '{"bracket":"up_to_2"}',
+                    "call_id": "call-1",
+                }
+            ],
+            tool_calls=[
+                {"id": "call-1", "name": "caja_subsidy_bracket", "args": {"bracket": "up_to_2"}}
+            ],
+            usage_metadata=USAGE,  # type: ignore[arg-type]
+        )
+
+    model = ScriptedChatModel(script=[call_with_blocks, answer("Consulta tu caja.")])
+    LangGraphAdvisor(
+        chat_model=lambda: model,
+        model_name=MODEL,
+        tools=lambda: build_tools(EmptyQuery(), regulations),
+        checkpointer=saver,
+    ).reply(thread_id, "¿Cuánto subsidio?", context=PROFILE_CONTEXT)
+    checkpoint = saver.get_tuple({"configurable": {"thread_id": str(thread_id)}})
+    assert checkpoint is not None
+    dumped = " ".join(
+        m.model_dump_json() for m in checkpoint.checkpoint["channel_values"]["messages"]
+    )
+    assert "up_to_2" not in dumped

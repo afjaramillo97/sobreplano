@@ -16,7 +16,7 @@ from sobreplano.domain.regulations import (
     validate_passage,
 )
 from sobreplano.evals.advisor.cases import load_cases
-from sobreplano.evals.regulations.corpus import eval_corpus, fichas_context
+from sobreplano.evals.regulations.corpus import eval_brackets, eval_corpus, fichas_context
 from sobreplano.evals.regulations.retrieval import (
     RetrievalCase,
     load_retrieval_cases,
@@ -126,3 +126,8 @@ def test_recall_and_mrr_per_mode() -> None:
     assert report.embedding_tokens == 10  # one embedding per question, shared by the modes
     assert not report.passed(SearchMode.HYBRID)
     assert "| hybrid | 50.0% | 0.250 | 0.0% |" in report.to_markdown()
+
+
+def test_the_evals_database_gets_the_subsidy_brackets() -> None:
+    # caja_subsidy_bracket needs them for P1 to P9 (SPEC 15b).
+    assert [b.bracket for b in eval_brackets()] == ["up_to_2", "over_2_up_to_4"]

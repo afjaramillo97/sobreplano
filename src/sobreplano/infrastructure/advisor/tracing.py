@@ -15,10 +15,12 @@ from langfuse import Langfuse, propagate_attributes
 from langfuse.langchain import CallbackHandler
 
 from sobreplano.domain.privacy import redact_sensitive_mentions
-from sobreplano.domain.subsidy import PROFILE_CONTEXT_HEADER
+from sobreplano.domain.subsidy import (
+    PROFILE_CONTEXT_HEADER,
+    PROFILE_PLACEHOLDER,
+    scrub_profile_codes,
+)
 from sobreplano.infrastructure.settings import Settings
-
-PROFILE_PLACEHOLDER = "[perfil de subsidio]"
 
 
 def tracing_enabled(settings: Settings) -> bool:
@@ -33,7 +35,8 @@ def tracing_enabled(settings: Settings) -> bool:
 def mask_trace_data(*, data: Any, **_: Any) -> Any:
     """What Langfuse may keep of a trace's input, output or metadata.
 
-    The profile's system message becomes "[perfil de subsidio]" and every other text goes
+    The profile's system message becomes "[perfil de subsidio]", so do the bracket and caja
+    codes anywhere else (a caja_subsidy_bracket call and its result), and every text goes
     through redact_sensitive_mentions; lists, tuples, dicts and LangChain messages (the graph's
     state in chain spans) are walked. Never raises.
     """
@@ -42,7 +45,7 @@ def mask_trace_data(*, data: Any, **_: Any) -> Any:
     if isinstance(data, str):
         if PROFILE_CONTEXT_HEADER in data:
             return PROFILE_PLACEHOLDER
-        return redact_sensitive_mentions(data).text
+        return scrub_profile_codes(redact_sensitive_mentions(data).text)
     if isinstance(data, dict):
         return {key: mask_trace_data(data=value) for key, value in data.items()}  # pyright: ignore[reportUnknownVariableType]
     if isinstance(data, list | tuple):

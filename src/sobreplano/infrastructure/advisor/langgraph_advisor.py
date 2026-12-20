@@ -29,7 +29,7 @@ from sobreplano.domain.figures import (
 )
 from sobreplano.domain.language import Language, detect_language
 from sobreplano.domain.privacy import redact_personal_data, redact_sensitive_mentions
-from sobreplano.domain.subsidy import profile_context
+from sobreplano.domain.subsidy import profile_context, scrub_profile_codes
 from sobreplano.infrastructure.advisor.graph import (
     MAX_QUESTIONS_IN_CONTEXT,
     RECURSION_LIMIT,
@@ -112,7 +112,9 @@ class LangGraphAdvisor:
         model, which needs it to answer, but the thread keeps "[dato sensible]" instead.
 
         context.profile, if any, is a system message of this turn only: never in the thread.
-        Its figures count as sources for the check below, and the rewrite reads it too.
+        Its figures count as sources for the check below, and the rewrite reads it too. The
+        thread keeps no bracket or caja code: tool calls and results that name one are stored
+        with "[perfil de subsidio]" instead.
 
         Every figure of the answer must come from the thread (user messages, tool results
         and arguments) or the tool definitions. If one does not, the model rewrites the
@@ -206,6 +208,8 @@ class LangGraphAdvisor:
         question = new_messages[0] if new_messages else None
         if sensitive.kinds and isinstance(question, HumanMessage):
             replacements.append(HumanMessage(content=sensitive.text, id=question.id))
+        # The thread never keeps a bracket or caja code: not in a tool call, nor in its result.
+        replacements += _scrubbed_tool_messages(new_messages)
         if replacements:
             _replace_messages(graph, config, replacements)
         guardrails += _events("output_redacted", kinds)
@@ -300,6 +304,39 @@ def _unverified(messages: Sequence[AnyMessage]) -> str:
 def _events(prefix: str, kinds: Sequence[str]) -> list[str]:
     """One "prefix:kind" event per distinct kind, in order of appearance."""
     return [f"{prefix}:{kind}" for kind in dict.fromkeys(kinds)]
+
+
+def _scrubbed_tool_messages(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+    """Copies, with the same ids, of the tool calls and results that name a profile code."""
+    scrubbed: list[AnyMessage] = []
+    for message in messages:
+        if isinstance(message, AIMessage) and message.tool_calls:
+            calls = [
+                {**call, "args": {k: _scrub(v) for k, v in call["args"].items()}}
+                for call in message.tool_calls
+            ]
+            # Some providers also keep the raw call, arguments as JSON text, in additional_kwargs.
+            extra = _scrub(message.additional_kwargs)
+            if calls != message.tool_calls or extra != message.additional_kwargs:
+                scrubbed.append(
+                    message.model_copy(update={"tool_calls": calls, "additional_kwargs": extra})
+                )
+        elif isinstance(message, ToolMessage) and isinstance(message.content, str):
+            content = scrub_profile_codes(message.content)
+            if content != message.content:
+                scrubbed.append(message.model_copy(update={"content": content}))
+    return scrubbed
+
+
+def _scrub(value: Any) -> Any:
+    """value with every string in it scrubbed, walking dicts and lists."""
+    if isinstance(value, str):
+        return scrub_profile_codes(value)
+    if isinstance(value, dict):
+        return {key: _scrub(item) for key, item in value.items()}  # pyright: ignore[reportUnknownVariableType]
+    if isinstance(value, list):
+        return [_scrub(item) for item in value]  # pyright: ignore[reportUnknownVariableType]
+    return value
 
 
 def _replace_messages(

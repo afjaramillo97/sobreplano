@@ -14,6 +14,7 @@ from sobreplano.domain.subsidy import (
     SubsidyProfile,
     locate_income,
     profile_context,
+    scrub_profile_codes,
 )
 
 WAGE_2026 = 1_750_905
@@ -112,3 +113,10 @@ def test_undisclosed_profile() -> None:
     both = SubsidyProfile(IncomeBracket.UNDISCLOSED, CajaOption.UNDISCLOSED)
     assert both.undisclosed
     assert not SubsidyProfile(IncomeBracket.UNDISCLOSED, CajaOption.COMFAMA).undisclosed
+
+
+def test_scrub_profile_codes() -> None:
+    scrubbed = scrub_profile_codes('{"bracket":"over_2_up_to_4"}')
+    assert scrubbed == '{"bracket":"[perfil de subsidio]"}'
+    assert scrub_profile_codes("Comfama y up_to_2") == "Comfama y [perfil de subsidio]"
+    assert scrub_profile_codes("hasta 2 SMMLV") == "hasta 2 SMMLV"

@@ -727,3 +727,54 @@ def test_a_turn_without_sensitive_data_keeps_the_question() -> None:
     reply = make_advisor(model, saver).reply(thread_id, "Busco para personas con discapacidad")
     assert "Busco para personas con discapacidad" in _thread_texts(saver, thread_id)
     assert "sensitive_redacted" not in reply.guardrails
+
+
+class OneBracket:
+    def brackets_on(self, day: date) -> list[SubsidyBracket]:
+        return [
+            SubsidyBracket(
+                bracket=IncomeBracket.UP_TO_2,
+                min_income_smmlv=Decimal(0),
+                max_income_smmlv=Decimal(2),
+                max_subsidy_smmlv=Decimal(30),
+                max_price_share_pct=Decimal(90),
+                document_slug="decreto-1077-2015",
+                heading="Artículo 2.1.1.1.1.1.8, numeral 2",
+                valid_from=date(2019, 8, 26),
+            )
+        ]
+
+    def get_document(self, slug: str) -> LegalDocument | None:
+        return None
+
+
+def test_the_thread_keeps_no_profile_code_in_tool_calls_or_results() -> None:
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    regulations = RegulationTools(
+        retriever=RegulationsRetriever(),
+        wages=Wages(),
+        brackets=OneBracket(),
+        today=lambda: date(2026, 12, 10),
+    )
+    model = ScriptedChatModel(
+        script=[tool_call("caja_subsidy_bracket", bracket="up_to_2"), answer("Consulta tu caja.")]
+    )
+    advisor = LangGraphAdvisor(
+        chat_model=lambda: model,
+        model_name=MODEL,
+        tools=lambda: build_tools(EmptyQuery(), regulations),
+        checkpointer=saver,
+    )
+    advisor.reply(thread_id, "¿Cuánto subsidio?", context=PROFILE_CONTEXT)
+
+    # The model saw the real result during the turn...
+    assert '"bracket":"up_to_2"' in str(model.seen[1][-1].content)
+    # ...but the stored thread names no code, and a later turn still works.
+    checkpoint = saver.get_tuple({"configurable": {"thread_id": str(thread_id)}})
+    assert checkpoint is not None
+    stored = checkpoint.checkpoint["channel_values"]["messages"]
+    dumped = " ".join(m.model_dump_json() for m in stored)
+    assert "up_to_2" not in dumped and "[perfil de subsidio]" in dumped
+    model.script = [answer("Hola.")]
+    assert advisor.reply(thread_id, "Gracias").text == "Hola."

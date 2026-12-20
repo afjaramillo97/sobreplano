@@ -163,6 +163,20 @@ class SubsidyProfile:
 
 # The first words of the profile's system message: tracing masks the message by them.
 PROFILE_CONTEXT_HEADER = "Subsidy profile the person authorized for this conversation"
+PROFILE_PLACEHOLDER = "[perfil de subsidio]"
+# The codes that would tell a stored text which bracket or caja a household has. Longest first,
+# and none inside another. "comfama" is left out: it is also the caja's name in plain answers.
+PROFILE_CODES = ("over_2_up_to_4", "comfenalco_antioquia", "up_to_2", "over_4", "income_bracket")
+
+
+def scrub_profile_codes(text: str) -> str:
+    """The text with every bracket or caja code replaced by "[perfil de subsidio]".
+
+    For what is stored or traced: a caja_subsidy_bracket call and its result name the bracket.
+    """
+    for code in PROFILE_CODES:
+        text = text.replace(code, PROFILE_PLACEHOLDER)
+    return text
 
 
 def profile_context(profile: SubsidyProfile) -> str:

@@ -96,3 +96,12 @@ def test_the_client_is_built_with_the_mask() -> None:
     )
     assert client is not None
     assert client._mask is mask_trace_data  # pyright: ignore[reportPrivateUsage]
+
+
+def test_bracket_codes_in_tool_calls_are_masked() -> None:
+    data = {"name": "caja_subsidy_bracket", "args": {"bracket": "over_2_up_to_4"}}
+    masked = mask_trace_data(data=[data, '{"bracket":"up_to_2","max_subsidy_smmlv":30.0}'])
+    assert masked == [
+        {"name": "caja_subsidy_bracket", "args": {"bracket": "[perfil de subsidio]"}},
+        '{"bracket":"[perfil de subsidio]","max_subsidy_smmlv":30.0}',
+    ]

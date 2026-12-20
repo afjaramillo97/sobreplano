@@ -22,12 +22,15 @@ Aburrá Valley, Colombia. By using the site, the API or the advisor you accept t
 5. **Our own scraping.** Sobreplano reads developers' websites once a day, with a user agent
    that identifies the project, respecting each site's `robots.txt` and terms, and without
    collecting personal data.
-6. **Your data.** Do not write personal data (email, phone, ID number) in the chat: it is
-   redacted before it is processed or stored, and conversations are deleted after 7 days of
-   inactivity. The advisor page keeps the list of your conversations in your own browser
-   (localStorage), never on our servers: it deletes them after 7 days without activity unless
-   you turn on "Conservar mis conversaciones en este navegador", and "Borrar mis
-   conversaciones" deletes them at once. The server deletes its copy after 7 days anyway.
+6. **Your data.** How Sobreplano processes personal data, who receives it, how long it is kept
+   and how to exercise your rights is in the
+   [data protection policy](https://viviendasobreplano.com/privacidad/). Accepting these terms
+   is not permission to process your data: when Sobreplano needs it, it asks for it separately.
+   Do not write personal data (email, phone, ID number) in the chat: it is redacted before it is
+   processed or stored, and the server deletes conversations after 7 days without messages. The
+   advisor page keeps the list of your conversations in your own browser (localStorage): it
+   deletes them after 7 days without activity unless you turn on "Conservar mis conversaciones
+   en este navegador", and "Borrar mis conversaciones" deletes them at once.
 7. **The map.** The search map comes from OpenFreeMap, with data from OpenStreetMap
    (© OpenStreetMap contributors) and OpenMapTiles. To draw it, your browser asks OpenFreeMap
    for the zone you look at, so OpenFreeMap receives your IP address and that zone.
@@ -71,12 +74,15 @@ Valle de Aburrá, Colombia. Al usar el sitio, la API o el asesor aceptas estos t
 5. **Nuestro propio raspado.** Sobreplano lee los sitios de las constructoras una vez al día,
    con un user-agent que identifica el proyecto, respetando el `robots.txt` y los términos de
    cada sitio, y sin recoger datos personales.
-6. **Tus datos.** No escribas datos personales (correo, teléfono, cédula) en el chat: se
-   redactan antes de procesarse o guardarse, y las conversaciones se borran tras 7 días sin uso.
-   La página del asesor guarda la lista de tus conversaciones en tu propio navegador
-   (localStorage), nunca en nuestros servidores: las borra a los 7 días sin actividad, salvo
-   que actives "Conservar mis conversaciones en este navegador", y "Borrar mis conversaciones"
-   las borra de inmediato. En el servidor se borran igual a los 7 días sin uso.
+6. **Tus datos.** Cómo trata Sobreplano los datos personales, quién los recibe, cuánto tiempo
+   se guardan y cómo ejercer tus derechos está en la
+   [política de tratamiento de datos](https://viviendasobreplano.com/privacidad/). Aceptar estos
+   términos no es autorizar el tratamiento de tus datos: cuando Sobreplano lo necesita, pide la
+   autorización aparte. No escribas datos personales (correo, teléfono, cédula) en el chat: se
+   redactan antes de procesarse o guardarse, y el servidor borra las conversaciones tras 7 días
+   sin mensajes. La página del asesor guarda la lista de tus conversaciones en tu propio
+   navegador (localStorage): las borra a los 7 días sin actividad, salvo que actives "Conservar
+   mis conversaciones en este navegador", y "Borrar mis conversaciones" las borra de inmediato.
 7. **El mapa.** El mapa de la búsqueda viene de OpenFreeMap, con datos de OpenStreetMap
    (© colaboradores de OpenStreetMap) y OpenMapTiles. Para dibujarlo, tu navegador le pide a
    OpenFreeMap la zona que miras, así que OpenFreeMap recibe tu dirección IP y esa zona.

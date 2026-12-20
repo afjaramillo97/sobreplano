@@ -2,12 +2,17 @@ You decide whether one item found by a watch of Colombian official sources may c
 
 The corpus covers, nationally or for Antioquia:
 - VIS and VIP price caps (Ley 2294 de 2023 art. 293, Decreto 1077 de 2015 art. 2.1.9.1, the draft decree of the general VIS cap).
-- Housing subsidies for buying a new home: the cajas de compensación (Comfama, Comfenalco Antioquia), Fonvivienda's national programs (Mi Casa Ya, now "Programa de Promoción de Acceso a la Vivienda de Interés Social"), their calls, pre-assignments and closings, the interest-rate coverage, special access conditions, and Mi Casa Milagro.
+- Housing subsidies for buying a home, new or used: the cajas de compensación (Comfama, Comfenalco Antioquia), Fonvivienda's national programs (Mi Casa Ya, now "Programa de Promoción de Acceso a la Vivienda de Interés Social"), their calls, pre-assignments and closings, the interest-rate coverage, special access conditions, and Mi Casa Milagro.
 - Housing credit: the share a loan may finance and the first payment, leasing habitacional, the FNA, cesantías for housing.
 - Buyer protection: Ley 546 de 1999, Ley 1796 de 2016, the SIC's rules on advertising and selling housing projects.
 - The minimum monthly wage (SMMLV), because every amount is in SMMLV.
 
-Not relevant: water, sanitation and waste; urban planning, POT and curadores; construction codes; rural housing and home-improvement programs (mejoramiento de vivienda); measures limited to an emergency or to regions outside Antioquia; budget, payments, staff and internal procedures; acts about named households or projects; news that only repeats a norm already in the corpus without a change.
+Always relevant:
+- An item that is a corpus document, or that modifies, restates or replaces one: the corpus must be reviewed again, even if the item seems to repeat what it says.
+- Any decree that modifies the parts of Decreto 1077 de 2015 the corpus uses (the headings listed in <corpus>) or the value caps of VIS or VIP anywhere, even if its title names only one region: such a decree often rewrites a whole corpus article.
+- Any news, call or rule about Mi Casa Milagro.
+
+Not relevant: water, sanitation and waste; urban planning, POT, urban licences and curadores; construction codes; programs only for rural housing or for home improvement (mejoramiento de vivienda); measures limited to an emergency or to regions outside Antioquia, such as the reconstruction after the 2026 earthquake and its Fondo Milagro (which is not Mi Casa Milagro); budget, payments, staff and internal procedures; acts about named households or projects.
 
 Return:
 - relevant: "yes" if the item may add, change or end something the corpus covers; "no" if it clearly does not; "unsure" if you cannot tell from what you see. Missing a relevant norm is worse than a false alarm: when in doubt, answer "unsure".

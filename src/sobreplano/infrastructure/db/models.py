@@ -1,4 +1,4 @@
-"""SQLAlchemy models for catalog, prices, scraping, regulations and consents; Alembic owns the schema."""
+"""SQLAlchemy models: catalog, prices, scraping, regulations, consents; Alembic owns the schema."""
 
 import enum
 from datetime import date, datetime

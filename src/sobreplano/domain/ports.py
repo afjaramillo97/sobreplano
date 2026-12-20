@@ -36,7 +36,7 @@ from sobreplano.domain.scraping import (
     ScrapedPage,
     ScrapeRun,
 )
-from sobreplano.domain.subsidy import SubsidyBracket
+from sobreplano.domain.subsidy import BracketKey, SubsidyBracket
 
 
 class CatalogRepository(Protocol):
@@ -251,6 +251,9 @@ class RegulationCorpusRepository(Protocol):
     ) -> None: ...  # insert or update by (document, heading, version, part)
     def delete_passage(self, document_slug: str, key: PassageKey) -> None: ...
     def save_wage(self, wage: MinimumWage) -> None: ...  # insert or update by year
+    def stored_brackets(self) -> dict[BracketKey, SubsidyBracket]: ...
+    def save_bracket(self, bracket: SubsidyBracket) -> None: ...  # insert or update by key
+    def delete_bracket(self, key: BracketKey) -> None: ...
 
 
 class ConsentRepository(Protocol):

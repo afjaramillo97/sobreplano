@@ -1,4 +1,4 @@
-# Test corpus: one decree with an article in two versions, and one ficha.
+# Test corpus: one decree with an article in two versions, one ficha and a subsidy bracket.
 consulted_on: 2026-12-08
 
 minimum_wages:
@@ -6,6 +6,17 @@ minimum_wages:
     amount_cop: 1423500
     decree: Decreto 1572 de 2024
     source_url: https://example.gov.co/decreto-1572-2024
+
+subsidy_brackets:
+  - housing: new
+    bracket: up_to_2
+    min_income_smmlv: 0
+    max_income_smmlv: 2
+    max_subsidy_smmlv: 30
+    max_price_share_pct: 90
+    document: decreto-prueba-2025
+    heading: Artículo de prueba
+    valid_from: 2025-01-03
 
 documents:
   - slug: decreto-prueba-2025

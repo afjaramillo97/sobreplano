@@ -10,6 +10,7 @@ from sobreplano.application.ingest_regulations import (
     EMBEDDING_FEATURE,
     IngestPlan,
     RegulationIngester,
+    bracket_problems,
     describe,
     plan_ingest,
 )
@@ -27,6 +28,7 @@ from sobreplano.domain.regulations import (
     StoredPassage,
     passage_key,
 )
+from sobreplano.domain.subsidy import BracketKey, IncomeBracket, SubsidyBracket, bracket_key
 
 MODEL = "openai:text-embedding-3-small"
 DOCUMENT = LegalDocument(
@@ -51,6 +53,16 @@ NEW = PassageVersion(
     valid_from=date(2025, 5, 30),
 )
 WAGE = MinimumWage(2026, 1_750_905, "Decreto 1469 de 2025", "https://example.gov.co/w")
+BRACKET = SubsidyBracket(
+    bracket=IncomeBracket.UP_TO_2,
+    min_income_smmlv=Decimal(0),
+    max_income_smmlv=Decimal(2),
+    max_subsidy_smmlv=Decimal(30),
+    max_price_share_pct=Decimal(90),
+    document_slug="decreto-prueba",
+    heading="Artículo 1",
+    valid_from=date(2025, 5, 30),
+)
 
 
 class FakeEmbedder:
@@ -90,6 +102,7 @@ class FakeRepository:
         self.passages: dict[str, dict[PassageKey, StoredPassage]] = {}
         self.vectors: dict[tuple[str, PassageKey], list[float]] = {}
         self.wages: dict[int, MinimumWage] = {}
+        self.brackets: dict[BracketKey, SubsidyBracket] = {}
 
     def stored_documents(self) -> dict[str, StoredDocument]:
         return {
@@ -99,6 +112,15 @@ class FakeRepository:
 
     def stored_wages(self) -> dict[int, MinimumWage]:
         return dict(self.wages)
+
+    def stored_brackets(self) -> dict[BracketKey, SubsidyBracket]:
+        return dict(self.brackets)
+
+    def save_bracket(self, bracket: SubsidyBracket) -> None:
+        self.brackets[bracket_key(bracket)] = bracket
+
+    def delete_bracket(self, key: BracketKey) -> None:
+        del self.brackets[key]
 
     def save_document(
         self, document: LegalDocument, source_sha256: str | None, retrieved_on: date | None
@@ -238,3 +260,49 @@ def test_a_new_source_fingerprint_updates_only_the_document() -> None:
     assert document.metadata_changed and not document.to_embed()
     apply(repository, second)
     assert repository.documents["decreto-prueba"][1] == "sha-2"
+
+
+def test_brackets_are_planned_applied_and_then_unchanged() -> None:
+    repository = FakeRepository()
+    document = corpus(replace(OLD, valid_to=date(2025, 5, 30)), NEW)
+
+    def bracket_plan() -> IngestPlan:
+        return plan_ingest(
+            [document],
+            [WAGE],
+            repository.stored_documents(),
+            repository.stored_wages(),
+            MODEL,
+            [BRACKET],
+            repository.stored_brackets(),
+        )
+
+    first = bracket_plan()
+    assert first.brackets == [BRACKET]
+    assert any("subsidy bracket up_to_2" in line for line in describe(first))
+    apply(repository, first)
+    assert repository.brackets == {bracket_key(BRACKET): BRACKET}
+    second = bracket_plan()
+    assert second.brackets == [] and not second.has_changes
+
+
+def test_a_bracket_gone_from_the_manifest_is_removed() -> None:
+    repository = FakeRepository()
+    repository.brackets[bracket_key(BRACKET)] = BRACKET
+    ingest_plan = plan_ingest([], [], {}, {}, MODEL, [], repository.stored_brackets())
+    assert ingest_plan.removed_brackets == [bracket_key(BRACKET)]
+    apply(repository, ingest_plan)
+    assert repository.brackets == {}
+
+
+def test_a_bracket_must_cite_a_passage_in_force_for_its_whole_validity() -> None:
+    passages = {"decreto-prueba": [replace(OLD, valid_to=date(2025, 5, 30)), NEW]}
+    assert bracket_problems([BRACKET], passages) == []
+    # Starts before the version in force: v1 ends on 2025-05-30, so it does not cover it all.
+    early = replace(BRACKET, valid_from=date(2024, 1, 1))
+    assert bracket_problems([early], passages) != []
+    # Inside v1 and closed before v1 ends: covered.
+    inside = replace(BRACKET, valid_from=date(2022, 1, 1), valid_to=date(2025, 5, 30))
+    assert bracket_problems([inside], passages) == []
+    assert bracket_problems([replace(BRACKET, heading="Artículo 2")], passages) != []
+    assert bracket_problems([replace(BRACKET, document_slug="otro")], passages) != []

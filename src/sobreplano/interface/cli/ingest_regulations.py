@@ -3,6 +3,8 @@
 By default a dry run: it reads corpus/, fetches every official source, checks that each
 transcription's words appear in its source, and prints what would change. Nothing is written
 and nothing is embedded. --apply writes the changes, embedding only new or changed text.
+The caja subsidy brackets are loaded like the minimum wages, and a bracket whose passage is not
+in the corpus for its whole validity is a problem (SPEC 15b).
 --check reports sources whose fingerprint changed and documents due for review, and writes
 nothing. See docs/regulations.md.
 """
@@ -21,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from sobreplano.application.ingest_regulations import (
     RegulationIngester,
+    bracket_problems,
     describe,
     plan_ingest,
 )
@@ -198,6 +201,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     with HttpFetcher(verify=official_sources_context()) as fetcher:
         sources, problems = fetch_sources(fetcher, corpus)
     problems += check_transcriptions(corpus, sources)
+    problems += bracket_problems(
+        corpus.brackets,
+        {loaded.document.slug: [v.passage for v in loaded.versions] for loaded in corpus.documents},
+    )
     unchecked = unchecked_sources(sources)
     if unchecked:
         _print("not compared word by word (review these transcriptions by eye)", unchecked)
@@ -232,6 +239,8 @@ def _ingest(
         stored,
         repository.stored_wages(),
         settings.embedding_model,
+        corpus.brackets,
+        repository.stored_brackets(),
     )
     _print("plan", list(describe(plan)) or ["nothing changes"])
     print(f"passages to embed: {plan.passages_to_embed} with {settings.embedding_model}")

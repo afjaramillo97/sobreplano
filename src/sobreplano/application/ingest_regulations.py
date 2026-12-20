@@ -2,9 +2,10 @@
 
 Planning is pure and runs on every dry run. Applying embeds only the passages whose text
 changed (or whose vector came from another model), so a second run embeds nothing (SPEC 15a).
+The caja subsidy brackets travel with the corpus and must cite a passage of it (SPEC 15b).
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from sobreplano.domain.ports import Embedder, LlmUsageRepository, RegulationCorpusRepository
@@ -18,6 +19,7 @@ from sobreplano.domain.regulations import (
     passage_key,
 )
 from sobreplano.domain.scraping import text_sha256
+from sobreplano.domain.subsidy import BracketKey, SubsidyBracket, bracket_key
 
 EMBEDDING_BATCH_SIZE = 64
 EMBEDDING_FEATURE = "embedding"
@@ -65,12 +67,18 @@ class IngestPlan:
     documents: list[DocumentPlan]
     removed_documents: list[str]
     wages: list[MinimumWage]  # new or changed
+    brackets: list[SubsidyBracket] = field(default_factory=list[SubsidyBracket])  # new or changed
+    removed_brackets: list[BracketKey] = field(default_factory=list[BracketKey])
 
     @property
     def has_changes(self) -> bool:
         """Whether applying the plan writes anything at all."""
         return bool(
-            self.removed_documents or self.wages or any(d.has_changes for d in self.documents)
+            self.removed_documents
+            or self.wages
+            or self.brackets
+            or self.removed_brackets
+            or any(d.has_changes for d in self.documents)
         )
 
     @property
@@ -95,12 +103,16 @@ def plan_ingest(
     stored: dict[str, StoredDocument],
     stored_wages: dict[int, MinimumWage],
     embedding_model: str,
+    brackets: Sequence[SubsidyBracket] = (),
+    stored_brackets: Mapping[BracketKey, SubsidyBracket] | None = None,
 ) -> IngestPlan:
     """Compare the manifest with the stored corpus. Pure: reads and writes nothing.
 
     A passage whose stored vector came from another model counts as changed, so the corpus
-    never mixes models.
+    never mixes models. A stored bracket the manifest no longer has is removed.
     """
+    stored_brackets = stored_brackets or {}
+    wanted_brackets = {bracket_key(bracket) for bracket in brackets}
     plans = [
         _plan_document(item, stored.get(item.document.slug), embedding_model) for item in corpus
     ]
@@ -109,7 +121,39 @@ def plan_ingest(
         documents=plans,
         removed_documents=sorted(slug for slug in stored if slug not in wanted),
         wages=[wage for wage in wages if stored_wages.get(wage.year) != wage],
+        brackets=[b for b in brackets if stored_brackets.get(bracket_key(b)) != b],
+        removed_brackets=sorted(key for key in stored_brackets if key not in wanted_brackets),
     )
+
+
+def bracket_problems(
+    brackets: Sequence[SubsidyBracket], passages: Mapping[str, Sequence[PassageVersion]]
+) -> list[str]:
+    """Brackets whose passage is not in the corpus for their whole validity, as messages.
+
+    passages are the versions of each document of the manifest, by slug: after --apply they
+    are exactly legal_passages, so a bracket that passes here cites a stored passage.
+    """
+    problems: list[str] = []
+    for bracket in brackets:
+        versions = [
+            version
+            for version in passages.get(bracket.document_slug, ())
+            if version.heading == bracket.heading
+        ]
+        if not any(_covers(version, bracket) for version in versions):
+            problems.append(
+                f"subsidy bracket {bracket.bracket} from {bracket.valid_from}: no version of "
+                f"{bracket.document_slug!r} {bracket.heading!r} is in force for all of it"
+            )
+    return problems
+
+
+def _covers(version: PassageVersion, bracket: SubsidyBracket) -> bool:
+    starts_before = version.valid_from <= bracket.valid_from
+    if version.valid_to is None:
+        return starts_before
+    return starts_before and bracket.valid_to is not None and bracket.valid_to <= version.valid_to
 
 
 class RegulationIngester:
@@ -135,6 +179,10 @@ class RegulationIngester:
             self._repository.delete_document(slug)
         for wage in plan.wages:
             self._repository.save_wage(wage)
+        for key in plan.removed_brackets:
+            self._repository.delete_bracket(key)
+        for bracket in plan.brackets:
+            self._repository.save_bracket(bracket)
         embedded = tokens = written = deleted = 0
         for document_plan in plan.documents:
             if not document_plan.has_changes:
@@ -230,6 +278,14 @@ def describe(plan: IngestPlan) -> Iterable[str]:
         yield f"- {slug}: deleted with its passages"
     for wage in plan.wages:
         yield f"+ minimum wage {wage.year}: {wage.amount_cop} ({wage.decree})"
+    for bracket, valid_from in plan.removed_brackets:
+        yield f"- subsidy bracket {bracket} from {valid_from}: deleted"
+    for b in plan.brackets:
+        yield (
+            f"+ subsidy bracket {b.bracket} from {b.valid_from}: income ({b.min_income_smmlv}, "
+            f"{b.max_income_smmlv}] SMMLV, up to {b.max_subsidy_smmlv} SMMLV "
+            f"({b.document_slug}, {b.heading})"
+        )
     for document in plan.documents:
         if not document.has_changes:
             continue

@@ -103,6 +103,14 @@ class SubsidyBracket:
         return self.valid_from <= day and (self.valid_to is None or day < self.valid_to)
 
 
+type BracketKey = tuple[IncomeBracket, date]  # how a stored bracket is found: code and start
+
+
+def bracket_key(bracket: SubsidyBracket) -> BracketKey:
+    """The key of a bracket row: its code and the day it starts ruling (housing is always new)."""
+    return (bracket.bracket, bracket.valid_from)
+
+
 def locate_income(
     monthly_income_cop: int, minimum_wage_cop: int, brackets: Sequence[SubsidyBracket]
 ) -> SubsidyBracket | None:

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from sobreplano.application.ingest_regulations import bracket_problems
 from sobreplano.domain.errors import SourceCheckError
 from sobreplano.domain.regulations import DocumentKind, DocumentStatus
 from sobreplano.infrastructure.regulations.corpus_files import (
@@ -102,3 +103,27 @@ def test_the_repo_corpus_loads_and_has_no_amounts_in_pesos() -> None:
     for ficha in fichas:
         for version in ficha.versions:
             assert "$" not in version.passage.text, ficha.document.slug
+
+
+def test_the_test_corpus_loads_its_subsidy_bracket() -> None:
+    (bracket,) = load_corpus(CORPUS).brackets
+    assert bracket.bracket == "up_to_2"
+    assert bracket.max_subsidy_smmlv == 30
+    assert (bracket.document_slug, bracket.heading) == ("decreto-prueba-2025", "Artículo de prueba")
+
+
+def test_a_bracket_over_4_is_refused(corpus_copy: Path) -> None:
+    manifest = corpus_copy / "manifest.yaml"
+    manifest.write_text(manifest.read_text().replace("bracket: up_to_2", "bracket: over_4"))
+    with pytest.raises(SourceCheckError, match="subsidy bracket"):
+        load_corpus(corpus_copy)
+
+
+def test_the_repo_corpus_brackets_cite_its_passages() -> None:
+    corpus = load_corpus(REPO_CORPUS)
+    assert [b.bracket for b in corpus.brackets] == ["up_to_2", "over_2_up_to_4"]
+    passages = {
+        loaded.document.slug: [version.passage for version in loaded.versions]
+        for loaded in corpus.documents
+    }
+    assert bracket_problems(corpus.brackets, passages) == []

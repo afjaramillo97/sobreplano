@@ -269,17 +269,3 @@ Raised in the production check of SPEC 14's adjustments (2026-12-09, after PR #5
 - Options for a later spec: a WordPress size (`-768x…`, `-1024x…`) that the developer publishes on
   the same page for that image, if one appears (on 2026-12-08 they covered about 5 % of the
   gallery); or the "Vitrina" license, which would allow resized copies.
-
-## Link to the minimum wage decree in the advisor
-
-Raised in the production check of SPEC 15a (2026-12-10).
-
-- In `/asesor/`, "¿Cuál es el tope VIS en Medellín?" answered with the 2026 amount and
-  "Decreto 1469 de 2025 (fuente)", but "fuente" stayed as text. `smmlv_to_cop` returns the
-  `source_url` of `minimum_wages` (Alcaldía de Bogotá's compilation, `alcaldiabogota.gov.co`),
-  and the site only allows links to the hosts of the catalog and of `GET /regulations`, which
-  lists the documents and not the minimum wages.
-- Ideas: add the minimum wages' `source_url` to what the build reads (a field in
-  `GET /regulations` or a small `GET /minimum-wages`), so their hosts join the allowed links; or
-  point each wage at a host already allowed (Función Pública has the 2024 and 2025 decrees, and
-  may have 2026's). SPEC 15c, which watches the corpus sources, is a natural place for it.

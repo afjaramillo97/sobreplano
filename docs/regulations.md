@@ -56,6 +56,12 @@ Barbosa was on the 150 SMMLV list of Decreto 1467 de 2019 and left it with Decre
 | 2025 | 1.423.500 | Decreto 1572 de 2024 (Diario Oficial 52.980, 2024-12-24) | [Función Pública](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=257156) |
 | 2026 | 1.750.905 | Decreto 1469 de 2025 (Diario Oficial 53.350, 2025-12-29) | [Alcaldía de Bogotá](https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=191925) |
 
+**Links (SPEC 15c, step 10).** The build reads `GET /minimum-wages`, so the host of every wage's
+`source_url` is among the advisor's allowed links. The decree in an answer ("Decreto 1469 de
+2025 (fuente)") is now a link; the backlog point of 2026-12-10 is closed. Función Pública has no
+page for the 2026 decree, so its row keeps the Alcaldía de Bogotá's compilation. New rows from the
+watch point at the Diario Oficial PDF in the SIDN.
+
 The 2026 decree was suspended by the Consejo de Estado on 2026-02-12. The transitory Decreto 0159 de 2026 (2026-02-19) kept the same amount "hasta que se dicte sentencia", and the Consejo de Estado's sentencia of 2026-07-09 lifted the suspension, so Decreto 1469 de 2025 governs again. The amount was the same throughout the year. Checked again on 2026-12-20 (SPEC 15c, step 1): see [Which decree governs the 2026 wage](#which-decree-governs-the-2026-wage).
 
 ## Caja subsidy brackets (SPEC 15b)

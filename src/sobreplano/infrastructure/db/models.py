@@ -1,4 +1,4 @@
-"""SQLAlchemy models for catalog, prices, scraping and regulations; Alembic owns the schema."""
+"""SQLAlchemy models for catalog, prices, scraping, regulations and consents; Alembic owns the schema."""
 
 import enum
 from datetime import date, datetime
@@ -10,12 +10,14 @@ from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
     CHAR,
     BigInteger,
+    Boolean,
     CheckConstraint,
     Computed,
     Date,
     DateTime,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     MetaData,
@@ -30,10 +32,12 @@ from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from sobreplano.domain.catalog import Municipality
+from sobreplano.domain.consent import ConsentChannel, PurposeStatus, SubjectKind
 from sobreplano.domain.media import MediaKind
 from sobreplano.domain.pricing import ObservationSource
 from sobreplano.domain.regulations import DocumentKind, DocumentStatus
 from sobreplano.domain.scraping import ScrapeRunStatus
+from sobreplano.domain.subsidy import IncomeBracket
 
 # Explicit names so migrations and `alembic check` agree on constraint names.
 NAMING_CONVENTION = {
@@ -406,3 +410,90 @@ class MinimumWageRow(TimestampsMixin, Base):
     amount_cop: Mapped[int] = mapped_column(Integer)
     decree: Mapped[str] = mapped_column(Text)
     source_url: Mapped[str] = mapped_column(Text)
+
+
+class ConsentPurposeRow(CreatedAtMixin, Base):
+    """Row of `consent_purposes`: one version of a purpose and its notice hash per language."""
+
+    __tablename__ = "consent_purposes"
+    __table_args__ = (CheckConstraint("version >= 1", name="version_positive"),)
+
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    version: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    status: Mapped[PurposeStatus] = mapped_column(_str_enum(PurposeStatus, "purpose_status"))
+    notice_hashes: Mapped[dict[str, str]] = mapped_column(JSONB)  # {"es": sha256, "en": ...}
+    created_on: Mapped[date] = mapped_column(Date)
+
+
+class ConsentEventRow(IdMixin, CreatedAtMixin, Base):
+    """Row of `consent_events`: a permission given, refused or withdrawn. A trigger keeps it.
+
+    No IP and no name: the subject is the random id the browser created (SPEC 15b).
+    """
+
+    __tablename__ = "consent_events"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["purpose_code", "purpose_version"],
+            ["consent_purposes.code", "consent_purposes.version"],
+            name="fk_consent_events_purpose_consent_purposes",
+        ),
+        CheckConstraint("NOT granted OR age_confirmed", name="granted_needs_age"),
+        CheckConstraint("locale IN ('es', 'en')", name="locale_known"),
+        CheckConstraint(
+            "purpose_version >= 1 AND notice_version >= 1 AND policy_version >= 1",
+            name="versions_positive",
+        ),
+        CheckConstraint("notice_hash ~ '^[0-9a-f]{64}$'", name="notice_hash_sha256"),
+        # The server's question before each turn: the latest event of a subject and purpose.
+        Index(
+            "ix_consent_events_subject_purpose_created", "subject_ref", "purpose_code", "created_at"
+        ),
+        Index("ix_consent_events_purpose", "purpose_code", "purpose_version"),
+    )
+
+    subject_kind: Mapped[SubjectKind] = mapped_column(_str_enum(SubjectKind, "subject_kind"))
+    subject_ref: Mapped[UUID] = mapped_column()
+    purpose_code: Mapped[str] = mapped_column(Text)
+    purpose_version: Mapped[int] = mapped_column(SmallInteger)
+    granted: Mapped[bool] = mapped_column(Boolean)
+    age_confirmed: Mapped[bool] = mapped_column(Boolean)
+    notice_version: Mapped[int] = mapped_column(SmallInteger)
+    notice_hash: Mapped[str] = mapped_column(CHAR(64))
+    policy_version: Mapped[int] = mapped_column(SmallInteger)
+    channel: Mapped[ConsentChannel] = mapped_column(_str_enum(ConsentChannel, "consent_channel"))
+    locale: Mapped[str] = mapped_column(CHAR(2))
+
+
+class SubsidyBracketRow(TimestampsMixin, Base):
+    """Row of `subsidy_brackets`: an income range of the cajas' table and its subsidy.
+
+    Loaded from corpus/manifest.yaml; document_slug and heading name the passage behind it.
+    """
+
+    __tablename__ = "subsidy_brackets"
+    __table_args__ = (
+        CheckConstraint("housing IN ('new')", name="housing_known"),
+        CheckConstraint("bracket IN ('up_to_2', 'over_2_up_to_4')", name="bracket_with_row"),
+        CheckConstraint(
+            "min_income_smmlv >= 0 AND max_income_smmlv > min_income_smmlv", name="income_range"
+        ),
+        CheckConstraint("max_subsidy_smmlv > 0", name="subsidy_positive"),
+        CheckConstraint(
+            "max_price_share_pct > 0 AND max_price_share_pct <= 100", name="price_share_range"
+        ),
+        CheckConstraint("valid_to IS NULL OR valid_to > valid_from", name="valid_range"),
+    )
+
+    housing: Mapped[str] = mapped_column(Text, primary_key=True)
+    bracket: Mapped[IncomeBracket] = mapped_column(
+        _str_enum(IncomeBracket, "income_bracket"), primary_key=True
+    )
+    valid_from: Mapped[date] = mapped_column(Date, primary_key=True)
+    valid_to: Mapped[date | None] = mapped_column(Date)
+    min_income_smmlv: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    max_income_smmlv: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    max_subsidy_smmlv: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    max_price_share_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    document_slug: Mapped[str] = mapped_column(Text)
+    heading: Mapped[str] = mapped_column(Text)

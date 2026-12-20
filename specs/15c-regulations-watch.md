@@ -1,6 +1,6 @@
 # SPEC 15c — Vigilancia del corpus de normas y página `/normas/`
 
-> **Estado:** propuesto
+> **Estado:** aprobado
 > **Depende de:** SPEC 12, SPEC 15a, SPEC 15b
 > **Fecha:** 2026-12-20
 > **Objetivo:** Que un cambio en las fuentes del corpus (el salario mínimo nuevo, un decreto que modifica un artículo, una circular de Fonvivienda, el reglamento de Mi Casa Milagro, la página de subsidios de una caja) **se detecte solo, con una frecuencia acorde a lo que de verdad cambia**, y llegue a Andrés como un issue con lo que hay que revisar o, si es un dato estructurado como el salario mínimo, como un PR listo. Cuando el corpus cambia en `main`, la ingesta en la nube corre sola con una aprobación. Y una página pública, `/normas/`, muestra qué normas usa el asesor, su vigencia y cuándo se revisaron.
@@ -32,7 +32,7 @@ La frecuencia sale de cuánto cambia cada fuente y de cuánto daño hace enterar
 | Circulares y resoluciones de Fonvivienda y MinVivienda | Unas 1.000 resoluciones y 15 circulares al año; relevantes, pocas | Semanal, con filtro de asignaciones |
 | Proyectos de decreto en consulta pública | Varios al año; cada uno queda abierto unos 15 días | Semanal: alcanza a verlos mientras están abiertos |
 | Mi Casa Milagro | Anunciado el 26 de noviembre de 2026; el reglamento depende del Plan Nacional de Desarrollo 2026-2030 | Semanal (sala de prensa y búsqueda web) |
-| Páginas de subsidio de Comfama y Comfenalco Antioquia | Montos en pesos cada enero; requisitos y convocatorias, pocas veces al año | Semanal; diaria en la ventana de enero |
+| Páginas de subsidio de Comfama y Comfenalco Antioquia | Montos en pesos cada enero; requisitos y convocatorias, pocas veces al año | Semanal; diaria en la ventana de enero. Comfama, solo por Tavily: su sitio responde a los bots con un desafío antibots (enmienda del 20 dic) |
 | Página de crédito del FNA | Condiciones y tasas, varias veces al año | Semanal |
 | Leyes del corpus (546 de 1999, 1796 de 2016, 2294 de 2023, Código Sustantivo del Trabajo) y circular de la SIC | Casi nunca | Mensual (primer lunes): modificaciones registradas en Función Pública |
 | Huellas de las fuentes oficiales y `review_by` | Rara vez | Semanal (`ingest_regulations --check`) |
@@ -120,7 +120,8 @@ Un commit por paso, en inglés.
    - Commit `feat:`.
 6. **Acciones.**
    - **Issue por candidato**, con la etiqueta `corpus-watch`: título "Normas: {tipo} {número} de {año} — {entidad}", enlace oficial, fecha, resumen del LLM, documentos del corpus que toca, qué hacer (los pasos de `docs/regulations.md` que aplican) y el marcador. Uno por norma, aunque varias fuentes la encuentren.
-   - **PR del salario mínimo**: cuando aparece el decreto del año siguiente, `read_minimum_wage` lee el monto del texto de Función Pública **y** de la fuente oficial (Diario Oficial o SIDN de la Rama Judicial). Si coinciden, el PR agrega la fila a `minimum_wages` con `source_url` de Función Pública (un host ya permitido en el asesor) y pasa la corrida en seco de la ingesta. Si no coinciden o no se puede leer, es un issue. **El PR nunca se fusiona solo.**
+   - **PR del salario mínimo**: cuando aparece el decreto del año siguiente, `read_minimum_wage` lee el monto del PDF del Diario Oficial en el SIDN de la Rama Judicial **y** del normograma de Cancillería (solo el monto, no su texto). Si coinciden, el PR agrega la fila a `minimum_wages` con `source_url` del SIDN (el paso 10 permite ese host) y pasa la corrida en seco de la ingesta. Si no coinciden o no se puede leer, es un issue. **El PR nunca se fusiona solo.**
+     _Enmienda del 20 dic (paso 1): el spec pedía leer el monto de Función Pública y usarla como `source_url`, pero Función Pública (y Croma, que la copia) no tiene el Decreto 1469 de 2025 ni el 0159 de 2026; con esa regla el PR nunca se abriría. Decisión de Andrés: SIDN más Cancillería. El número del decreto sale de Croma o de Tavily. Detalle en `docs/regulations.md`._
    - El PR y los commits de estado usan un **token de grano fino** (`WATCH_BOT_TOKEN`: solo este repositorio; contenido, PR e issues) porque un PR abierto con el `GITHUB_TOKEN` del workflow no dispara el CI. Vence al año; `docs/deploy.md` dice cómo rotarlo.
    - Commit `feat:`.
 7. **Workflow de vigilancia.** `.github/workflows/regulation-watch.yml`:

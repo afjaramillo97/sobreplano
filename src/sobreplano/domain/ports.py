@@ -37,7 +37,14 @@ from sobreplano.domain.scraping import (
     ScrapeRun,
 )
 from sobreplano.domain.subsidy import BracketKey, SubsidyBracket
-from sobreplano.domain.watch import SourceResult, WatchMode, WatchRequest
+from sobreplano.domain.watch import (
+    Classification,
+    CorpusEntry,
+    SourceResult,
+    WatchItem,
+    WatchMode,
+    WatchRequest,
+)
 
 
 class CatalogRepository(Protocol):
@@ -284,3 +291,13 @@ class WatchSource(Protocol):
     def name(self) -> str: ...  # stable: it keys the source's state and failures
     def runs_in(self, modes: frozenset[WatchMode]) -> bool: ...
     def collect(self, request: WatchRequest) -> SourceResult: ...  # WatchSourceError
+
+
+class Classifier(Protocol):
+    """Reads a watched item against the corpus index and says whether it matters (SPEC 15c)."""
+
+    @property
+    def model(self) -> str: ...  # "provider:model"
+    def classify(
+        self, item: WatchItem, corpus: Sequence[CorpusEntry]
+    ) -> Classification: ...  # ClassificationError

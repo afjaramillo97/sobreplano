@@ -39,6 +39,11 @@ class WatchSourceError(Exception):
     """Raised when a watched source cannot be read: network, HTTP status, quota or its format."""
 
 
+class ClassificationError(Exception):
+    """Raised when a watched item cannot be classified: no API key, the provider fails or the
+    answer is cut off, refused or empty."""
+
+
 class DuplicateObservationError(Exception):
     """Raised by a repository when the unit type already has an observation that day."""
 

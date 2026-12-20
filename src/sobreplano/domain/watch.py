@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import StrEnum
 
+from sobreplano.domain.advisor import LlmCall
 from sobreplano.domain.errors import DomainValidationError
 
 MAX_EXCERPT_CHARS = 2_000  # what a model may read of one item, page diffs included
@@ -317,6 +318,91 @@ def excerpt(parts: Iterable[str | None], max_chars: int = MAX_EXCERPT_CHARS) -> 
     """Non-empty parts joined by blank lines, without extra spaces, cut at max_chars."""
     text = "\n\n".join(" ".join(p.split()) for p in parts if p and p.strip())
     return text if len(text) <= max_chars else text[: max_chars - 1].rstrip() + "…"
+
+
+class Relevance(StrEnum):
+    """Whether an item may change the corpus. "unsure" is treated as "yes" (SPEC 15c)."""
+
+    YES = "yes"
+    NO = "no"
+    UNSURE = "unsure"
+
+
+class ChangeKind(StrEnum):
+    """What kind of change an item announces."""
+
+    NEW_NORM = "new_norm"
+    AMENDMENT = "amendment"
+    REPEAL = "repeal"
+    MINIMUM_WAGE = "minimum_wage"
+    PROGRAM = "program"
+    PAGE_UPDATE = "page_update"
+    DRAFT = "draft"
+
+
+NEW_DOCUMENT = "new"  # in affects: a norm the corpus does not have yet
+MAX_SUMMARY_CHARS = 400
+_SUMMARY_FORBIDDEN = re.compile(r"[<>{}`\[\]]|https?://|www\.", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class CorpusEntry:
+    """What the classifier knows of a corpus document: slug, title and the headings it uses."""
+
+    slug: str
+    title: str
+    headings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Classification:
+    """A model's reading of one item: a closed schema, never instructions (SPEC 15c).
+
+    Build it with classification(), which drops unknown slugs and unsafe summaries.
+    """
+
+    relevant: Relevance
+    affects: tuple[str, ...]
+    change: ChangeKind
+    summary: str
+    confidence: float
+    call: LlmCall | None = None
+
+    @property
+    def is_candidate(self) -> bool:
+        """Whether the item goes on to an action: "yes" and "unsure" do, "no" does not."""
+        return self.relevant is not Relevance.NO
+
+
+def classification(
+    *,
+    relevant: Relevance,
+    affects: Iterable[str],
+    change: ChangeKind,
+    summary: str,
+    confidence: float,
+    known_slugs: Iterable[str],
+    call: LlmCall | None = None,
+) -> Classification:
+    """A Classification whose fields are safe to put in a public issue.
+
+    affects keeps only the corpus's slugs and "new" (an empty result becomes ("new",)); the
+    summary loses markup, links and code characters and is cut at MAX_SUMMARY_CHARS;
+    confidence is clamped to [0, 1].
+    """
+    slugs = set(known_slugs) | {NEW_DOCUMENT}
+    kept = tuple(dict.fromkeys(slug for slug in affects if slug in slugs)) or (NEW_DOCUMENT,)
+    clean = " ".join(_SUMMARY_FORBIDDEN.sub(" ", summary).split())
+    if len(clean) > MAX_SUMMARY_CHARS:
+        clean = clean[: MAX_SUMMARY_CHARS - 1].rstrip() + "…"
+    return Classification(
+        relevant=relevant,
+        affects=kept,
+        change=change,
+        summary=clean,
+        confidence=min(1.0, max(0.0, confidence)),
+        call=call,
+    )
 
 
 def _plain(text: str) -> str:

@@ -198,7 +198,7 @@ consent_missing`. The answer always says `used`, `not_sent` or `consent_missing`
   profile message and the codes (`tracing.py`).
 - Prompt rules: **17** do not ask for sensitive data and, if written, answer with the general
   rule without repeating it; **18** use the profile only when the question needs it, say so,
-  place an income only with `caja_subsidy_bracket`, no amounts without a caja, `undisclosed` is
+  place an income only with `caja_subsidy_bracket` and never repeat the figure the user wrote ("tu ingreso"), no amounts without a caja, `undisclosed` is
   unknown; **19** without a profile, mention the option at most once per conversation.
 - Eval cases P1 to P9 and the `not_stored` check: [evals.md](evals.md#subsidy-profile-and-privacy-spec-15b).
 

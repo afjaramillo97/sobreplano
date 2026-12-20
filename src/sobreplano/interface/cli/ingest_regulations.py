@@ -11,7 +11,7 @@ nothing. See docs/regulations.md.
 
 import argparse
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -138,15 +138,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-
     try:
         settings = load_settings()
-        corpus = load_corpus(args.corpus)
     except ValidationError as error:
         print(f"bad configuration: {error}")
         return 2
+    return run(settings, args.corpus, apply=args.apply, check=args.check)
+
+
+def run(
+    settings: Settings,
+    corpus_dir: Path,
+    *,
+    apply: bool = False,
+    check: bool = False,
+    out: Callable[[str], None] = print,
+    null_pool: bool = False,
+) -> int:
+    """The dry run, --apply or --check over corpus_dir, writing its lines to out.
+
+    Also what the maintenance Lambda runs after a corpus change (SPEC 15c), with null_pool.
+    Returns the exit code of main.
+    """
+    try:
+        corpus = load_corpus(corpus_dir)
     except SourceCheckError as error:
-        print(f"corpus error: {error}")
+        out(f"corpus error: {error}")
         return 1
 
     today = datetime.now(BOGOTA).date()
@@ -159,20 +176,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     unchecked = unchecked_sources(sources)
     if unchecked:
-        _print("not compared word by word (review these transcriptions by eye)", unchecked)
+        _print(out, "not compared word by word (review these transcriptions by eye)", unchecked)
     if problems:
-        _print("problems", problems)
+        _print(out, "problems", problems)
         return 1
 
-    session_factory = create_session_factory(create_db_engine(settings.database_url))
-    with session_factory() as session:
-        repository = SqlRegulationCorpusRepository(session)
-        stored = repository.stored_documents()
-        if args.check:
-            report = check_report(corpus, sources, stored, today)
-            _print("to review", report or ["nothing: every source matches and no review is due"])
-            return 1 if report else 0
-        return _ingest(settings, repository, session, corpus, sources, stored, today, args.apply)
+    engine = create_db_engine(settings.database_url, null_pool=null_pool)
+    try:
+        with create_session_factory(engine)() as session:
+            repository = SqlRegulationCorpusRepository(session)
+            stored = repository.stored_documents()
+            if check:
+                report = check_report(corpus, sources, stored, today)
+                _print(
+                    out,
+                    "to review",
+                    report or ["nothing: every source matches and no review is due"],
+                )
+                return 1 if report else 0
+            return _ingest(
+                settings, repository, session, corpus, sources, stored, today, apply, out
+            )
+    finally:
+        engine.dispose()
 
 
 def _ingest(
@@ -184,6 +210,7 @@ def _ingest(
     stored: dict[str, StoredDocument],
     today: date,
     apply: bool,
+    out: Callable[[str], None],
 ) -> int:
     plan = plan_ingest(
         corpus_documents(corpus, sources, today),
@@ -194,10 +221,10 @@ def _ingest(
         corpus.brackets,
         repository.stored_brackets(),
     )
-    _print("plan", list(describe(plan)) or ["nothing changes"])
-    print(f"passages to embed: {plan.passages_to_embed} with {settings.embedding_model}")
+    _print(out, "plan", list(describe(plan)) or ["nothing changes"])
+    out(f"passages to embed: {plan.passages_to_embed} with {settings.embedding_model}")
     if not apply:
-        print("dry run: nothing was written; use --apply to write")
+        out("dry run: nothing was written; use --apply to write")
         return 0
     if not plan.has_changes:
         return 0
@@ -208,20 +235,20 @@ def _ingest(
         result = ingester.apply(plan)
     except EmbeddingError as error:
         session.rollback()
-        print(f"embedding failed, nothing written: {error}")
+        out(f"embedding failed, nothing written: {error}")
         return 1
     session.commit()
-    print(
+    out(
         f"written: {result.passages_written} passages, deleted: {result.passages_deleted}, "
         f"embedded: {result.embedded} ({result.embedding_tokens} tokens)"
     )
     return 0
 
 
-def _print(title: str, lines: Sequence[str]) -> None:
-    print(f"{title}:")
+def _print(out: Callable[[str], None], title: str, lines: Sequence[str]) -> None:
+    out(f"{title}:")
     for line in lines:
-        print(f"  {line}")
+        out(f"  {line}")
 
 
 if __name__ == "__main__":

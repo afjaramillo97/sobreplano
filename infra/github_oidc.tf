@@ -1,5 +1,6 @@
-# GitHub Actions deploys through OIDC: no AWS keys in GitHub. Only main of this repo, and
-# only pushing to the two ECR repositories and updating the three functions.
+# GitHub Actions deploys through OIDC: no AWS keys in GitHub. Only main of this repo (and its
+# corpus environment), only pushing to the two ECR repositories, updating the three functions
+# and invoking the maintenance one.
 
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
@@ -24,7 +25,12 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository_subject}:ref:refs/heads/main"]
+      # A job with an environment gets its own subject: corpus is the approved ingestion
+      # (SPEC 15c), which only invokes the maintenance Lambda.
+      values = [
+        "repo:${var.github_repository_subject}:ref:refs/heads/main",
+        "repo:${var.github_repository_subject}:environment:corpus",
+      ]
     }
   }
 }
@@ -71,6 +77,22 @@ data "aws_iam_policy_document" "github_deploy" {
       aws_lambda_function.maintenance.arn,
     ]
   }
+}
+
+# regulations-ingest.yml (SPEC 15c) runs the corpus dry run and, once approved, --apply in the
+# maintenance Lambda: invoking that one function, nothing else.
+data "aws_iam_policy_document" "github_invoke_maintenance" {
+  statement {
+    sid       = "InvokeMaintenance"
+    actions   = ["lambda:InvokeFunction"]
+    resources = [aws_lambda_function.maintenance.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "github_invoke_maintenance" {
+  name   = "sobreplano-github-invoke-maintenance"
+  role   = aws_iam_role.github_deploy.id
+  policy = data.aws_iam_policy_document.github_invoke_maintenance.json
 }
 
 resource "aws_iam_role_policy" "github_deploy" {

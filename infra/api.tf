@@ -12,9 +12,10 @@ locals {
     RATE_LIMIT_KEY = var.ssm_rate_limit_key_name
     ORIGIN_SECRET  = var.ssm_origin_secret_name
   }
-  # The cleanups only need the database.
+  # The cleanups need the database; the corpus ingestion (SPEC 15c) also embeds new text.
   maintenance_ssm_parameters = {
-    DATABASE_URL = var.ssm_database_url_name
+    DATABASE_URL   = var.ssm_database_url_name
+    OPENAI_API_KEY = var.ssm_openai_api_key_name
   }
 }
 
@@ -153,7 +154,8 @@ resource "aws_lambda_function" "maintenance" {
   image_uri     = "${aws_ecr_repository.api.repository_url}:maintenance-bootstrap"
   architectures = ["arm64"]
   memory_size   = 512
-  timeout       = 300
+  # The corpus dry run took 59 s in this image (SPEC 15c, measured 2026-12-20): 300 s is enough.
+  timeout = 300
   # One run at a time: two cleanups racing would only repeat the same deletes.
   reserved_concurrent_executions = 1
 

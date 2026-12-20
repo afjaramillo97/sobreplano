@@ -6,7 +6,7 @@ const API = "http://localhost:8000/";
 const ANSWER = {
   subjectRef: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
   noticeVersion: 1,
-  noticeHash: "e2820ffcc8607470f288c2f1173bf0453462d60df128e2e988c18adefa8874d5",
+  noticeHash: "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b",
   policyVersion: 1,
   granted: true,
   ageConfirmed: true,

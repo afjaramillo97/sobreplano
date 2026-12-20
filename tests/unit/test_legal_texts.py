@@ -14,15 +14,15 @@ LEGAL = ROOT / "legal"
 # Every published notice and its hash. A new version is a new file and a new line here;
 # editing a published file breaks this test (legal/README.md, rule 1).
 PUBLISHED_NOTICES = {
-    "advisor_profile/v1.es.md": "e2820ffcc8607470f288c2f1173bf0453462d60df128e2e988c18adefa8874d5",
-    "advisor_profile/v1.en.md": "552e2cbd7e1006906640d6c327949ebf9b9d8b1787af359550dd34b04d2c8794",
+    "advisor_profile/v1.es.md": "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b",
+    "advisor_profile/v1.en.md": "8d30aa7d282dd41e06d19e291ff32734df7895c8126f87bb61e0ce72fd9c29e2",
 }
 PLACEHOLDERS = ("[dirección de correspondencia]", "[teléfono]", "[fecha de publicación]")
 
 
-def _migration_0012() -> ModuleType:
-    path = ROOT / "migrations" / "versions" / "0012_consents_and_brackets.py"
-    spec = importlib.util.spec_from_file_location("migration_0012", path)
+def _migration_0013() -> ModuleType:
+    path = ROOT / "migrations" / "versions" / "0013_advisor_profile_notice_v1.py"
+    spec = importlib.util.spec_from_file_location("migration_0013", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -43,7 +43,7 @@ def test_every_notice_file_is_pinned() -> None:
 
 
 def test_the_seeded_purpose_has_the_files_hashes() -> None:
-    seeded = _migration_0012().ADVISOR_PROFILE_V1_HASHES
+    seeded = _migration_0013().ADVISOR_PROFILE_V1_HASHES
     assert seeded == {
         "es": PUBLISHED_NOTICES["advisor_profile/v1.es.md"],
         "en": PUBLISHED_NOTICES["advisor_profile/v1.en.md"],

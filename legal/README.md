@@ -20,7 +20,7 @@ Rules:
    permission, then the age confirmation. Everything above them is the notice. The hash covers
    the whole file.
 4. The policy is not hashed, but each version stays published at `/privacidad/v{n}/`.
-6. **Providers are named only in the policy.** The notices say "an artificial intelligence provider in the United States" and its retention, never a brand, so a provider change in the same conditions only needs a new policy version, announced on the site before the change. If the change alters what a notice says (the country, the retention or the purpose), the notice gets a new version and the permission is asked again.
+6. **No legal text names a provider.** The policy lists the processors by what they do and their country, and gives the names to whoever asks at datos@ (Decreto 1377, arts. 24 and 25: a transmission to a processor under contract need not be told to the person). The names live in `docs/data-protection.md`. A provider change in the same conditions only needs an announcement on the site before the change. If the change alters what a notice or the policy says (the country, the retention or the purpose), the text gets a new version and the permission is asked again.
 5. The policy's three placeholders, `[dirección de correspondencia]`, `[teléfono]` and
    `[fecha de publicación]`, are filled before the first publication; the site build fails while
    any of them is left. Other brackets, such as "[dato sensible]" or Markdown links, are text.

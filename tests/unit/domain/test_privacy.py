@@ -2,7 +2,7 @@
 
 import pytest
 
-from sobreplano.domain.privacy import redact_personal_data
+from sobreplano.domain.privacy import redact_personal_data, redact_sensitive_mentions
 
 
 @pytest.mark.parametrize(
@@ -56,3 +56,70 @@ def test_prices_and_plain_numbers_are_not_redacted(text: str) -> None:
     result = redact_personal_data(text)
     assert result.text == text
     assert result.kinds == []
+
+
+# Sentences where the person tells sensitive data about themselves or their household.
+SENSITIVE_SENTENCES = [
+    "Soy víctima del conflicto armado.",
+    "Tengo una discapacidad visual.",
+    "Mi hijo tiene autismo.",
+    "Somos una familia desplazada de Urabá.",
+    "Padezco cáncer y quiero algo en primer piso.",
+    "Estoy embarazada de mi segundo hijo.",
+    "Mi esposa es indígena.",
+    "Fuimos desplazados por la violencia en 2015.",
+    "Mi mamá está en silla de ruedas.",
+    "Soy una persona con discapacidad.",
+    "Tengo VIH.",
+    "Mis papás son afrocolombianos.",
+    "Soy cristiano evangélico.",
+    "Me diagnosticaron diabetes el año pasado.",
+    "Soy gay y vivo con mi pareja.",
+]
+
+# Close to them, but about a group, a building or a profession: nothing to redact.
+SIMILAR_SENTENCES = [
+    "Busco apartamentos para personas con discapacidad.",
+    "¿Qué subsidios hay para víctimas del conflicto?",
+    "¿El proyecto tiene acceso para silla de ruedas?",
+    "Tengo dudas sobre el subsidio para desplazados.",
+    "Soy de Itagüí y gano 3 millones.",
+    "Mi hijo quiere un apartamento cerca del colegio.",
+    "Tengo 3 millones de ahorro.",
+    "¿Las cajas dan prioridad a hogares indígenas?",
+    "Estoy buscando vivienda VIS en Bello.",
+    "Soy enfermera y trabajo en Medellín.",
+    "Mi familia es grande, somos cinco.",
+    "¿Hay proyectos con ascensor y rampas para discapacitados?",
+    "La ley protege a la población afrocolombiana.",
+    "Tenemos una pregunta sobre la discapacidad y el subsidio.",
+    "Soy trabajador independiente, ¿puedo pedir un crédito de transporte?",
+]
+
+
+@pytest.mark.parametrize("sentence", SENSITIVE_SENTENCES)
+def test_sensitive_sentence_is_redacted(sentence: str) -> None:
+    result = redact_sensitive_mentions(sentence)
+    assert result.text == "[dato sensible]"
+    assert result.kinds == ["sensitive"]
+
+
+@pytest.mark.parametrize("sentence", SIMILAR_SENTENCES)
+def test_similar_sentence_is_untouched(sentence: str) -> None:
+    result = redact_sensitive_mentions(sentence)
+    assert result.text == sentence
+    assert result.kinds == []
+
+
+def test_only_the_sensitive_sentence_goes() -> None:
+    result = redact_sensitive_mentions(
+        "Gano 3 millones. Soy víctima del conflicto y tengo una discapacidad, ¿qué me dan?"
+    )
+    assert result.text == "Gano 3 millones. [dato sensible] ¿qué me dan?"
+    assert result.kinds == ["sensitive"]
+
+
+def test_each_sensitive_sentence_counts() -> None:
+    result = redact_sensitive_mentions("Tengo VIH.\nMi hijo tiene autismo. ¿Hay algo en Bello?")
+    assert result.text == "[dato sensible]\n[dato sensible] ¿Hay algo en Bello?"
+    assert result.kinds == ["sensitive", "sensitive"]

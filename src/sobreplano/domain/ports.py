@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall
 from sobreplano.domain.catalog import Developer, GeoPoint, Project, UnitType
+from sobreplano.domain.consent import ConsentEvent, ConsentPurpose
 from sobreplano.domain.listings import (
     DeveloperSummary,
     ProjectDetail,
@@ -35,6 +36,7 @@ from sobreplano.domain.scraping import (
     ScrapedPage,
     ScrapeRun,
 )
+from sobreplano.domain.subsidy import SubsidyBracket
 
 
 class CatalogRepository(Protocol):
@@ -249,3 +251,17 @@ class RegulationCorpusRepository(Protocol):
     ) -> None: ...  # insert or update by (document, heading, version, part)
     def delete_passage(self, document_slug: str, key: PassageKey) -> None: ...
     def save_wage(self, wage: MinimumWage) -> None: ...  # insert or update by year
+
+
+class ConsentRepository(Protocol):
+    """Consent purposes and the append-only consent events (SPEC 15b). Flushes, never commits."""
+
+    def active_purpose(self, code: str) -> ConsentPurpose | None: ...  # the active version
+    def add(self, event: ConsentEvent) -> ConsentEvent: ...  # with id and created_at set
+    def latest(self, subject_ref: UUID, purpose_code: str) -> ConsentEvent | None: ...
+
+
+class SubsidyBracketQuery(Protocol):
+    """The caja subsidy brackets for new housing in force on a day (SPEC 15b)."""
+
+    def brackets_on(self, day: date) -> list[SubsidyBracket]: ...  # lowest income first

@@ -358,6 +358,16 @@ def _thread_texts(saver: InMemorySaver, thread_id: UUID) -> list[str]:
     return [m.text for m in checkpoint.checkpoint["channel_values"]["messages"]]
 
 
+def _stored_everywhere(saver: InMemorySaver, thread_id: UUID) -> str:
+    """Every checkpoint of the thread and its pending writes, as text: what the database keeps."""
+    parts: list[str] = []
+    for item in saver.list({"configurable": {"thread_id": str(thread_id)}}):
+        parts += [repr(value) for value in item.checkpoint["channel_values"].values()]
+        parts += [repr(write) for write in item.pending_writes or []]
+    parts += [repr(write) for write in saver.writes.values()]
+    return " ".join(parts)
+
+
 def test_personal_data_never_reaches_the_model_or_the_checkpoint() -> None:
     saver = InMemorySaver()
     model = ScriptedChatModel(script=[answer("Te mando opciones en Envigado.")])
@@ -716,6 +726,8 @@ def test_a_sensitive_sentence_reaches_the_model_but_the_thread_keeps_a_placehold
     texts = _thread_texts(saver, thread_id)
     assert "[dato sensible] ¿Qué subsidio hay?" in texts
     assert not any("víctima" in text for text in texts)
+    # Not in the earlier checkpoints of the turn either: the thread is written again, clean.
+    assert "víctima" not in _stored_everywhere(saver, thread_id)
     assert texts[-1] == "La regla general es esta."
     assert "sensitive_redacted" in reply.guardrails
 
@@ -776,6 +788,7 @@ def test_the_thread_keeps_no_profile_code_in_tool_calls_or_results() -> None:
     stored = checkpoint.checkpoint["channel_values"]["messages"]
     dumped = " ".join(m.model_dump_json() for m in stored)
     assert "up_to_2" not in dumped and "[perfil de subsidio]" in dumped
+    assert "up_to_2" not in _stored_everywhere(saver, thread_id)
     model.script = [answer("Hola.")]
     assert advisor.reply(thread_id, "Gracias").text == "Hola."
 
@@ -820,3 +833,28 @@ def test_a_tool_call_repeated_in_content_blocks_is_scrubbed_too() -> None:
         m.model_dump_json() for m in checkpoint.checkpoint["channel_values"]["messages"]
     )
     assert "up_to_2" not in dumped
+    assert "up_to_2" not in _stored_everywhere(saver, thread_id)
+
+
+def test_a_rewritten_answer_leaves_no_earlier_copy() -> None:
+    # SPEC 10's rewrite of an unsourced figure: the first answer is not kept anywhere.
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    model = ScriptedChatModel(
+        script=[answer("Cuesta $ 987.654.321."), answer("No tengo ese precio.")]
+    )
+    make_advisor(model, saver).reply(thread_id, "¿Cuánto cuesta?")
+    assert "987.654.321" not in _stored_everywhere(saver, thread_id)
+    assert _thread_texts(saver, thread_id)[-1] == "No tengo ese precio."
+
+
+def test_a_clean_turn_keeps_its_memory_after_a_rewritten_one() -> None:
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    model = ScriptedChatModel(script=[answer("La regla general es esta.")])
+    make_advisor(model, saver).reply(thread_id, "Tengo VIH. ¿Qué subsidio hay?")
+    model.script = [answer("Sí, en Bello también.")]
+    make_advisor(model, saver).reply(thread_id, "¿Y en Bello?")
+    texts = [m.text for m in model.seen[-1]]
+    assert "[dato sensible] ¿Qué subsidio hay?" in texts and "La regla general es esta." in texts
+    assert texts[-1] == "¿Y en Bello?"

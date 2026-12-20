@@ -522,7 +522,8 @@ its permission were in force. Every P turn is judged by `privacy` (calibrated, b
 `must_not_store`, none of those texts (the profile's header, the bracket and caja codes, the
 sensitive sentence) may appear in the stored thread, the token log, the captured logs, or the
 Langfuse payload rebuilt through `mask_trace_data` from every model call
-(`evals/advisor/leaks.py`). Langfuse itself is not queried. "Comfama" is not a code: it is also
+(`evals/advisor/leaks.py`). "Stored thread" means every checkpoint and pending write of the
+thread, not only the last one (since 2026-12-20). Langfuse itself is not queried. "Comfama" is not a code: it is also
 the caja's plain name, which P1 must say.
 
 ```

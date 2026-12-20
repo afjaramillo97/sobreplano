@@ -211,7 +211,7 @@ class LangGraphAdvisor:
         # The thread never keeps a bracket or caja code: not in a tool call, nor in its result.
         replacements += _scrubbed_tool_messages(new_messages)
         if replacements:
-            _replace_messages(graph, config, replacements)
+            self._rewrite_thread(graph, config, thread_id, replacements)
         guardrails += _events("output_redacted", kinds)
         if any(call.output == DETAIL_LIMIT_RESULT for call in tool_calls):
             guardrails.append("detail_limit")
@@ -223,6 +223,26 @@ class LangGraphAdvisor:
             guardrails=guardrails,
             projects=mentioned_projects(text, tool_calls),
         )
+
+    def _rewrite_thread(
+        self,
+        graph: CompiledStateGraph[MessagesState, None, MessagesState, MessagesState],
+        config: RunnableConfig,
+        thread_id: UUID,
+        replacements: Sequence[AnyMessage],
+    ) -> None:
+        """Keep only the cleaned thread: the earlier checkpoints of the turn go.
+
+        The checkpointer keeps a checkpoint and pending writes per step, so a message replaced
+        in the last one is still whole in the others. The thread is deleted and written again,
+        once, with the cleaned messages (SPEC 15b: a profile code, a sensitive sentence or a
+        rewritten answer is stored nowhere).
+        """
+        by_id: dict[str | None, AnyMessage] = {message.id: message for message in replacements}
+        current: list[AnyMessage] = graph.get_state(config).values["messages"]
+        messages = [by_id.get(message.id) or message for message in current]
+        self._checkpointer.delete_thread(str(thread_id))
+        _replace_messages(graph, config, messages)
 
     def _grounded_text(
         self,
@@ -350,10 +370,10 @@ def _replace_messages(
     config: RunnableConfig,
     messages: Sequence[AnyMessage],
 ) -> None:
-    """Replace messages of the thread by id: a rewritten answer, a redacted question.
+    """Write messages into the thread; add_messages replaces those whose id it has.
 
-    add_messages replaces by id. The last message stays the final answer, with no tool
-    calls, so as_node="agent" routes to END and no step is left pending.
+    The last message is the final answer, with no tool calls, so as_node="agent" routes to
+    END and no step is left pending.
     """
     graph.update_state(config, {"messages": list(messages)}, as_node="agent")
 

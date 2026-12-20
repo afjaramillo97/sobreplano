@@ -235,7 +235,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [ ] `POST /consents` rechaza un hash ajeno y un permiso sin edad; un turno con permiso retirado o de otra versión corre sin perfil y responde `consent_missing`.
 - [ ] `locate_income` ubica bien los cinco ingresos límite del paso 2.
 - [ ] Evals: P1 a P9 pasan, `privacy` al 100 %, R1 a R10 siguen pasando y el resto no empeora frente a la última corrida guardada.
-- [ ] El chequeo determinista no encuentra el perfil ni la oración sensible en el hilo, `llm_usage`, los logs ni el payload de Langfuse.
+- [ ] El chequeo determinista no encuentra el perfil ni la oración sensible en el hilo, `llm_usage`, los logs ni el payload de Langfuse. _(20 dic: la revisión en producción encontró el código del tramo en checkpoints anteriores del hilo. Ahora el hilo se reescribe limpio al final del turno, y el chequeo revisa todos los checkpoints y escrituras pendientes.)_
 - [ ] Tras `advisor_cleanup`, Langfuse no tiene trazas de las conversaciones borradas, y la purga única dejó sin trazas de más de 7 días al proyecto de producción. _(20 dic: producción no traza; se verifica con los tests del cliente falso y la purga no se corre. Ver la nota de Arquitectura.)_
 - [ ] En producción: `/privacidad/` carga en español e inglés y el pie de página la enlaza; en `/asesor/` se da el permiso, una respuesta muestra "Usé tu perfil", "Retirar autorización" deja de enviarlo y Supabase tiene los dos eventos con el hash del aviso; ninguna URL contiene el perfil. _(Revisado en Chrome.)_
 - [ ] Un correo enviado desde `datos@` llega con DKIM y DMARC en `pass`.

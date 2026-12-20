@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
-from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall
+from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
 from sobreplano.domain.catalog import Developer, GeoPoint, Project, UnitType
 from sobreplano.domain.consent import ConsentEvent, ConsentPurpose
 from sobreplano.domain.listings import (
@@ -145,11 +145,13 @@ class AdvisorAgent(Protocol):
         thread_id: UUID,
         message: str,
         on_step: Callable[[AdvisorStep], None] | None = None,
+        context: TurnContext | None = None,
     ) -> AdvisorReply:
         """Answer message within the conversation thread_id.
 
         on_step, if given, is told when each tool starts and ends; it may be called from
-        another thread, and an error it raises does not stop the turn.
+        another thread, and an error it raises does not stop the turn. context, if given,
+        is known only for this turn and never stored in the conversation.
 
         Raises:
             AdvisorUnavailableError: if the model cannot be reached.
@@ -213,9 +215,11 @@ class Embedder(Protocol):
 
 
 class RegulationCatalog(Protocol):
-    """Read-only list of the corpus documents, without their text (GET /regulations)."""
+    """Read-only list of the corpus documents, without their text (GET /regulations), and of
+    the minimum wages (GET /minimum-wages)."""
 
     def list_documents(self) -> list[LegalDocument]: ...
+    def list_wages(self) -> list[MinimumWage]: ...  # oldest year first
 
 
 class RegulationRetrieval(Protocol):

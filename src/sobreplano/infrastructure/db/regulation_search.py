@@ -157,6 +157,19 @@ class SqlRegulationCatalog:
             year=row.year, amount_cop=row.amount_cop, decree=row.decree, source_url=row.source_url
         )
 
+    def list_wages(self) -> list[MinimumWage]:
+        """Every loaded minimum wage, oldest year first."""
+        rows = self._session.scalars(select(MinimumWageRow).order_by(MinimumWageRow.year)).all()
+        return [
+            MinimumWage(
+                year=row.year,
+                amount_cop=row.amount_cop,
+                decree=row.decree,
+                source_url=row.source_url,
+            )
+            for row in rows
+        ]
+
     def brackets_on(self, day: date) -> list[SubsidyBracket]:
         """The new-housing subsidy brackets in force on day, lowest income first."""
         rows = self._session.scalars(

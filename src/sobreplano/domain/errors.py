@@ -66,5 +66,9 @@ class AdvisorLimitError(Exception):
         self.llm_calls = llm_calls
 
 
+class ConsentRejectedError(Exception):
+    """Raised when a consent event does not match a purpose in force or the notice it shows."""
+
+
 class RateLimitStoreError(Exception):
     """Raised when the rate limit counters cannot be read or written."""

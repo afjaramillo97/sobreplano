@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from sobreplano.domain.advisor import AdvisorAnswer, AdvisorStep, LlmCall
+from sobreplano.domain.advisor import AdvisorAnswer, AdvisorStep, LlmCall, TurnContext
 from sobreplano.domain.errors import (
     AdvisorBudgetExceededError,
     AdvisorLimitError,
@@ -58,11 +58,13 @@ class AskAdvisor:
         message: str,
         today: date,
         on_step: Callable[[AdvisorStep], None] | None = None,
+        context: TurnContext | None = None,
     ) -> AdvisorAnswer:
         """Answer message in thread_id, or in a new conversation when thread_id is None.
 
         today is the date in America/Bogota, the day the budget is counted on. on_step,
-        if given, goes to the agent to hear each tool start and end.
+        if given, goes to the agent to hear each tool start and end; context (the profile
+        whose permission was checked) is for this turn only.
 
         Raises:
             AdvisorBudgetExceededError: if the day's spend already reached the budget; the
@@ -77,7 +79,7 @@ class AskAdvisor:
             thread_id = self.threads.create()
 
         try:
-            reply = self.agent.reply(thread_id, message, on_step)
+            reply = self.agent.reply(thread_id, message, on_step, context)
         except AdvisorLimitError as error:
             self._record(error.llm_calls, thread_id)
             raise

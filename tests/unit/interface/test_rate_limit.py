@@ -78,7 +78,9 @@ class CountingAdvisor:
     def __init__(self) -> None:
         self.calls = 0
 
-    def __call__(self, thread_id: UUID | None, message: str, today: date) -> AdvisorAnswer:
+    def __call__(
+        self, thread_id: UUID | None, message: str, today: date, context: object = None
+    ) -> AdvisorAnswer:
         self.calls += 1
         reply = AdvisorReply(text="Hola.", tools_used=[], llm_calls=[], tool_calls=[])
         return AdvisorAnswer(thread_id=uuid4(), reply=reply)

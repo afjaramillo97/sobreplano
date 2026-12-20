@@ -18,7 +18,7 @@ from langgraph.graph import MessagesState  # pyright: ignore[reportMissingTypeSt
 from langgraph.graph.state import CompiledStateGraph  # pyright: ignore[reportMissingTypeStubs]
 from openai import APIError
 
-from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, ToolCallRecord
+from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, ToolCallRecord, TurnContext
 from sobreplano.domain.errors import AdvisorLimitError, AdvisorUnavailableError
 from sobreplano.domain.figures import (
     all_numbers,
@@ -100,6 +100,7 @@ class LangGraphAdvisor:
         thread_id: UUID,
         message: str,
         on_step: Callable[[AdvisorStep], None] | None = None,
+        context: TurnContext | None = None,
     ) -> AdvisorReply:
         """Run one turn of the conversation and return the last answer.
 

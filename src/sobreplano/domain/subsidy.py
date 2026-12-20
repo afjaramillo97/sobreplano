@@ -23,6 +23,15 @@ class IncomeBracket(StrEnum):
     UNDISCLOSED = "undisclosed"
 
 
+class ProfileStatus(StrEnum):
+    """What happened to the profile a message brought: used, not sent, or refused for lack of a
+    permission in force (the turn then runs without it)."""
+
+    USED = "used"
+    NOT_SENT = "not_sent"
+    CONSENT_MISSING = "consent_missing"
+
+
 class CajaOption(StrEnum):
     """The household's family compensation fund (caja de compensación), as the profile stores it."""
 

@@ -425,10 +425,11 @@ class ConsentPurposeRow(CreatedAtMixin, Base):
     created_on: Mapped[date] = mapped_column(Date)
 
 
-class ConsentEventRow(IdMixin, CreatedAtMixin, Base):
+class ConsentEventRow(IdMixin, Base):
     """Row of `consent_events`: a permission given, refused or withdrawn. A trigger keeps it.
 
     No IP and no name: the subject is the random id the browser created (SPEC 15b).
+    created_at is clock_timestamp(), not now(): two events in one transaction stay ordered.
     """
 
     __tablename__ = "consent_events"
@@ -463,6 +464,9 @@ class ConsentEventRow(IdMixin, CreatedAtMixin, Base):
     policy_version: Mapped[int] = mapped_column(SmallInteger)
     channel: Mapped[ConsentChannel] = mapped_column(_str_enum(ConsentChannel, "consent_channel"))
     locale: Mapped[str] = mapped_column(CHAR(2))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
 
 
 class SubsidyBracketRow(TimestampsMixin, Base):

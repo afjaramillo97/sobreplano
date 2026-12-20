@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from sobreplano.application.ask_advisor import AskAdvisor
-from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall
+from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
 from sobreplano.infrastructure.db.advisor_thread_repository import SqlAdvisorThreadRepository
 from sobreplano.infrastructure.db.llm_usage_repository import SqlLlmUsageRepository
 from sobreplano.infrastructure.db.models import LlmUsageRow
@@ -37,12 +37,17 @@ CALL = LlmCall(
 class FakeAgent:
     """Tells one tool and answers, without a model."""
 
+    def __init__(self) -> None:
+        self.contexts: list[TurnContext | None] = []
+
     def reply(
         self,
         thread_id: UUID,
         message: str,
         on_step: Callable[[AdvisorStep], None] | None = None,
+        context: TurnContext | None = None,
     ) -> AdvisorReply:
+        self.contexts.append(context)
         if on_step is not None:
             on_step(AdvisorStep(tool="search_projects", phase="start"))
             on_step(AdvisorStep(tool="search_projects", phase="end"))

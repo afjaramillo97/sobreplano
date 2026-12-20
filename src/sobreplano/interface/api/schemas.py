@@ -22,7 +22,7 @@ from sobreplano.domain.listings import (
 )
 from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.pricing import ObservationSource
-from sobreplano.domain.regulations import DocumentKind, DocumentStatus, LegalDocument
+from sobreplano.domain.regulations import DocumentKind, DocumentStatus, LegalDocument, MinimumWage
 
 
 class DeveloperOut(BaseModel):
@@ -249,6 +249,24 @@ class RegulationDocumentOut(BaseModel):
             status=document.status,
             source_url=document.source_url,
             reviewed_on=document.reviewed_on,
+        )
+
+
+class MinimumWageOut(BaseModel):
+    """The SMMLV of a year and the decree that set it (SPEC 15b)."""
+
+    year: int
+    amount_cop: int
+    decree: str
+    source_url: str
+
+    @classmethod
+    def from_domain(cls, wage: MinimumWage) -> "MinimumWageOut":
+        return cls(
+            year=wage.year,
+            amount_cop=wage.amount_cop,
+            decree=wage.decree,
+            source_url=wage.source_url,
         )
 
 

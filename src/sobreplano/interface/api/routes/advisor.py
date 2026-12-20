@@ -11,9 +11,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, StringConstraints, model_validator
 
-from sobreplano.domain.advisor import AdvisorStep
+from sobreplano.application.consents import TurnProfile, profile_for_turn
+from sobreplano.domain.advisor import AdvisorStep, TurnContext
 from sobreplano.domain.errors import (
     AdvisorBudgetExceededError,
     AdvisorLimitError,
@@ -21,11 +22,13 @@ from sobreplano.domain.errors import (
     AdvisorTurnLimitError,
     AdvisorUnavailableError,
 )
+from sobreplano.domain.subsidy import CajaOption, IncomeBracket, ProfileStatus, SubsidyProfile
 from sobreplano.interface.advisor_composition import today_in_bogota
 from sobreplano.interface.api.dependencies import (
     AdvisorOpener,
     AdvisorOpenerDep,
     AskAdvisorDep,
+    ConsentRepositoryDep,
     SessionDep,
 )
 from sobreplano.interface.api.rate_limit import AdvisorRateLimitDep
@@ -51,13 +54,32 @@ UNAVAILABLE = ADVISOR_ERRORS[AdvisorUnavailableError]
 router = APIRouter(tags=["advisor"])
 
 
+class ProfileIn(BaseModel):
+    """The subsidy profile kept in the browser: two codes, never free text (SPEC 15b)."""
+
+    income_bracket: IncomeBracket
+    caja: CajaOption
+
+
 class ChatIn(BaseModel):
-    """A user message; without thread_id it starts a new conversation."""
+    """A user message; without thread_id it starts a new conversation.
+
+    profile and consent_subject travel together: the server looks up that subject's
+    permission before the turn and uses the profile only if it is in force.
+    """
 
     message: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_LENGTH)
     ]
     thread_id: UUID | None = None
+    profile: ProfileIn | None = None
+    consent_subject: UUID | None = None
+
+    @model_validator(mode="after")
+    def _profile_with_subject(self) -> "ChatIn":
+        if (self.profile is None) != (self.consent_subject is None):
+            raise ValueError("profile and consent_subject go together")
+        return self
 
 
 class ChatOut(BaseModel):
@@ -67,6 +89,7 @@ class ChatOut(BaseModel):
     reply: str
     tools_used: list[str]
     projects: list[str]  # slugs of the projects the reply names, in order, at most 6
+    profile_status: ProfileStatus  # used, not_sent, or consent_missing (answered without it)
 
 
 class StepOut(BaseModel):
@@ -101,9 +124,30 @@ def _status_and_detail(error: Exception) -> tuple[int, str]:
     return UNAVAILABLE
 
 
+def resolve_turn_profile(body: ChatIn, consents: ConsentRepositoryDep) -> TurnProfile:
+    """The profile the turn may use, after checking the subject's permission. Writes nothing.
+
+    A dependency, so the stream knows it before its thread starts. Neither the subject nor
+    the profile is logged.
+    """
+    profile = (
+        None
+        if body.profile is None
+        else SubsidyProfile(body.profile.income_bracket, body.profile.caja)
+    )
+    return profile_for_turn(consents, profile, body.consent_subject)
+
+
+TurnProfileDep = Annotated[TurnProfile, Depends(resolve_turn_profile)]
+
+
 @router.post("/advisor/chat")
 def chat(
-    _rate_limit: AdvisorRateLimitDep, body: ChatIn, ask: AskAdvisorDep, session: SessionDep
+    _rate_limit: AdvisorRateLimitDep,
+    body: ChatIn,
+    turn_profile: TurnProfileDep,
+    ask: AskAdvisorDep,
+    session: SessionDep,
 ) -> ChatOut:
     """Answer one message with Sobreplano's data.
 
@@ -111,7 +155,12 @@ def chat(
     rounds, so the spend is not lost.
     """
     try:
-        answer = ask(body.thread_id, body.message, today_in_bogota().date())
+        answer = ask(
+            body.thread_id,
+            body.message,
+            today_in_bogota().date(),
+            context=TurnContext(profile=turn_profile.profile),
+        )
     except AdvisorLimitError as error:
         session.commit()
         raise _http_error(error) from error
@@ -123,6 +172,7 @@ def chat(
         reply=answer.reply.text,
         tools_used=answer.reply.tools_used,
         projects=answer.reply.projects,
+        profile_status=turn_profile.status,
     )
 
 
@@ -148,7 +198,10 @@ AdvisorTurnCheckDep = Annotated[ChatIn, Depends(check_advisor_turn)]
 
 @router.post("/advisor/chat/stream", response_class=EventSourceResponse)
 def chat_stream(
-    remaining: AdvisorRateLimitDep, body: AdvisorTurnCheckDep, open_advisor: AdvisorOpenerDep
+    remaining: AdvisorRateLimitDep,
+    body: AdvisorTurnCheckDep,
+    turn_profile: TurnProfileDep,
+    open_advisor: AdvisorOpenerDep,
 ) -> Iterator[ServerSentEvent]:
     """Answer one message as Server-Sent Events, telling each tool as it starts and ends.
 
@@ -167,7 +220,9 @@ def chat_stream(
 
     def run() -> None:
         try:
-            events.put(_run_turn(open_advisor, body, today, events.put, remaining_today))
+            events.put(
+                _run_turn(open_advisor, body, turn_profile, today, events.put, remaining_today)
+            )
         finally:
             events.put(None)  # end of the stream
 
@@ -190,6 +245,7 @@ def chat_stream(
 def _run_turn(
     open_advisor: AdvisorOpener,
     body: ChatIn,
+    turn_profile: TurnProfile,
     today: date,
     put: Callable[[ServerSentEvent], None],
     remaining_today: int | None,
@@ -202,7 +258,13 @@ def _run_turn(
     try:
         with open_advisor() as (ask, session):
             try:
-                answer = ask(body.thread_id, body.message, today, on_step)
+                answer = ask(
+                    body.thread_id,
+                    body.message,
+                    today,
+                    on_step,
+                    context=TurnContext(profile=turn_profile.profile),
+                )
             except AdvisorLimitError:
                 session.commit()
                 raise
@@ -222,6 +284,7 @@ def _run_turn(
             reply=answer.reply.text,
             tools_used=answer.reply.tools_used,
             projects=answer.reply.projects,
+            profile_status=turn_profile.status,
             remaining_today=remaining_today,
         ),
     )

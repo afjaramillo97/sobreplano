@@ -553,3 +553,9 @@ R1 to R10 in the first run: every check passed except R9, which once did not cal
 `smmlv_to_cop`; three more runs of R9 passed all three times. `regulation_grounding` 7/18
 over P and R, as before SPEC 15b (3/10 on R in the `vector` run of 2026-12-09). Spend: about
 0.19 USD (the eval database's embeddings, two runs with the judge and R9 three times without it).
+
+**PR #66 (2026-12-20).** The full run in CI failed `privacy` 13/14: P3 repeated the income the
+user wrote ("$3.000.000"). Rule 18 now says to call it "tu ingreso" and give the bracket. With
+that sentence alone R5 skipped `search_regulations` in 3 of 6 runs (5/5 before), so rule 18 also
+says the subsidy's requirements still come from `search_regulations`. Prompt `bdd73bbc25d9`: R5
+3/3 with every check (no judge), P3 3/3 with `privacy` and no repeated figure. About 0.07 USD.

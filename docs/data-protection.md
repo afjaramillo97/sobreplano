@@ -33,11 +33,19 @@ level of protection (Circular Externa 005 de 2017, Title V of the Circular Únic
 is updating that list (Brazil, Ecuador, Kenya, Panama and South Africa as candidates), with no sign
 of removing the United States. Review it when the update is published.
 
-**Changing a provider.** The notices never name a provider ("an artificial intelligence provider
-in the United States"). A new provider doing the same job, in an adequate country and within the
-notices' retention, needs a new policy version announced on the site before the switch. A change of
-country, retention or purpose needs a new notice version, which asks for the permission again
-(`legal/README.md`, rule 6). In the code the model stays behind its setting, as today.
+**Names.** No legal text names a provider: the policy lists them by function and country, under
+a transmission contract each (Decreto 1377, art. 24 num. 2 and art. 25), and says the names are
+given on request at `datos@`. This table is the answer to that request. Decided on 2026-12-20,
+before the policy was published; the lawyer is asked to confirm it.
+
+**Changing a provider.** A new provider doing the same job, in an adequate country and within the
+notices' retention, needs only an announcement on the site before the switch, and this table
+updated. A change of country, retention or purpose needs a new version of the text that says it,
+which asks for the permission again (`legal/README.md`, rule 6). In the code the model stays
+behind its setting, as today.
+
+**Contracts to keep on file** (art. 25): OpenAI's DPA (part of its Services Agreement, checked
+2026-12-20); still to check and note here: AWS, Supabase, Cloudflare and Langfuse.
 
 ## Facts the texts rely on
 

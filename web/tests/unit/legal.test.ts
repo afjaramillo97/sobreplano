@@ -17,8 +17,8 @@ const read = (path: string) => readFileSync(new URL(path, LEGAL), "utf8");
 // The hashes the API pins (tests/unit/test_legal_texts.py and migration 0012): the site and the
 // API must reach the same one from the same file, or every permission would be refused.
 const API_HASHES = {
-  es: "e2820ffcc8607470f288c2f1173bf0453462d60df128e2e988c18adefa8874d5",
-  en: "552e2cbd7e1006906640d6c327949ebf9b9d8b1787af359550dd34b04d2c8794",
+  es: "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b",
+  en: "8d30aa7d282dd41e06d19e291ff32734df7895c8126f87bb61e0ce72fd9c29e2",
 };
 
 describe("noticeHash", () => {

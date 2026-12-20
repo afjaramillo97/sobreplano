@@ -205,7 +205,7 @@ Not append-only: an ingestion closes old versions (`valid_to`) and replaces corr
 
 ## Consents and subsidy brackets (SPEC 15b)
 
-Migration `0012`. Three tables, all with RLS and no grants:
+Migration `0012` (and `0013`, which replaced the v1 notice's hashes after a correction made before it was published). Three tables, all with RLS and no grants:
 
 - **`consent_purposes`**: one row per purpose and version (key `code`, `version`), with
   `status` (`active`, `retired`), `notice_hashes` (`{"es": sha256, "en": sha256}` of the notice

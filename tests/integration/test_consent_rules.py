@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 pytestmark = pytest.mark.integration
 
-ES_HASH = "e2820ffcc8607470f288c2f1173bf0453462d60df128e2e988c18adefa8874d5"
+ES_HASH = "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b"
 INSERT = text(
     """
     INSERT INTO consent_events (id, subject_kind, subject_ref, purpose_code, purpose_version,

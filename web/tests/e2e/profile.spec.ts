@@ -7,7 +7,7 @@ import { expect, type Page, test } from "./fixtures";
 const ADVISOR = "/asesor/";
 const THREAD = "6f1c2b9e-1d1e-4c55-9c1b-0b8a4f1d2e3f";
 // The API's hash of legal/notices/advisor_profile/v1.es.md (migration 0012).
-const NOTICE_HASH = "e2820ffcc8607470f288c2f1173bf0453462d60df128e2e988c18adefa8874d5";
+const NOTICE_HASH = "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b";
 // The profile's codes: none of them may ever be in a URL.
 const PROFILE_CODES = ["over_2_up_to_4", "comfenalco", "up_to_2", "comfama", "income_bracket"];
 const POLICY = readFileSync(new URL("../../../legal/policy/v1.es.md", import.meta.url), "utf8");

@@ -25,8 +25,8 @@ from sobreplano.interface.api.rate_limit import limit_advisor, limit_consent
 
 pytestmark = pytest.mark.integration
 
-ES_HASH = "e2820ffcc8607470f288c2f1173bf0453462d60df128e2e988c18adefa8874d5"
-EN_HASH = "552e2cbd7e1006906640d6c327949ebf9b9d8b1787af359550dd34b04d2c8794"
+ES_HASH = "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b"
+EN_HASH = "8d30aa7d282dd41e06d19e291ff32734df7895c8126f87bb61e0ce72fd9c29e2"
 PROFILE = {"income_bracket": "over_2_up_to_4", "caja": "comfenalco_antioquia"}
 
 

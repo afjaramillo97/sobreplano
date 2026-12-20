@@ -35,6 +35,10 @@ class SourceCheckError(Exception):
     """Raised when a corpus text does not match its official source or fails validation."""
 
 
+class WatchSourceError(Exception):
+    """Raised when a watched source cannot be read: network, HTTP status, quota or its format."""
+
+
 class DuplicateObservationError(Exception):
     """Raised by a repository when the unit type already has an observation that day."""
 

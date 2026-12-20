@@ -12,10 +12,8 @@ nothing. See docs/regulations.md.
 import argparse
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import Protocol
 from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
@@ -27,7 +25,7 @@ from sobreplano.application.ingest_regulations import (
     describe,
     plan_ingest,
 )
-from sobreplano.domain.errors import EmbeddingError, FetchError, SourceCheckError
+from sobreplano.domain.errors import EmbeddingError, SourceCheckError
 from sobreplano.domain.ports import RegulationCorpusRepository
 from sobreplano.domain.regulations import (
     MIN_WORDS_FOUND,
@@ -37,17 +35,12 @@ from sobreplano.domain.regulations import (
     passage_parts,
     words_found_ratio,
 )
-from sobreplano.domain.scraping import FetchedFile
 from sobreplano.infrastructure.db.engine import create_db_engine, create_session_factory
 from sobreplano.infrastructure.db.llm_usage_repository import SqlLlmUsageRepository
 from sobreplano.infrastructure.db.regulation_repository import SqlRegulationCorpusRepository
-from sobreplano.infrastructure.regulations.corpus_files import (
-    LoadedCorpus,
-    SourceCheck,
-    load_corpus,
-)
+from sobreplano.infrastructure.regulations.corpus_files import LoadedCorpus, load_corpus
+from sobreplano.infrastructure.regulations.official_sources import FetchedSource, fetch_sources
 from sobreplano.infrastructure.regulations.openai_embedder import build_embedder
-from sobreplano.infrastructure.regulations.source_text import source_sha256, source_text
 from sobreplano.infrastructure.regulations.tls import official_sources_context
 from sobreplano.infrastructure.scraping.http_fetcher import HttpFetcher
 from sobreplano.infrastructure.settings import Settings, load_settings
@@ -55,47 +48,6 @@ from sobreplano.infrastructure.settings import Settings, load_settings
 BOGOTA = ZoneInfo("America/Bogota")
 MIN_SOURCE_WORDS = 50  # fewer means a scanned PDF without a text layer
 DEFAULT_CORPUS = Path("corpus")
-
-
-class SourceFetcher(Protocol):
-    """What the ingestion needs from an HTTP fetcher."""
-
-    def fetch_file(self, url: str) -> FetchedFile: ...  # FetchError
-
-
-@dataclass(frozen=True)
-class FetchedSource:
-    """An official source after download: its fingerprint and, if extracted, its text."""
-
-    sha256: str
-    text: str | None
-
-
-def fetch_sources(
-    fetcher: SourceFetcher, corpus: LoadedCorpus
-) -> tuple[dict[str, FetchedSource], list[str]]:
-    """Download every distinct official source once. Returns the sources and the problems."""
-    checks: dict[str, SourceCheck] = {}
-    for loaded in corpus.documents:
-        if loaded.source is not None:
-            checks.setdefault(loaded.source.url, loaded.source)
-        for version in loaded.versions:
-            if version.check is not None:
-                checks.setdefault(version.check.url, version.check)
-    sources: dict[str, FetchedSource] = {}
-    problems: list[str] = []
-    for url, check in checks.items():
-        try:
-            fetched = fetcher.fetch_file(url)
-            if fetched.status != 200:
-                problems.append(f"{url}: HTTP {fetched.status}")
-                continue
-            text = source_text(fetched.content, check.format)
-        except (FetchError, SourceCheckError) as error:
-            problems.append(f"{url}: {error}")
-            continue
-        sources[url] = FetchedSource(sha256=source_sha256(fetched.content, text), text=text)
-    return sources, problems
 
 
 def check_transcriptions(corpus: LoadedCorpus, sources: dict[str, FetchedSource]) -> list[str]:

@@ -240,7 +240,11 @@ Croma's dataset of Función Pública's Gestor Normativo, used to discover norms 
   - Missing: Decretos 0775 de 2025, 1493 de 2026, 1469 de 2025 and 0159 de 2026.
   - From 2026-06-01 it lists 24 decrees, none of them issued by MinVivienda.
   - Entity keys seen: `presidencia-de-la-republica`, `ministerio-del-trabajo`, `nivel-nacional`,
-    `departamento-administrativo-de-la-funcion-publica`.
+    `departamento-administrativo-de-la-funcion-publica`. MinVivienda's decrees are filed under
+    `sector-vivienda-ciudad-y-territorio` (Decreto 1077 de 2015 is there), which holds a single
+    decree from 2025 on (Decreto 960 de 2025).
+  - The `amendments[]` of Decreto 1077 do reach 2025 ("Modificado por art. 1 de Decreto 406 de
+    2025"), so the monthly comparison of amendments is useful even though the search is not.
 - **Decision (the step 1 rule).** The spec says that if Croma lags more than 7 days, MinVivienda's
   list becomes the main source of decrees. A gap in coverage has the same effect, so:
   - MinVivienda's list is the main source of decrees, resolutions and circulars;

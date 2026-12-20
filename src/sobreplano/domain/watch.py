@@ -9,8 +9,8 @@ decree fixes, and refuses to guess when the text offers more than one.
 import hashlib
 import re
 import unicodedata
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import StrEnum
 
@@ -223,6 +223,40 @@ def page_diff(old: str, new: str, max_chars: int = MAX_EXCERPT_CHARS) -> str:
     if len(diff) <= max_chars:
         return diff
     return diff[: max_chars - 1].rstrip() + "…"
+
+
+@dataclass(frozen=True)
+class WatchRequest:
+    """What a source is asked for in one run.
+
+    modes are the runs this one stands for (the first Monday is weekly and monthly). since is
+    the first day whose items count (the day after the source's last good run, or --since);
+    known holds what the source stored last time (page snapshots, fingerprints,
+    amendment ids), by its own keys. A source with nothing known keeps a baseline: it records
+    the current state and reports no change. until is set only by a backtest.
+    """
+
+    modes: frozenset[WatchMode]
+    today: date
+    since: date
+    known: Mapping[str, str] = field(default_factory=dict[str, str])
+    until: date | None = None  # a backtest's last day; None means today
+
+    def covers(self, day: date | None) -> bool:
+        """Whether a day falls in [since, until]; an unknown day does, so nothing is lost."""
+        if day is None:
+            return True
+        return self.since <= day and (self.until is None or day <= self.until)
+
+
+@dataclass(frozen=True)
+class SourceResult:
+    """What a source found: items, what to remember for next time, notes and credits spent."""
+
+    items: list[WatchItem] = field(default_factory=list[WatchItem])
+    known: dict[str, str] = field(default_factory=dict[str, str])
+    notes: list[str] = field(default_factory=list[str])
+    credits: int = 0
 
 
 def windows(today: date) -> frozenset[WatchMode]:

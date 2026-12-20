@@ -1,0 +1,37 @@
+{
+ "data": {
+  "found": true,
+  "as_of": "2026-12-20T10:41:33.189Z",
+  "norm": {
+   "id": "77216",
+   "title": "Decreto 1077 de 2015",
+   "document_type": "Decreto",
+   "document_type_key": "decreto",
+   "number": "1077",
+   "number_key": "1077",
+   "year": 2015,
+   "entity": "Sector Vivienda, Ciudad y Territorio",
+   "entity_key": "sector-vivienda-ciudad-y-territorio",
+   "summary": "Por medio del cual se expide el Decreto Único Reglamentario del Sector Vivienda. ÚLTIMA FECHA DE ACTUALIZACIÓN: 05 DE DICIEMBRE DE 2023.",
+   "issued_at": "2015-05-26",
+   "effective_at": "2022-01-25",
+   "published_in": null,
+   "amendments": [
+    {
+     "description": "Adicionado por art. 2 de Decreto 406 de 2025 Ministerio de Vivienda, Ciudad y Territorio",
+     "norm_id": "259536"
+    },
+    {
+     "description": "Modificado por art. 1 de Decreto 406 de 2025 Ministerio de Vivienda, Ciudad y Territorio",
+     "norm_id": "259536"
+    },
+    {
+     "description": "Derogado parcialmente art. 5 de Decreto 1381 de 2024 Ministerio de Vivienda, Ciudad y Territorio",
+     "norm_id": "256236"
+    }
+   ],
+   "official_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=77216",
+   "document_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma_pdf.php?i=77216"
+  }
+ }
+}

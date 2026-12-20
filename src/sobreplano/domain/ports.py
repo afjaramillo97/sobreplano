@@ -37,6 +37,7 @@ from sobreplano.domain.scraping import (
     ScrapeRun,
 )
 from sobreplano.domain.subsidy import BracketKey, SubsidyBracket
+from sobreplano.domain.watch import SourceResult, WatchMode, WatchRequest
 
 
 class CatalogRepository(Protocol):
@@ -274,3 +275,12 @@ class SubsidyBracketQuery(Protocol):
 
     def brackets_on(self, day: date) -> list[SubsidyBracket]: ...  # lowest income first
     def get_document(self, slug: str) -> LegalDocument | None: ...
+
+
+class WatchSource(Protocol):
+    """A source the corpus watch reads (SPEC 15c): a list of norms, a page, a search."""
+
+    @property
+    def name(self) -> str: ...  # stable: it keys the source's state and failures
+    def runs_in(self, modes: frozenset[WatchMode]) -> bool: ...
+    def collect(self, request: WatchRequest) -> SourceResult: ...  # WatchSourceError

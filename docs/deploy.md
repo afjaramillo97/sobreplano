@@ -102,7 +102,10 @@ uv run --env-file .env.cloud python -c "from sqlalchemy import text; from sobrep
 ```
 
 Order: migrate `0011`; ingest the corpus with a dry run, then `--apply`
-(`docs/regulations.md`); then merge. The site's build reads `GET /regulations`, so the API must
+(`docs/regulations.md`); then merge. The ingestion builds the embedder even when nothing is to
+embed, and `.env.cloud` has no OpenAI key: load both, the cloud file last so its database wins
+(`uv run --env-file .env --env-file .env.cloud python -m sobreplano.interface.cli.ingest_regulations`).
+SPEC 15b's subsidy brackets went in this way on 2026-12-20, after migration `0012`. The site's build reads `GET /regulations`, so the API must
 be deployed before the site (deploy-web waits for deploy-api); a site built against an older
 API fails instead of shipping without the official links.
 

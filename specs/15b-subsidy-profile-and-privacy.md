@@ -1,6 +1,6 @@
 # SPEC 15b — Base de privacidad y perfil de subsidio con autorización
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 10, SPEC 11c, SPEC 11d, SPEC 12, SPEC 15a
 > **Fecha:** 2026-12-19 (textos legales v1 en `legal/` y punto 6 de los términos, el mismo día)
 > **Objetivo:** Que Sobreplano trate datos personales con una **política publicada, una autorización previa, expresa e informada y una prueba guardada**, y que el asesor use, solo con ese permiso, un **perfil de subsidio mínimo** (tramo de ingreso del hogar y caja de compensación) para responder sobre el subsidio de las cajas sin pedir el dato en cada conversación. El perfil vive en el navegador y viaja con cada pregunta; el servidor guarda solo la constancia del permiso. Es la base sobre la que se construyen las cuentas (17), el perfil guardado y el contacto con constructoras (20).

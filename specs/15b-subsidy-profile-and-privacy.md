@@ -229,7 +229,7 @@ Ninguna norma fija plazos: el Decreto 1377 pide conservar "durante el tiempo que
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6).
 
 - [ ] `docs/data-protection.md` tiene los encargados con su país y los hechos verificados, la tabla de conservación, el procedimiento de derechos y el catálogo de finalidades futuras; Andrés aprobó la política y los avisos.
-- [ ] `git diff` de `legal/` desde el commit de los textos v1 solo muestra los tres campos llenados; la política publicada no tiene ninguno de los tres marcadores.
+- [ ] `git diff` de `legal/` desde el commit de los textos v1 solo muestra los tres campos llenados; la política publicada no tiene ninguno de los tres marcadores. _(20 dic: antes de publicarla, Andrés quitó también de la política, en español y en inglés, la frase «Revisada por el dueño del proyecto, no por un abogado».)_
 - [ ] Tests unitarios y de integración, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; `test_supabase_api_closed.py` cubre las tres tablas nuevas.
 - [ ] Un `UPDATE` o un `DELETE` en `consent_events` falla (test de integración).
 - [ ] `POST /consents` rechaza un hash ajeno y un permiso sin edad; un turno con permiso retirado o de otra versión corre sin perfil y responde `consent_missing`.

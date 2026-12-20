@@ -2,7 +2,7 @@
 
 Sobreplano is a portfolio project (AI Engineer): a search engine for new off-plan housing in the Aburrá Valley, Colombia, with a daily price history and an AI advisor. What sets it apart from the portals: how much each project has risen since its first observed price.
 
-**Status:** SPECs 01–11e are in `main`; SPEC 12 put Sobreplano live at https://viviendasobreplano.com: two developers scraped daily in AWS, the read API and the advisor (LangGraph) on Lambda behind a Cloudflare Worker, and the site in `web/` (search with map, project pages, `/asesor/`, calculator, comparison) rebuilt every morning. SPEC 13 stops showing as current a price the developer no longer publishes: the API gives each project and unit type a `status`, and a retired project keeps its page with its history. SPEC 14 shows the developers' images, tours and videos, loaded by the browser from each developer's site: only their URLs are stored (`project_media`), never the files, and `/constructoras/` says how to ask for a takedown. SPEC 15a lets the advisor answer about VIS caps, subsidies and housing rules only from a dated corpus of official texts and our own fichas (`corpus/`), with hybrid search in Postgres and citations checked in code. The spec list is the history: `specs/`.
+**Status:** SPECs 01–11e are in `main`; SPEC 12 put Sobreplano live at https://viviendasobreplano.com: two developers scraped daily in AWS, the read API and the advisor (LangGraph) on Lambda behind a Cloudflare Worker, and the site in `web/` (search with map, project pages, `/asesor/`, calculator, comparison) rebuilt every morning. SPEC 13 stops showing as current a price the developer no longer publishes: the API gives each project and unit type a `status`, and a retired project keeps its page with its history. SPEC 14 shows the developers' images, tours and videos, loaded by the browser from each developer's site: only their URLs are stored (`project_media`), never the files, and `/constructoras/` says how to ask for a takedown. SPEC 15a lets the advisor answer about VIS caps, subsidies and housing rules only from a dated corpus of official texts and our own fichas (`corpus/`), with hybrid search in Postgres and citations checked in code. SPEC 15b publishes the data protection policy (`/privacidad/`, texts in `legal/`), records each permission with the hash of the notice shown (`consent_events`, append-only), and lets the advisor use a subsidy profile kept in the browser, checked on the server before each turn. The spec list is the history: `specs/`.
 
 **Budget:** about 20 USD a month in total. Check the cost before proposing any service.
 
@@ -11,7 +11,7 @@ Sobreplano is a portfolio project (AI Engineer): a search engine for new off-pla
 - **Scraper:** Python and httpx, one `DeveloperSite` per developer. EventBridge Scheduler → Lambda (container image) → Supabase; raw HTML in S3. An LLM (`openai:gpt-6-luna`) extracts into Pydantic models, reused by clean-text hash.
 - **Data:** Supabase Postgres with PostGIS and pgvector; Alembic owns the schema.
 - **API:** FastAPI and synchronous SQLAlchemy, with per-IP rate limits. In Lambda (Lambda Web Adapter, function URL with response streaming), reached only through the Worker with an origin secret.
-- **Advisor:** hand-built LangGraph graph with 9 tools (projects, finance, regulations), memory in Postgres, streamed steps over SSE.
+- **Advisor:** hand-built LangGraph graph with 10 tools (projects, finance, regulations, caja subsidy brackets), memory in Postgres, streamed steps over SSE; the subsidy profile goes per turn, never into the thread.
 - **Regulations RAG:** reviewed transcriptions and fichas in `corpus/`, ingested by hand (`ingest_regulations`, dry run by default); pgvector and Spanish full text with RRF, validity per passage version.
 - **Quality:** golden sets and a calibrated LLM judge, deterministic guardrails, Langfuse.
 - **Site:** Astro 7 static with React islands, Tailwind v4, shadcn/ui on the Estatery UI kit, pnpm and Node 24. Served by a Cloudflare Worker (`web/worker/`, wrangler) that bridges `/api/*` to the API and checks Turnstile.
@@ -24,6 +24,7 @@ src/sobreplano/   domain/ → application/ + infrastructure/ → interface/ (api
 tests/            unit/, integration/ (need Postgres), llm/ (paid, opt-in)
 migrations/       Alembic        seeds/  seed catalog      evals/  golden sets and verdicts
 corpus/           regulations: manifest, reviewed transcriptions and fichas
+legal/            data protection policy and consent notices, versioned; a published file never changes
 web/              the site and its Worker (web/worker/); rules in web/DESIGN.md; kit icons in the private submodule web/kit
 infra/            Terraform      scripts/  aws-sso.sh and helpers      specs/  one spec per step
 ```
@@ -84,7 +85,8 @@ More commands, by topic: scraper runs in `docs/scrapers/`, advisor in `docs/advi
 ## Never break
 
 - Never commit secrets, `.env` files, scraped HTML or scraped data.
-- Never store personal data.
+- Never store personal data. The subsidy profile stays in the browser; the server keeps only the consent record (SPEC 15b).
+- Never edit a published file in `legal/`: a change is a new version (`legal/README.md`).
 - Never commit Estatery UI kit files (`.fig`, PNG, icons, illustrations, photos): they live in the private repo `sobreplano-kit`.
 - Never put the price history in the static site: it is served only by `GET /projects/{slug}`, under its rate limit.
 - Never cache `/projects/{slug}` at the edge: a cached answer would skip its per-IP limit.
@@ -98,4 +100,4 @@ More commands, by topic: scraper runs in `docs/scrapers/`, advisor in `docs/advi
 
 ## Docs
 
-`docs/schema.md` · `docs/scrapers/` · `docs/advisor.md` · `docs/regulations.md` · `docs/evals.md` · `docs/security.md` (threat model) · `docs/terms-of-use.md` · `docs/frontend.md` · `web/DESIGN.md` · `docs/deploy.md` · `docs/aws-accounts.md` · `docs/backlog.md` (ideas left out of a spec). Keep this file an index: depth goes in `docs/`.
+`docs/schema.md` · `docs/scrapers/` · `docs/advisor.md` · `docs/regulations.md` · `docs/data-protection.md` (processors, retention, rights) · `docs/evals.md` · `docs/security.md` (threat model) · `docs/terms-of-use.md` · `docs/frontend.md` · `web/DESIGN.md` · `docs/deploy.md` · `docs/aws-accounts.md` · `docs/backlog.md` (ideas left out of a spec). Keep this file an index: depth goes in `docs/`.

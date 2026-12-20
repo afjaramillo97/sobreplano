@@ -214,6 +214,32 @@ JavaScript budget, gzip: the first load of `/proyectos/` is about 103 KB (120 at
 
 `web/tests/e2e/advisor.spec.ts` answers `POST /advisor/chat/stream` with fixed SSE bodies through `page.route`, so no test reaches the API or the model. The live steps need a body that arrives in parts, which `route.fulfill` cannot send, so that test swaps `fetch` with `addInitScript`. The tests wait for the island to hydrate before typing.
 
+## Subsidy profile and data policy (SPEC 15b)
+
+- **Legal texts from `legal/`.** `src/lib/privacy-texts.ts` reads them at build time with
+  `import.meta.glob`: the newest `notices/advisor_profile/v*.es.md` (its two `- [ ] ` lines become
+  the checkboxes, its hash is computed with `src/lib/legal.ts` exactly as the API does), the
+  line of `notices/advisor_chat/`, and every `policy/v*.es.md`. `/privacidad/` shows the newest
+  policy and `/privacidad/v{n}/` each one; **the build fails** while a policy keeps one of its
+  three placeholders. A new version is a new file: nothing else changes.
+- **Stores.** `src/lib/profile-store.ts` (`sobreplano.perfil.v1`: `incomeBracket`, `caja`) and
+  `src/lib/privacy-store.ts` (`sobreplano.privacidad.v1`: the `subjectRef` created by
+  `crypto.randomUUID()` only at the first permission, the local copy of each consent record, and
+  whether the notice was closed without checking).
+- **In `/asesor/`.** "Personalizar con mi perfil de subsidio" opens the notice with two unchecked
+  boxes; the fields stay disabled until both are checked. "Guardar perfil" records the permission
+  (`POST /consents`, with a Turnstile token) and only then keeps the profile. A message carries
+  the profile while the last local record is a yes to the build's notice version, the switch
+  "Responder sin mi perfil" is off for the conversation, and the server has not answered
+  `consent_missing` since. "Mi perfil" (also `/asesor/#mi-perfil` from the footer) shows, edits,
+  deletes, downloads (JSON) and withdraws, with the record's id. Brackets show in pesos with
+  `GET /minimum-wages`, cached a day by the Worker; a calculator income becomes a suggestion,
+  computed in the browser.
+- **Tests.** `tests/unit/legal.test.ts` (the hash equals the API's), the stores' tests, and
+  `tests/e2e/profile.spec.ts` with the three endpoints simulated: give, use, turn off, withdraw
+  and ask again, `consent_missing`, a new notice version, the download, and that no URL ever
+  holds the profile.
+
 ## Calculator, "¿Me alcanza?" and comparison (SPEC 11d)
 
 Everything is computed in the browser: no API call, and income and savings never go in a request.

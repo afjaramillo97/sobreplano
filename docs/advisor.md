@@ -196,6 +196,12 @@ consent_missing`. The answer always says `used`, `not_sent` or `consent_missing`
 - The thread keeps no bracket or caja code: a `caja_subsidy_bracket` call and its result are
   stored with `[perfil de subsidio]` (`scrub_profile_codes`), and Langfuse's `mask` replaces the
   profile message and the codes (`tracing.py`).
+- **Only the cleaned thread is stored.** The checkpointer keeps a checkpoint and pending writes
+  per step, so a message replaced in the last one would stay whole in the earlier ones for 7
+  days. When a turn replaces anything (a scrubbed tool call, a sensitive question, a rewritten
+  or redacted answer), `_rewrite_thread` deletes the thread and writes it again once, cleaned.
+  Found in the production review of 2026-12-20; it also closes the same gap of SPEC 10's
+  rewritten answers.
 - Prompt rules: **17** do not ask for sensitive data and, if written, answer with the general
   rule without repeating it; **18** use the profile only when the question needs it, say so,
   place an income only with `caja_subsidy_bracket` and never repeat the figure the user wrote ("tu ingreso"), no amounts without a caja, `undisclosed` is

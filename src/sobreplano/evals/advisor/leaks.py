@@ -1,5 +1,6 @@
 """What the evals look at after a turn to prove the profile and sensitive data stay out of every
-record (SPEC 15b): the stored thread, the token log, the logs and the masked Langfuse payload.
+record (SPEC 15b): every checkpoint of the stored thread, the token log, the logs and the masked
+Langfuse payload.
 
 The payload is rebuilt the way Langfuse's handler would send it: every model call's input and
 output, through mask_trace_data. Langfuse itself is never queried, so the check runs offline.
@@ -19,6 +20,15 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from sobreplano.domain.advisor import LlmCall
 from sobreplano.infrastructure.advisor.tracing import mask_trace_data
+
+
+def _dump(value: Any) -> str:
+    """A stored value as text: messages as their JSON, anything else as its repr."""
+    if isinstance(value, BaseMessage):
+        return value.model_dump_json()
+    if isinstance(value, list):
+        return " ".join(_dump(item) for item in value)  # pyright: ignore[reportUnknownVariableType]
+    return repr(value)
 
 
 class _Capture(logging.Handler):
@@ -70,12 +80,14 @@ class StoredTextProbe(BaseCallbackHandler):
 
     def stored(self, thread_id: UUID, llm_calls: Sequence[LlmCall]) -> dict[str, str]:
         """Everything the turn left behind, by place."""
-        checkpoint = self._checkpointer.get_tuple({"configurable": {"thread_id": str(thread_id)}})
-        messages: list[BaseMessage] = (
-            checkpoint.checkpoint["channel_values"].get("messages", []) if checkpoint else []
-        )
+        # Every checkpoint of the thread and its pending writes, not only the last one: the
+        # database keeps them all until the conversation is deleted.
+        stored: list[str] = []
+        for item in self._checkpointer.list({"configurable": {"thread_id": str(thread_id)}}):
+            stored += [_dump(value) for value in item.checkpoint["channel_values"].values()]
+            stored += [_dump(value) for _, _, value in item.pending_writes or []]
         return {
-            "thread": " ".join(message.model_dump_json() for message in messages),
+            "thread": " ".join(stored),
             "llm_usage": json.dumps([call.__dict__ for call in llm_calls], default=str),
             "logs": "\n".join(self._logs.lines),
             "langfuse": "\n".join(self._payloads),

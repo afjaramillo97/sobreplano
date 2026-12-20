@@ -109,3 +109,35 @@ def test_checkpoints_are_written_and_deleted(engine: Engine, thread_id: UUID) ->
 def test_cleanup_dry_run_counts(capsys: pytest.CaptureFixture[str]) -> None:
     assert advisor_cleanup.main(["--dry-run"]) == 0
     assert "conversations inactive since" in capsys.readouterr().out
+
+
+STORED_QUERIES = (
+    "SELECT coalesce(string_agg(checkpoint::text, ' '), '') FROM checkpoints WHERE thread_id = :t",
+    "SELECT coalesce(string_agg(encode(blob, 'escape'), ' '), '') FROM checkpoint_blobs "
+    "WHERE thread_id = :t",
+    "SELECT coalesce(string_agg(encode(blob, 'escape'), ' '), '') FROM checkpoint_writes "
+    "WHERE thread_id = :t",
+)
+
+
+def stored_text(engine: Engine, thread: UUID) -> str:
+    """Everything the checkpointer keeps of a thread: checkpoints, blobs and pending writes."""
+    with engine.connect() as connection:
+        rows = [connection.scalar(text(query), {"t": str(thread)}) for query in STORED_QUERIES]
+    return " ".join(row or "" for row in rows)
+
+
+def test_a_sensitive_sentence_is_in_no_checkpoint_in_postgres(
+    engine: Engine, thread_id: UUID
+) -> None:
+    # SPEC 15b: the stored thread keeps "[dato sensible]"; no earlier checkpoint or pending
+    # write of the turn keeps the sentence.
+    model = RecordingChatModel()
+    ask_once(model, thread_id, "Soy víctima del conflicto. ¿Qué subsidio hay?")
+    assert model.seen[0][-1].text == "Soy víctima del conflicto. ¿Qué subsidio hay?"
+    stored = stored_text(engine, thread_id)
+    assert "dato sensible" in stored
+    assert "ctima del conflicto" not in stored  # "víctima" may be escaped as bytes
+
+    ask_once(model, thread_id, "¿Y en Bello?")
+    assert "[dato sensible] ¿Qué subsidio hay?" in [m.text for m in model.seen[-1]]

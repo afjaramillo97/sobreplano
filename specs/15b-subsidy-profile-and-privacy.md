@@ -1,6 +1,6 @@
 # SPEC 15b — Base de privacidad y perfil de subsidio con autorización
 
-> **Estado:** propuesto
+> **Estado:** aprobado
 > **Depende de:** SPEC 10, SPEC 11c, SPEC 11d, SPEC 12, SPEC 15a
 > **Fecha:** 2026-12-19 (textos legales v1 en `legal/` y punto 6 de los términos, el mismo día)
 > **Objetivo:** Que Sobreplano trate datos personales con una **política publicada, una autorización previa, expresa e informada y una prueba guardada**, y que el asesor use, solo con ese permiso, un **perfil de subsidio mínimo** (tramo de ingreso del hogar y caja de compensación) para responder sobre el subsidio de las cajas sin pedir el dato en cada conversación. El perfil vive en el navegador y viaja con cada pregunta; el servidor guarda solo la constancia del permiso. Es la base sobre la que se construyen las cuentas (17), el perfil guardado y el contacto con constructoras (20).
@@ -42,7 +42,7 @@ Antecedentes: `claude/Registro perfil y personalización de usuarios.md` (17 dic
 
 **Fuera:**
 
-- **Datos sensibles en el perfil.** Ninguna regla vigente para vivienda nueva del corpus los usa: las prioridades por condición especial son del programa nacional cerrado o de vivienda usada. El diseño queda descrito en `docs/data-protection.md` y se activa cuando el corpus tenga una regla que lo necesite (por ejemplo, el reglamento de Mi Casa Milagro). **Decisión de Andrés: confirmar.**
+- **Datos sensibles en el perfil.** Ninguna regla vigente para vivienda nueva del corpus los usa: las prioridades por condición especial son del programa nacional cerrado o de vivienda usada. El diseño queda descrito en `docs/data-protection.md` y se activa cuando el corpus tenga una regla que lo necesite (por ejemplo, el reglamento de Mi Casa Milagro). Confirmado por Andrés el 20 dic.
 - Cuentas, inicio de sesión y guardar el perfil en el servidor (17); el traspaso del `anon_id` a la cuenta con reconfirmación también va en el 17.
 - Leads, contacto con constructoras, bancos o aseguradoras (20), analítica seudónima (21) y las demás finalidades del catálogo futuro.
 - Banner de cookies: el sitio no pone cookies propias (verificado en Chrome el 19 dic: `document.cookie` y `cookieStore` vacíos en `/asesor/`, sin recursos de terceros al cargar). Las cookies técnicas de Cloudflare son estrictamente necesarias; las `HttpOnly` se confirman en el paso 1.
@@ -250,7 +250,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** solo la finalidad activa en `consent_purposes`, y las futuras en la documentación. **No:** sembrar textos de finalidades que aún no tienen diseño.
 - **Sí:** turno sin perfil y `consent_missing` cuando el permiso no está vigente. **No:** rechazar el mensaje; la persona igual recibe respuesta.
 - **Sí:** el servidor comprueba el permiso antes de cada uso. **No:** confiar solo en el navegador, porque la prueba debe estar del lado del Responsable.
-- **Sí:** publicar la v1 aprobada por Andrés y versionar los cambios del abogado. **No:** esperar al abogado para cerrar el hueco actual. **Decisión de Andrés: confirmar.**
+- **Sí:** publicar la v1 aprobada por Andrés y versionar los cambios del abogado. **No:** esperar al abogado para cerrar el hueco actual. Confirmado por Andrés el 20 dic.
 - **Sí:** guardar `[dato sensible]` en el hilo con una regla de primera persona. **No:** redactarlo antes del modelo, porque entonces no podría responder la regla general.
 - **Sí:** SES para responder desde el dominio, que también servirá para los códigos de acceso del 17. **No:** responder desde el correo personal.
 - **No:** `GET /consents/{subject}`. Las constancias se muestran desde el navegador; un endpoint de lectura agregaría superficie sin necesidad.

@@ -1,0 +1,163 @@
+# Data protection (SPEC 15b)
+
+Internal manual of how Sobreplano processes personal data under Ley 1581 de 2012 and Decreto 1377
+de 2013 (compiled in Decreto 1074 de 2015). The public texts are in `legal/` and their rules in
+[`legal/README.md`](../legal/README.md); this file is what the controller needs to keep them true.
+Threats and controls are in [security.md](security.md); the terms of use, which point to the
+policy in item 6, in [terms-of-use.md](terms-of-use.md).
+
+- **Controller (Responsable):** Andrés Felipe Jaramillo Rueda, an individual, Itagüí (Antioquia).
+  Contact for data requests: `datos@viviendasobreplano.com`, never the personal mailbox.
+- **Policy:** `legal/policy/v1.es.md` (governs) and `v1.en.md`, published at `/privacidad/` and
+  `/privacidad/v1/`, in force since 2026-12-20. Reviewed by the owner, not by a lawyer: the
+  lawyer's changes come out as v2 and ask for the permission again (see "Questions for the lawyer"
+  in `specs/15b-subsidy-profile-and-privacy.md`).
+- **Notices:** `legal/notices/advisor_profile/v1.*.md` (the permission, hashed into every consent
+  event) and `legal/notices/advisor_chat/v1.*.md` (the line under the advisor's message box).
+
+## Processors (encargados)
+
+| Provider | What it processes | Where | Terms checked |
+| --- | --- | --- | --- |
+| OpenAI | The advisor's messages and, with the permission, the subsidy profile | United States | API data is not used for training; abuse-monitoring logs up to 30 days; zero data retention only on approval ([Your data](https://developers.openai.com/api/docs/guides/your-data)). The DPA is part of the Services Agreement ([DPA](https://openai.com/policies/data-processing-addendum/)) |
+| Langfuse | Traces of the advisor's turns (quality and cost), masked | United States (`us.cloud.langfuse.com`) | Hobby plan: 30 days of access, **no automatic deletion**; the trace deletion API is available ([retention](https://langfuse.com/faq/all/data-access-vs-data-retention), [deletion](https://langfuse.com/docs/data-deletion)) |
+| Supabase | Conversations (7 days), consent events, rate-limit keys | United States (`us-east-1`) | |
+| Amazon Web Services | API and scraper Lambdas, CloudWatch logs, SES for replies | United States (`us-east-1`) | |
+| Cloudflare | The site, the Worker in front of the API, Turnstile, Email Routing | Global network, United States company | [Cloudflare cookies](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/) |
+
+Third parties the visitor's browser reaches directly, outside our processing: OpenFreeMap (map
+tiles), the developers' sites (images) and YouTube (only after a click). The policy says so.
+
+**International transfers.** The United States is on the SIC's list of countries with an adequate
+level of protection (Circular Externa 005 de 2017, Title V of the Circular Única). In 2026 the SIC
+is updating that list (Brazil, Ecuador, Kenya, Panama and South Africa as candidates), with no sign
+of removing the United States. Review it when the update is published.
+
+**Changing a provider.** The notices never name a provider ("an artificial intelligence provider
+in the United States"). A new provider doing the same job, in an adequate country and within the
+notices' retention, needs a new policy version announced on the site before the switch. A change of
+country, retention or purpose needs a new notice version, which asks for the permission again
+(`legal/README.md`, rule 6). In the code the model stays behind its setting, as today.
+
+## Facts the texts rely on
+
+Verified on 2026-12-19 unless said otherwise. Check them again before each policy version.
+
+- **OpenAI**: no training on API data; abuse logs up to 30 days; DPA available.
+- **Langfuse Cloud Hobby**: no automatic deletion (configurable retention is a Pro feature).
+  `DELETE /api/public/traces` takes up to 1,000 trace ids per request and 50 requests a day.
+- **Supabase and AWS** in `us-east-1`.
+- **API logs keep no IP**: uvicorn runs without an access log and the `rate_limited` line carries
+  8 characters of the client's HMAC.
+- **The site sets no cookies of its own**: `document.cookie` and `cookieStore` empty in `/asesor/`,
+  and no third-party request on load (Chrome, 2026-12-19).
+
+### Checks of step 1 (2026-12-20)
+
+- **Langfuse `mask`.** The installed SDK (`langfuse` 5.2.0) takes `Langfuse(mask=...)`. It runs on
+  the input, output and metadata of every observation the SDK creates (`_process_media_and_apply_mask`
+  in `langfuse/_client/span.py`), and the LangChain `CallbackHandler` creates them all through
+  `start_observation` and `update`, so the advisor's traces go through it. (`mask_otel_spans` is for
+  third-party OpenTelemetry spans; the advisor has none.)
+- **Cloudflare cookies.** No response of `/`, `/asesor/`, `/terminos/` or `/api/health` in
+  production carries a `Set-Cookie` header (`curl -sD -`), so there is no `HttpOnly` cookie of ours
+  or of the zone either. The cookies Cloudflare may set in its own challenge or Turnstile frames
+  (`__cf_bm`, `cf_clearance`, `_cfuvid`) are strictly necessary by Cloudflare's own description:
+  no banner.
+- **OpenAI DPA.** Nothing to sign: the DPA in force since 2026-01-01 "supplements and is
+  incorporated into" the OpenAI Services Agreement and is accepted by using the Services; the
+  organization settings have no DPA control (only the HIPAA BAA, which does not apply). In
+  *Data controls → Sharing* the three options (feedback, evaluation and fine-tuning data, inputs and
+  outputs) are **Disabled**. Checked in the platform by the owner's browser.
+
+## Retention
+
+The policy's section 8. No rule sets these periods: Decreto 1377, art. 11, asks to keep data "for
+as long as is reasonable and necessary". The 3 years follow the limitation period of the SIC's
+power to sanction (CPACA, art. 52).
+
+| Data | Where | Period | Enforced by |
+| --- | --- | --- | --- |
+| Subsidy profile | Browser (`sobreplano.perfil.v1`) | Until the person deletes it or withdraws the permission | "Mi perfil" |
+| Consent events | Supabase (`consent_events`) | While the permission is in force and 3 years after its withdrawal | Append-only trigger; the purge waits for the lawyer's period (`sobreplano.consent_purge`) |
+| Advisor conversations | Supabase | 7 days without messages | `advisor_cleanup`, every night at 3:00 |
+| Advisor traces | Langfuse | 7 days without messages, with their conversation | `advisor_cleanup` through the deletion API |
+| Conversation list | Browser (`sobreplano.asesor.v1`) | 7 days without use, unless kept | The advisor page |
+| IP HMAC (rate limits) | Supabase | 2 days | `prune_rate_limits`, every night at 3:00 |
+| HMAC fragment in `rate_limited` lines | CloudWatch | 14 days | Log group retention (`infra/`) |
+| Requests to the model | OpenAI | Up to 30 days | OpenAI's terms |
+| Tokens and cost per conversation (`llm_usage`) | Supabase | No limit; after the conversation is deleted only its UUID is left | |
+| Request and reply emails | Controller's mailbox | While the request is handled and 3 years after | By hand |
+
+## Rights: queries and claims
+
+Channels: "Mi perfil" in the advisor (see, change, delete, download, withdraw: immediate) and
+`datos@viviendasobreplano.com`. The person is anonymous to Sobreplano: a request about a consent
+record needs the identifier "Mi perfil" shows (the browser's `subject_ref`). The profile itself is
+never on our servers, so there is no copy to hand over or delete.
+
+| Kind | Examples | Deadline (Ley 1581, arts. 14 and 15) |
+| --- | --- | --- |
+| Query (consulta) | What data you have about me, proof of my permission, what use you gave it | 10 business days; if not possible, say why and answer within 5 more |
+| Claim (reclamo) | Correct, update, delete, withdraw, or a breach of the law | 15 business days; if not possible, say why and answer within 8 more |
+
+Procedure:
+
+1. Log the request the day it arrives in the private request sheet (outside the repo): date, kind,
+   deadline, identifier if any. Never paste personal data into the repo, an issue or a chat with an
+   AI.
+2. A claim missing information: ask for it within 5 days of receiving it. Two months without an
+   answer is a withdrawal of the claim.
+3. A claim that cannot be answered within 2 business days: mark it "reclamo en trámite" in the
+   sheet until it is resolved.
+4. Look up consent events by `subject_ref` only (read-only SQL in Supabase). A withdrawal by email
+   is recorded as a `granted=false` event with `channel` = `email`.
+5. Answer from `datos@` and keep the thread for 3 years.
+6. If the person is not satisfied, they can go to the SIC once they have asked us first.
+
+A security incident that affects personal data is reported to the SIC (Registro Nacional de Bases
+de Datos, "reporte de incidentes") within 15 business days of detecting it.
+
+## Purposes
+
+`consent_purposes` holds only the purposes in use, one row per code and version. Each purpose is
+asked when the feature that uses it is born (Ley 1581, art. 4, specific purposes); a purpose with
+no design gets no text.
+
+| Purpose | Code | Spec | Status |
+| --- | --- | --- | --- |
+| The advisor uses the household's income bracket and caja | `advisor_profile` v1 | 15b | Active |
+| Account (the service) and keeping the profile on the server | — | 17 | Future. The browser's permission is reconfirmed when the account is created |
+| Contact a developer named on the button | — | 20 | Future. Sending the form is the unequivocal conduct |
+| Share the profile with other developers, banks or insurers | — | 20+ | Future. Optional, per category, with a published, versioned list of names |
+| Offers sent by Sobreplano without handing over the data | — | 20+ | Future. Ley 2300 de 2023: channel and time slot chosen by the person |
+| Lead outcome reported by the developer | — | 20+ | Future. Foreseen in the lead's permission and in the agreement |
+| Inferred data and recommendations | — | 18 | Future. Optional; a rejected inference is not recomputed |
+| Improve the advisor with anonymized conversations | — | — | Future. To grow the evals with real questions |
+| User research, reviews, location | — | — | Future. Each one apart |
+| Pseudonymous analytics | — | 21 | Future. HMAC with a rotating salt |
+
+## Sensitive data (designed, off)
+
+Ley 1581, art. 5: health, disability, ethnic origin, victim status, political, religious or
+philosophical beliefs, union membership, sex life and biometrics. Today:
+
+- **Not in the profile.** No rule in force for new housing in the corpus depends on them: the
+  priorities for special conditions belong to the national programme (closed) or to used housing.
+- **In the chat**, the advisor answers with the general rule of the passages and does not ask for
+  more (prompt rule 17). After the turn, the sentence that joins a first-person or family marker
+  with one of those terms is stored as `[dato sensible]` in the thread and in Langfuse
+  (`redact_sensitive_mentions`, event `sensitive_redacted`). The model sees the original, or it
+  could not answer.
+
+The design, to switch on only when the corpus has a rule that needs it (for example the rules of
+Mi Casa Milagro):
+
+1. A purpose of its own (`advisor_profile_sensitive`), with its own notice and checkbox, apart from
+   `advisor_profile`. The notice says that answering is optional (Ley 1581, art. 6) and names the
+   rule that uses each field.
+2. Only the fields that rule uses, as enum codes with "Prefiero no decir", never free text; kept in
+   the browser like the rest of the profile.
+3. The same server check before each turn, the same masking in Langfuse, and the deterministic
+   check of the evals extended to the new codes.
+4. A new policy version listing the sensitive data and its purpose.

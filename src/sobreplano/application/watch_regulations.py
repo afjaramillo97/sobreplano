@@ -143,6 +143,7 @@ class WatchRun:
     dry_run: bool = False
     since: date | None = None  # overrides every source's since (backtests)
     until: date | None = None
+    max_classified: int = MAX_CLASSIFIED_PER_RUN
 
 
 class RegulationWatch:
@@ -194,7 +195,7 @@ class RegulationWatch:
             if key in known:
                 report.already_seen += 1
                 continue
-            if report.classified >= MAX_CLASSIFIED_PER_RUN:
+            if report.classified >= run.max_classified:
                 report.deferred += 1  # not marked seen: the next run gets it
                 continue
             candidate = self._classify(item, key, tuple(sources), report)

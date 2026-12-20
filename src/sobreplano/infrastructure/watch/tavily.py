@@ -25,6 +25,7 @@ from sobreplano.domain.watch import (
     WatchMode,
     WatchRequest,
     excerpt,
+    parse_norm_heading,
 )
 
 SEARCH_URL = "https://api.tavily.com/search"
@@ -192,13 +193,19 @@ def allowed_host(url: str) -> bool:
 
 
 def _item(result: TavilyResult) -> WatchItem:
+    title = " ".join(result.title.split())[:300] or result.url
+    # A page whose title names a norm ("Decreto 159 de 2026") is that norm, so its key is the
+    # one the lists would give it and it gets one issue.
+    parsed = parse_norm_heading(title)
     return WatchItem(
         source=SOURCE,
         external_id=hashlib.sha256(result.url.encode("utf-8")).hexdigest()[:16],
-        kind=ItemKind.NEWS,
-        title=" ".join(result.title.split())[:300] or result.url,
+        kind=parsed[0] if parsed else ItemKind.NEWS,
+        title=title,
         url=result.url,
+        number=parsed[1] if parsed else None,
         issued_on=result.published_on(),
         entity=urlsplit(result.url).hostname,
         excerpt=excerpt([result.content]),
+        year=parsed[2] if parsed else None,
     )

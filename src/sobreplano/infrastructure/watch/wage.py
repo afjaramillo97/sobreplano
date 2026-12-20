@@ -65,7 +65,7 @@ class SidnWageFinder:
         numbers: dict[tuple[str, int], None] = {}
         for item in items:
             text = f"{item.title} {item.excerpt}"
-            decree_year = item.issued_on.year if item.issued_on is not None else None
+            decree_year = item.norm_year
             if (
                 item.kind is ItemKind.DECREE
                 and item.number

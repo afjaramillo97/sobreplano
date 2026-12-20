@@ -306,3 +306,22 @@ def test_without_the_sidn_pdf_the_finding_has_a_problem() -> None:
     [finding] = finder.find(2027, [], REQUEST)
     assert finding.problem == "el SIDN no tiene el decreto"
     assert not finding.verified
+
+
+def test_a_decree_found_by_tavily_counts_even_without_its_date() -> None:
+    transitory = WatchItem(
+        source="tavily",
+        external_id="abc",
+        kind=ItemKind.DECREE,
+        title="Decreto 159 de 2026 Nivel Nacional",
+        url="https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=192181&dt=S",
+        number="159",
+        issued_on=date(2026, 2, 20),
+        excerpt="Por el cual se fija transitoriamente el salario mínimo mensual legal del año",
+        year=2026,
+    )
+    fetcher = WageFetcher()
+    finder = SidnWageFinder(fetcher, None, pdf_text=lambda content: WAGE_TEXT)
+    [finding] = finder.find(2026, [transitory], REQUEST)
+    assert finding.decree == "Decreto 0159 de 2026"
+    assert finding.key == "decreto-159-2026"

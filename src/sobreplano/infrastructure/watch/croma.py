@@ -212,8 +212,8 @@ class CromaSource:
         notes: list[str] = []
         as_of: datetime | None = None
         for search in searches:
-            for norm, page_as_of in self._search(search, request):
-                as_of = page_as_of
+            norms, as_of = self._search(search, request)
+            for norm in norms:
                 item = _item(norm)
                 if item is not None:
                     items.setdefault(item.external_id, item)
@@ -221,9 +221,11 @@ class CromaSource:
             notes.append(f"croma as_of {as_of.isoformat()}")
             if request.today - as_of.date() > STALE_AFTER:
                 notes.append(f"croma is {(request.today - as_of.date()).days} days behind")
-        known: dict[str, str] = {}
+        # A weekly run keeps the amendment baselines the monthly one stored.
+        known = dict(request.known)
         if WatchMode.MONTHLY in request.modes:
-            amendments, known, amendment_notes = self._amendments(request)
+            amendments, fresh, amendment_notes = self._amendments(request)
+            known.update(fresh)
             notes += amendment_notes
             for item in amendments:
                 items.setdefault(item.external_id, item)
@@ -236,20 +238,22 @@ class CromaSource:
 
     def _search(
         self, search: CromaSearch, request: WatchRequest
-    ) -> list[tuple[CromaNorm, datetime]]:
-        found: list[tuple[CromaNorm, datetime]] = []
+    ) -> tuple[list[CromaNorm], datetime | None]:
+        found: list[CromaNorm] = []
+        as_of: datetime | None = None
         dates = {"issued_from": request.since.isoformat()}
         if request.until is not None:
             dates["issued_to"] = request.until.isoformat()
         for page in range(1, MAX_PAGES + 1):
             body = {**search.body, **dates, "page": page}
             result = self._client.search({**body, "per_page": PER_PAGE})
-            found += [(norm, result.as_of) for norm in result.results]
+            as_of = result.as_of
+            found += result.results
             if page >= result.total_pages and result.total_is_exact:
                 break
             if not result.results:
                 break
-        return found
+        return found, as_of
 
     def _amendments(
         self, request: WatchRequest

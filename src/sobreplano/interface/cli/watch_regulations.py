@@ -18,7 +18,12 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
-from sobreplano.application.watch_regulations import RegulationWatch, WatchReport, WatchRun
+from sobreplano.application.watch_regulations import (
+    MAX_CLASSIFIED_PER_RUN,
+    RegulationWatch,
+    WatchReport,
+    WatchRun,
+)
 from sobreplano.domain.errors import (
     ClassificationError,
     SourceCheckError,
@@ -107,6 +112,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
     parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
     parser.add_argument("--report", type=Path, help="write the JSON report here")
+    parser.add_argument(
+        "--max-classified",
+        type=int,
+        default=MAX_CLASSIFIED_PER_RUN,
+        help="model calls per run (a backtest needs more); each costs about 0.0003 USD",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     dry_run = bool(args.dry_run or args.until)
@@ -156,7 +167,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             wage_finder=SidnWageFinder(fetcher, tavily),
             wages=corpus.wages,
         )
-        run = WatchRun(modes, today, dry_run=dry_run, since=args.since, until=args.until)
+        run = WatchRun(
+            modes,
+            today,
+            dry_run=dry_run,
+            since=args.since,
+            until=args.until,
+            max_classified=args.max_classified,
+        )
         try:
             report = watch.run(run, state)
         except WatchActionError as error:

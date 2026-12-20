@@ -51,7 +51,8 @@ NORM_KINDS = frozenset({ItemKind.LAW, ItemKind.DECREE, ItemKind.RESOLUTION, Item
 class WatchItem:
     """Something a source found that may change the corpus. Data, never instructions.
 
-    number and issued_on identify a norm across sources; excerpt is what a model reads of it.
+    number and the year identify a norm across sources: year is the one in its designation
+    ("Decreto 159 de 2026"), else issued_on's. excerpt is what a model reads of it.
 
     Raises:
         DomainValidationError: if source, external_id or title is empty, the URL is not
@@ -67,6 +68,14 @@ class WatchItem:
     issued_on: date | None = None
     entity: str | None = None
     excerpt: str = ""
+    year: int | None = None
+
+    @property
+    def norm_year(self) -> int | None:
+        """The year of the norm's designation, or of its date."""
+        if self.year is not None:
+            return self.year
+        return self.issued_on.year if self.issued_on is not None else None
 
     def __post_init__(self) -> None:
         if not self.source.strip() or not self.external_id.strip() or not self.title.strip():
@@ -85,8 +94,8 @@ def watch_key(item: WatchItem) -> str:
     A norm with a number and a date is "decreto-1469-2025" (number without leading zeros);
     anything else is keyed by its source and id.
     """
-    if item.kind in NORM_KINDS and item.number and item.issued_on is not None:
-        return f"{item.kind.value}-{_number_key(item.number)}-{item.issued_on.year}"
+    if item.kind in NORM_KINDS and item.number and item.norm_year is not None:
+        return f"{item.kind.value}-{_number_key(item.number)}-{item.norm_year}"
     return f"{item.source}:{item.external_id}"
 
 

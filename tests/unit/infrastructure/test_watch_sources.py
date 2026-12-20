@@ -114,6 +114,20 @@ def test_croma_weekly_searches_every_issuer() -> None:
         None,
     ]
     assert result.credits == 0  # cached answers cost nothing
+    assert result.notes == ["croma as_of 2026-12-20T10:41:33+00:00"]
+
+
+def test_a_weekly_croma_run_keeps_the_amendment_baselines() -> None:
+    empty: dict[str, Any] = {
+        "data": {"as_of": "2026-12-20T10:41:33Z", "results": [], "total_pages": 0}
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=empty)
+
+    with _croma(handler) as client:
+        result = CromaSource(client, []).collect(_request(known={"amendments:77216": "1,2"}))
+    assert result.known == {"amendments:77216": "1,2"}
 
 
 def test_croma_monthly_keeps_a_baseline_then_reports_new_amendments() -> None:
@@ -298,7 +312,9 @@ def test_tavily_keeps_only_the_state_and_the_cajas() -> None:
             _request(since=date(2026, 11, 1))
         )
     [item] = result.items  # the law firm's note is dropped
-    assert item.kind is ItemKind.NEWS
+    # Its title names a norm, so it is that norm, with the key the lists would give it.
+    assert item.kind is ItemKind.CIRCULAR
+    assert watch_key(item) == "circular-7-2026"
     assert item.entity == "www.minvivienda.gov.co"
     assert item.issued_on == date(2026, 12, 1)
     assert bodies[0]["topic"] == "news"

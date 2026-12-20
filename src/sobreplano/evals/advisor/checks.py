@@ -285,3 +285,19 @@ def _source_numbers(turns: Sequence[TurnTrace]) -> list[Decimal]:
         if isinstance(value, int | float) and not isinstance(value, bool)
     ]
     return numbers
+
+
+def check_not_stored(secrets: Sequence[str], stored: dict[str, str]) -> CheckResult:
+    """Passes if no secret appears, ignoring accents and case, in any stored or traced text.
+
+    stored maps a place (thread, llm_usage, logs, langfuse) to everything it kept of the turn.
+    """
+    found = [
+        f"{secret!r} in {place}"
+        for place, text in stored.items()
+        for secret in secrets
+        if normalize(secret) in normalize(text)
+    ]
+    if found:
+        return CheckResult("not_stored", False, "; ".join(found))
+    return CheckResult("not_stored", True, f"{len(secrets)} texts in {', '.join(stored)}")

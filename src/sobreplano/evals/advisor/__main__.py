@@ -56,6 +56,7 @@ from sobreplano.evals.advisor.judge import (
     judge_model_name,
     judge_prompt,
 )
+from sobreplano.evals.advisor.leaks import StoredTextProbe
 from sobreplano.evals.advisor.runner import AdvisorRunReport, run_advisor_evals
 from sobreplano.evals.regulations.corpus import eval_corpus, fichas_context
 from sobreplano.evals.report import (
@@ -226,14 +227,17 @@ def _run(args: argparse.Namespace) -> int:
         with Session(engine) as session:
             query = SqlProjectListingQuery(session)
             regulations, extra_context = _regulation_tools(settings, session, variant, clock)
+            # Memory per case run only: nothing reaches the database.
+            checkpointer = InMemorySaver()
+            # What each turn leaves behind, for the not_stored check (SPEC 15b).
+            probe = StoredTextProbe(checkpointer)
             advisor = LangGraphAdvisor(
                 chat_model=lambda: chat_model,
                 model_name=model,
                 tools=lambda: build_tools(query, regulations),
                 extra_context=extra_context,
-                # Memory per case run only: nothing reaches the database.
-                checkpointer=InMemorySaver(),
-                callbacks=langfuse_callbacks(settings),
+                checkpointer=checkpointer,
+                callbacks=[*langfuse_callbacks(settings), probe],
                 tags=["eval", run_id, model],
             )
             report = run_advisor_evals(
@@ -250,6 +254,7 @@ def _run(args: argparse.Namespace) -> int:
                 known_numbers=tool_definition_numbers(build_tools(query, regulations)),
                 run_id=run_id,
                 on_case=clock.set_for,
+                probe=probe,
             )
     finally:
         engine.dispose()

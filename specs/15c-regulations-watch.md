@@ -1,6 +1,6 @@
 # SPEC 15c — Vigilancia del corpus de normas y página `/normas/`
 
-> **Estado:** aprobado
+> **Estado:** implementado (2026-12-21; los diez criterios verificados en producción, PR #83)
 > **Depende de:** SPEC 12, SPEC 15a, SPEC 15b
 > **Fecha:** 2026-12-20
 > **Objetivo:** Que un cambio en las fuentes del corpus (el salario mínimo nuevo, un decreto que modifica un artículo, una circular de Fonvivienda, el reglamento de Mi Casa Milagro, la página de subsidios de una caja) **se detecte solo, con una frecuencia acorde a lo que de verdad cambia**, y llegue a Andrés como un issue con lo que hay que revisar o, si es un dato estructurado como el salario mínimo, como un PR listo. Cuando el corpus cambia en `main`, la ingesta en la nube corre sola con una aprobación. Y una página pública, `/normas/`, muestra qué normas usa el asesor, su vigencia y cuándo se revisaron.

@@ -563,9 +563,11 @@ says the subsidy's requirements still come from `search_regulations`. Prompt `bd
 
 ## Corpus watch classifier (SPEC 15c)
 
-`evals/watch/items.jsonl`: 60 real items read on 2026-12-20. Each item is labelled with whether
-it should reach an action, the corpus documents it touches and why. No personal data: the one
-title that named a household is cut before the name.
+`evals/watch/items.jsonl`: 62 real items, 60 read on 2026-12-20 and 2 added on 2026-12-21. Each
+item is labelled with whether it should reach an action, the corpus documents it touches and why.
+No personal data: the one title that named a household is cut before the name. A person or a
+household appears only as a placeholder (`[NOMBRE]`, `[NÚMERO]`, `[ID]`), which a unit test
+checks.
 
 - **20 relevant:**
   - decrees that wrote corpus articles: 0490 de 2023, 0583, 0584 and 0775 de 2025, 1607 de
@@ -579,7 +581,10 @@ title that named a household is cut before the name.
   - water and sanitation, curadores, the construction code, staff and home-improvement calls;
   - the earthquake emergency, including the Fondo Milagro's call, which is easy to confuse with
     Mi Casa Milagro;
-  - two press and consultation lines.
+  - two press and consultation lines;
+  - the two false issues of the first weekly run, with the excerpt the run now reads from the PDF:
+    Circular 0015 de 2026 (the earthquake call, first page) and Resolución 1048 de 2026 (one
+    household; first page and operative part, which `is_noise` drops).
 
 The spec named "Circular 0016 de 2026"; the circular of that call is 0016 de 2025 (MinVivienda's
 list on 2026-12-20 ends at 0015 de 2026).
@@ -598,6 +603,7 @@ and at most 5 false issues per 100 items. Precision and affected documents are r
 | --- | --- | --- | --- | --- | --- |
 | `6eec10700c61` | 80 % (16/20) | 88.9 % | 3.3 | 17/20 | 0.0088 USD |
 | `938c4f0dd886` | **100 %** (20/20) | 95.2 % | 1.7 | 20/20 | 0.0095 USD |
+| `938c4f0dd886`, 62 items (2026-12-21) | **100 %** (20/20) | 95.2 % | 1.6 | 20/20 | 0.0098 USD |
 
 - **What the first prompt missed:**
   - Circular 0012 de 2024 and the Mi Casa Milagro announcement: "the corpus already has it";
@@ -611,3 +617,10 @@ and at most 5 false issues per 100 items. Precision and affected documents are r
   - the Fondo Milagro of the earthquake is not Mi Casa Milagro.
 - **Its one false issue:** Decreto 0772 de 2026 (water chapters of the 1077), which it marks as
   needing a look because the excerpt does not say which articles change.
+- **With the two cases of 2026-12-21** (the run reads the PDF of resolutions and circulars, see
+  `docs/regulations.md`), the prompt did not change.
+  - Circular 0015 de 2026: answered `no` from its first page ("hogares damnificados por el
+    sismo… departamentos que no incluyen Antioquia").
+  - Resolución 1048 de 2026: dropped by `is_noise` before the model ("al hogar con ID",
+    "identificada con cédula de ciudadanía nro.").
+  - 21 items filtered and 41 calls; the false issue is still Decreto 0772.

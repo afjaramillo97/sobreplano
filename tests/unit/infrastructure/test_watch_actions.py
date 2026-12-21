@@ -142,6 +142,40 @@ def test_the_issue_body_neither_copies_the_excerpt_nor_mentions_anyone() -> None
     assert "minvivienda, croma" in body
 
 
+@pytest.mark.parametrize("change", [ChangeKind.AMENDMENT, ChangeKind.REPEAL])
+def test_an_amendment_of_a_norm_outside_the_corpus_is_read_as_a_new_norm(
+    change: ChangeKind,
+) -> None:
+    # Resolución 1048 de 2026 (issue #74): "amendment" of a resolution the corpus lacks.
+    reading = classification(
+        relevant=Relevance.UNSURE,
+        affects=["new"],
+        change=change,
+        summary="Revoca parcialmente una resolución de 2022.",
+        confidence=0.5,
+        known_slugs=["decreto-1077-2015"],
+    )
+    body = issue_body(Candidate(ITEM, "resolucion-1048-2026", ("minvivienda",), reading), "m")
+    assert f"`{change.value}`" in body
+    assert "«Adding a document»" in body
+    assert "si no, cerrar el issue con el motivo" in body
+    assert "A new version of an article" not in body
+    assert "valid_to" not in body
+
+
+def test_an_amendment_of_a_corpus_document_keeps_its_steps() -> None:
+    reading = classification(
+        relevant=Relevance.YES,
+        affects=["new", "decreto-1077-2015"],
+        change=ChangeKind.REPEAL,
+        summary="Deroga un artículo.",
+        confidence=0.9,
+        known_slugs=["decreto-1077-2015"],
+    )
+    body = issue_body(Candidate(ITEM, "decreto-584-2025", ("minvivienda",), reading), "m")
+    assert "Confirmar la derogatoria" in body
+
+
 def test_an_unclassified_candidate_says_so() -> None:
     candidate = Candidate(ITEM, "decreto-584-2025", ("minvivienda",), None, error="cut off")
     assert "**Sin clasificar** (cut off)" in issue_body(candidate, "m")

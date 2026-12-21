@@ -2,7 +2,7 @@
 
 Sobreplano is a portfolio project (AI Engineer): a search engine for new off-plan housing in the Aburrá Valley, Colombia, with a daily price history and an AI advisor. What sets it apart from the portals: how much each project has risen since its first observed price.
 
-**Status:** SPECs 01–11e are in `main`; SPEC 12 put Sobreplano live at https://viviendasobreplano.com: two developers scraped daily in AWS, the read API and the advisor (LangGraph) on Lambda behind a Cloudflare Worker, and the site in `web/` (search with map, project pages, `/asesor/`, calculator, comparison) rebuilt every morning. SPEC 13 stops showing as current a price the developer no longer publishes: the API gives each project and unit type a `status`, and a retired project keeps its page with its history. SPEC 14 shows the developers' images, tours and videos, loaded by the browser from each developer's site: only their URLs are stored (`project_media`), never the files, and `/constructoras/` says how to ask for a takedown. SPEC 15a lets the advisor answer about VIS caps, subsidies and housing rules only from a dated corpus of official texts and our own fichas (`corpus/`), with hybrid search in Postgres and citations checked in code. SPEC 15b publishes the data protection policy (`/privacidad/`, texts in `legal/`), records each permission with the hash of the notice shown (`consent_events`, append-only), and lets the advisor use a subsidy profile kept in the browser, checked on the server before each turn. The spec list is the history: `specs/`.
+**Status:** SPECs 01–11e are in `main`; SPEC 12 put Sobreplano live at https://viviendasobreplano.com: two developers scraped daily in AWS, the read API and the advisor (LangGraph) on Lambda behind a Cloudflare Worker, and the site in `web/` (search with map, project pages, `/asesor/`, calculator, comparison) rebuilt every morning. SPEC 13 stops showing as current a price the developer no longer publishes: the API gives each project and unit type a `status`, and a retired project keeps its page with its history. SPEC 14 shows the developers' images, tours and videos, loaded by the browser from each developer's site: only their URLs are stored (`project_media`), never the files, and `/constructoras/` says how to ask for a takedown. SPEC 15a lets the advisor answer about VIS caps, subsidies and housing rules only from a dated corpus of official texts and our own fichas (`corpus/`), with hybrid search in Postgres and citations checked in code. SPEC 15b publishes the data protection policy (`/privacidad/`, texts in `legal/`), records each permission with the hash of the notice shown (`consent_events`, append-only), and lets the advisor use a subsidy profile kept in the browser, checked on the server before each turn. SPEC 15c watches the corpus sources from GitHub Actions (weekly, and daily in the minimum wage window), opens an issue per relevant change and a PR for the year's minimum wage, ingests a corpus change merged to `main` in the maintenance Lambda after an approval, and lists what the advisor uses at `/normas/`. The spec list is the history: `specs/`.
 
 **Budget:** about 20 USD a month in total. Check the cost before proposing any service.
 
@@ -12,7 +12,11 @@ Sobreplano is a portfolio project (AI Engineer): a search engine for new off-pla
 - **Data:** Supabase Postgres with PostGIS and pgvector; Alembic owns the schema.
 - **API:** FastAPI and synchronous SQLAlchemy, with per-IP rate limits. In Lambda (Lambda Web Adapter, function URL with response streaming), reached only through the Worker with an origin secret.
 - **Advisor:** hand-built LangGraph graph with 10 tools (projects, finance, regulations, caja subsidy brackets), memory in Postgres, streamed steps over SSE; the subsidy profile goes per turn, never into the thread.
-- **Regulations RAG:** reviewed transcriptions and fichas in `corpus/`, ingested by hand (`ingest_regulations`, dry run by default); pgvector and Spanish full text with RRF, validity per passage version.
+- **Regulations RAG:** reviewed transcriptions and fichas in `corpus/`, ingested after the merge by `regulations-ingest.yml` with an approval (`ingest_regulations`, dry run by default); pgvector and Spanish full text with RRF, validity per passage version.
+- **Corpus watch:** `watch_regulations` in GitHub Actions; no database or AWS.
+  - Sources: Croma, MinVivienda's lists, fixed pages and Tavily.
+  - A deterministic noise filter, then `gpt-6-luna`.
+  - Issues and the wage PR with the bot's fine-grained token; state on the `regulation-watch` branch.
 - **Quality:** golden sets and a calibrated LLM judge, deterministic guardrails, Langfuse.
 - **Site:** Astro 7 static with React islands, Tailwind v4, shadcn/ui on the Estatery UI kit, pnpm and Node 24. Served by a Cloudflare Worker (`web/worker/`, wrangler) that bridges `/api/*` to the API and checks Turnstile.
 - **Infra:** Terraform in `infra/` (applied by hand), GitHub Actions with OIDC, Infracost. Cloudflare zone settings by hand, written in `docs/deploy.md`.
@@ -48,7 +52,7 @@ pnpm --dir web check && pnpm --dir web test && pnpm --dir web rules
 
 Tools: uv, Docker, the Supabase CLI, Node 24 with pnpm (corepack), and `jq` for the Claude Code hook `.claude/hooks/ruff-edited.sh` (runs ruff on edited `.py` and `.md` files).
 
-More commands, by topic: scraper runs in `docs/scrapers/`, advisor in `docs/advisor.md`, evals and judge calibration in `docs/evals.md`, rate-limit upkeep in `docs/security.md`, site build, Playwright and screenshots in `docs/frontend.md`, Terraform and production in `docs/deploy.md`.
+More commands, by topic: scraper runs in `docs/scrapers/`, the corpus and its watch in `docs/regulations.md`, advisor in `docs/advisor.md`, evals and judge calibration in `docs/evals.md`, rate-limit upkeep in `docs/security.md`, site build, Playwright and screenshots in `docs/frontend.md`, Terraform and production in `docs/deploy.md`.
 
 ## Conventions
 

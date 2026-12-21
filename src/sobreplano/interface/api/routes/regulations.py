@@ -13,11 +13,16 @@ router = APIRouter(tags=["regulations"])
 def list_regulations(
     _rate_limit: ListRateLimitDep, catalog: RegulationCatalogDep
 ) -> list[RegulationDocumentOut]:
-    """List the corpus documents, newest first: kind, status, dates and official link.
+    """List the corpus documents, newest first: kind, status, dates and official link, the
+    versions of the articles the advisor uses and a ficha's sources (for /normas/).
 
     The text is never listed; the advisor quotes it passage by passage.
     """
-    return [RegulationDocumentOut.from_domain(document) for document in catalog.list_documents()]
+    validity = catalog.list_validity()
+    return [
+        RegulationDocumentOut.from_domain(document, validity.get(document.slug, ()))
+        for document in catalog.list_documents()
+    ]
 
 
 @router.get("/minimum-wages")

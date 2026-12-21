@@ -1,0 +1,125 @@
+# Ingest the regulations corpus after it changes on main (SPEC 15c). deploy-api.yml bakes
+# corpus/ into the maintenance image; when it succeeds for a push that changed corpus/**, this
+# runs the dry run in the maintenance Lambda and puts the plan in the job summary, waits for the
+# approval of the corpus environment (required reviewer: the owner), runs --apply in the same
+# Lambda and rebuilds the site so /normas/ and the advisor's links are current.
+# AWS access is OIDC; the role may only invoke the maintenance Lambda for this. The database URL
+# never reaches GitHub: the Lambda reads it from SSM. A manual run does the same for whatever is
+# on main.
+name: regulations-ingest
+
+on:
+  workflow_run:
+    workflows: [deploy-api]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # to request the OIDC token
+  actions: write # to start deploy-web.yml
+
+# One ingestion at a time; a newer one waits for the approval of the older one.
+concurrency:
+  group: regulations-ingest
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  MAINTENANCE_FUNCTION: sobreplano-maintenance
+
+jobs:
+  changes:
+    # Only after a successful deploy of a push to main (a merged PR), or by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    outputs:
+      corpus: ${{ steps.diff.outputs.corpus }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # A merged PR is one merge commit: its first parent is main before the merge.
+      - name: did the corpus change?
+        id: diff
+        env:
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "$MANUAL" = "true" ] || [ -n "$(git diff --name-only HEAD^1 HEAD -- corpus/)" ]; then
+            echo "corpus=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "corpus=false" >> "$GITHUB_OUTPUT"
+            echo "The corpus did not change: nothing to ingest." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  dry-run:
+    needs: changes
+    if: needs.changes.outputs.corpus == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: dry run in the maintenance Lambda
+        run: |
+          aws lambda invoke --function-name "$MAINTENANCE_FUNCTION" \
+            --cli-binary-format raw-in-base64-out --cli-read-timeout 900 \
+            --payload '{"task": "ingest_regulations", "apply": false}' \
+            --query 'FunctionError' --output text result.json > function-error.txt
+          {
+            echo "## Corpus: dry run"
+            echo '```'
+            jq -r '.lines[]?' result.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(cat function-error.txt)" != "None" ]; then
+            echo "::error::the Lambda failed: $(jq -r '.errorMessage? // .' result.json)"
+            exit 1
+          fi
+          test "$(jq -r '.exit_code' result.json)" = "0" || { echo "::error::the dry run found problems"; exit 1; }
+
+  apply:
+    needs: dry-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Waits for the owner's approval; the plan is in the dry run's summary.
+    environment: corpus
+    steps:
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: apply in the maintenance Lambda
+        run: |
+          aws lambda invoke --function-name "$MAINTENANCE_FUNCTION" \
+            --cli-binary-format raw-in-base64-out --cli-read-timeout 900 \
+            --payload '{"task": "ingest_regulations", "apply": true}' \
+            --query 'FunctionError' --output text result.json > function-error.txt
+          {
+            echo "## Corpus: applied"
+            echo '```'
+            jq -r '.lines[]?' result.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(cat function-error.txt)" != "None" ]; then
+            echo "::error::the Lambda failed: $(jq -r '.errorMessage? // .' result.json)"
+            exit 1
+          fi
+          test "$(jq -r '.exit_code' result.json)" = "0" || { echo "::error::the ingestion failed"; exit 1; }
+
+  deploy-web:
+    needs: apply
+    runs-on: ubuntu-latest
+    steps:
+      - name: rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-web.yml --repo "$GITHUB_REPOSITORY" --ref main

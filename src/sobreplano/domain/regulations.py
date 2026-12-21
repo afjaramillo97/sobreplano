@@ -135,6 +135,19 @@ class PassageVersion:
             )
 
 
+@dataclass(frozen=True)
+class PassageValidity:
+    """When a version of an article rules and where it comes from, without its text: what
+    /normas/ shows of each article the advisor uses (SPEC 15c)."""
+
+    heading: str
+    version: int
+    valid_from: date
+    valid_to: date | None = None
+    amended_by: str | None = None
+    source_url: str | None = None
+
+
 def is_in_force(passage: PassageVersion, document: LegalDocument, as_of: date) -> bool:
     """Whether a passage version may be quoted as ruling on as_of.
 

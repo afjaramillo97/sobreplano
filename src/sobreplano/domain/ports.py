@@ -24,6 +24,7 @@ from sobreplano.domain.regulations import (
     LegalDocument,
     MinimumWage,
     PassageKey,
+    PassageValidity,
     PassageVersion,
     RetrievedPassage,
     SearchMode,
@@ -37,6 +38,17 @@ from sobreplano.domain.scraping import (
     ScrapeRun,
 )
 from sobreplano.domain.subsidy import BracketKey, SubsidyBracket
+from sobreplano.domain.watch import (
+    Candidate,
+    Classification,
+    CorpusEntry,
+    SourceResult,
+    WageFinding,
+    WatchItem,
+    WatchMode,
+    WatchRequest,
+)
+from sobreplano.domain.watch_state import RunState
 
 
 class CatalogRepository(Protocol):
@@ -220,6 +232,8 @@ class RegulationCatalog(Protocol):
 
     def list_documents(self) -> list[LegalDocument]: ...
     def list_wages(self) -> list[MinimumWage]: ...  # oldest year first
+    # By document slug, each article's versions by heading then version (SPEC 15c).
+    def list_validity(self) -> dict[str, list[PassageValidity]]: ...
 
 
 class RegulationRetrieval(Protocol):
@@ -274,3 +288,46 @@ class SubsidyBracketQuery(Protocol):
 
     def brackets_on(self, day: date) -> list[SubsidyBracket]: ...  # lowest income first
     def get_document(self, slug: str) -> LegalDocument | None: ...
+
+
+class WatchSource(Protocol):
+    """A source the corpus watch reads (SPEC 15c): a list of norms, a page, a search."""
+
+    @property
+    def name(self) -> str: ...  # stable: it keys the source's state and failures
+    def runs_in(self, modes: frozenset[WatchMode]) -> bool: ...
+    def collect(self, request: WatchRequest) -> SourceResult: ...  # WatchSourceError
+
+
+class Classifier(Protocol):
+    """Reads a watched item against the corpus index and says whether it matters (SPEC 15c)."""
+
+    @property
+    def model(self) -> str: ...  # "provider:model"
+    def classify(
+        self, item: WatchItem, corpus: Sequence[CorpusEntry]
+    ) -> Classification: ...  # ClassificationError
+
+
+class WatchState(Protocol):
+    """Where the corpus watch keeps its RunState between runs (state.json, SPEC 15c)."""
+
+    def load(self) -> RunState: ...  # an empty RunState the first time
+    def save(self, state: RunState) -> None: ...
+
+
+class WatchActions(Protocol):
+    """What the corpus watch does with what it found: issues (and, for the wage, a PR)."""
+
+    def known_keys(self) -> set[str]: ...  # watch keys of issues and PRs, open or closed
+    def open_issue(self, candidate: Candidate) -> str: ...  # its URL
+    def source_down(self, source: str, reason: str) -> str: ...  # its URL
+    def propose_wage(self, finding: WageFinding) -> str: ...  # the PR's URL; never merges
+
+
+class WageFinder(Protocol):
+    """Finds the decree that sets a year's minimum wage and reads its amount twice."""
+
+    def find(
+        self, year: int, items: Sequence[WatchItem], request: WatchRequest
+    ) -> list[WageFinding]: ...  # WatchSourceError if it cannot search at all

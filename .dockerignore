@@ -1,4 +1,4 @@
-# Only pyproject.toml, uv.lock and src/ go into the image.
+# Only pyproject.toml, uv.lock, src/ and (in the maintenance image) corpus/ go into the images.
 data/
 .venv/
 tests/

@@ -270,16 +270,28 @@ Raised in the production check of SPEC 14's adjustments (2026-12-09, after PR #5
   the same page for that image, if one appears (on 2026-12-08 they covered about 5 % of the
   gallery); or the "Vitrina" license, which would allow resized copies.
 
-## Link to the minimum wage decree in the advisor
+## Corpus watch: "corrige un error formal" resolutions
 
-Raised in the production check of SPEC 15a (2026-12-10).
+Raised in the backtest of SPEC 15c (2026-12-20).
 
-- In `/asesor/`, "¿Cuál es el tope VIS en Medellín?" answered with the 2026 amount and
-  "Decreto 1469 de 2025 (fuente)", but "fuente" stayed as text. `smmlv_to_cop` returns the
-  `source_url` of `minimum_wages` (Alcaldía de Bogotá's compilation, `alcaldiabogota.gov.co`),
-  and the site only allows links to the hosts of the catalog and of `GET /regulations`, which
-  lists the documents and not the minimum wages.
-- Ideas: add the minimum wages' `source_url` to what the build reads (a field in
-  `GET /regulations` or a small `GET /minimum-wages`), so their hosts join the allowed links; or
-  point each wage at a host already allowed (Función Pública has the 2024 and 2025 decrees, and
-  may have 2026's). SPEC 15c, which watches the corpus sources, is a natural place for it.
+- Of the 51 candidates of nine months, most were Fonvivienda resolutions whose epígrafe does not
+  say what they touch: "corrige un error formal en la Resolución …", "modifica parcialmente la
+  Resolución …", "continúa los procesos de postulación …". The model marks them `unsure`, so they
+  become issues.
+- They stay: "in doubt, not noise" (SPEC 15c), and the rate (4.1 per 100 items) is within the
+  bar. If closing them becomes a chore, options:
+  - add "corrige un error formal" to `is_noise` after reading a sample of the PDFs;
+  - or let the classifier read the first page of the PDF of an `unsure` resolution.
+
+## Corpus watch: sources that could replace a fallback
+
+Raised in step 1 of SPEC 15c (2026-12-20).
+
+- **Croma.** It is up to date, but Función Pública has almost none of MinVivienda's decrees (one
+  from 2025 on) and neither wage decree of 2026. If Croma adds the Diario Oficial or SUIN, its
+  search could replace MinVivienda's list as the main source of decrees.
+- **Comfama.** It answers bots with a Radware challenge, so it is watched through Tavily only. An
+  RSS feed or an API of its subsidy page would let it be a fixed page like Comfenalco's.
+- **Credits in the report.** The wage check's Tavily searches are not counted in the report's
+  credits (the Tavily source's are).
+

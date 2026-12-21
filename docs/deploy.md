@@ -105,7 +105,9 @@ Order: migrate `0011`; ingest the corpus with a dry run, then `--apply`
 (`docs/regulations.md`); then merge. The ingestion builds the embedder even when nothing is to
 embed, and `.env.cloud` has no OpenAI key: load both, the cloud file last so its database wins
 (`uv run --env-file .env --env-file .env.cloud python -m sobreplano.interface.cli.ingest_regulations`).
-SPEC 15b's subsidy brackets went in this way on 2026-12-20, after migration `0012`. The site's build reads `GET /regulations`, so the API must
+SPEC 15b's subsidy brackets went in this way on 2026-12-20, after migration `0012`. Since SPEC 15c a corpus change merged to `main` is ingested by
+`regulations-ingest.yml` after an approval, so this by-hand ingestion is only for a migration or a
+repair. The site's build reads `GET /regulations`, so the API must
 be deployed before the site (deploy-web waits for deploy-api); a site built against an older
 API fails instead of shipping without the official links.
 
@@ -383,6 +385,10 @@ Why one image per target: Lambda Web Adapter is an extension in `/opt/extensions
 | GitHub variable | `SITE_URL` | `https://viviendasobreplano.com` |
 | GitHub variable | `PUBLIC_TURNSTILE_SITE_KEY` | Turnstile → `sobreplano-asesor` → site key (public) |
 | GitHub secret | `KIT_REPO_TOKEN` | see [The site's private kit](#the-sites-private-kit-spec-11a). **Expires 22 Feb 2027.** If it lapses, `deploy-web.yml` still publishes with the fallback icons and warns |
+| GitHub secret | `CROMA_API_KEY` | Croma's console → API keys, an organization key (`croma_live_…`) on the free plan (1,500 credits a month). Corpus watch (SPEC 15c) |
+| GitHub secret | `TAVILY_API_KEY` | app.tavily.com → API keys (`tvly-…`), free "Researcher" plan (1,000 credits a month). Corpus watch |
+| GitHub secret | `OPENAI_API_KEY` | already there for the evals (CI-only project with its own monthly limit); the watch's classifier uses it too, under 0.10 USD a month |
+| GitHub secret | `WATCH_BOT_TOKEN` | fine-grained token of the corpus watch, see [The corpus watch and its ingestion](#the-corpus-watch-and-its-ingestion-spec-15c). Created 2026-12-20 **without expiration** (owner's choice): rotate it by hand if it leaks or once a year |
 
 The Worker's secrets go up from a private temporary file, never on the command line:
 
@@ -502,6 +508,54 @@ Order, because each step needs the one before. The site's daily build reads `htt
 - **Site:** a change under `web/` on `main`, every day at 12:37 UTC, or by hand, runs `deploy-web.yml`. GitHub does not run schedules on time: at 12:30 the first runs started 2 h 44 min and 8 h 36 min late, hence the odd minute; a late build still comes after the scrapers. If the build fails (the API down, say), nothing is deployed and yesterday's site stays up. Before deploying it fails if any file in `web/dist` contains `"history"`.
 - **A push that changes the API and the site** runs both workflows at once. `deploy-web.yml` waits for `deploy-api.yml` of the same commit (polling every 30 s, up to 30 min) and does not deploy if it failed. On 2026-12-06 it did not wait: the build read the old API, without `status`, while the Lambda was being updated, and published every retired price as current; a manual run fixed it. The build also refuses a project or unit type without a known `status` (`web/src/lib/projects.ts`), so an API older than the site stops it instead.
 - **GitHub turns scheduled workflows off after 60 days without activity in a public repository.** The scraper commits nothing, so two months without pushes stop the daily rebuild; GitHub emails before, and one click turns it back on (Actions → deploy-web → Enable workflow).
+
+### The corpus watch and its ingestion (SPEC 15c)
+
+The watch (`regulation-watch.yml`) and the ingestion after a corpus change
+(`regulations-ingest.yml`) are explained in `docs/regulations.md`. What they need, once:
+
+1. **The bot's token, `WATCH_BOT_TOKEN`.**
+   - Created from GitHub → Settings → Developer settings → Fine-grained tokens, as follows:
+     - **Repository access:** only `afjaramillo97/sobreplano`.
+     - **Permissions:** Contents read and write (the state branch and the wage branch), Issues
+       read and write, Pull requests read and write; Metadata read comes with them.
+     - **Expiration:** none. The owner chose a token without expiration on 2026-12-20, against
+       GitHub's advice; the narrow scope above is what limits it.
+   - Kept as a repository secret.
+   - Why not the workflow's `GITHUB_TOKEN`: a PR opened with it does not trigger CI, and the wage
+     PR needs CI.
+   - **To rotate it** (if it leaks, or as a yearly habit): create the new one the same way,
+     replace the secret, then revoke the old one. A revoked or invalid token makes the next run
+     fail reading the issues, and GitHub mails the failure.
+2. **The other secrets:** `CROMA_API_KEY` and `TAVILY_API_KEY` (above).
+   - Without one of them its source fails in every run and, at the third run, opens a "fuente
+     caída" issue.
+   - Without `OPENAI_API_KEY` the run stops with exit code 2.
+3. **The environment `corpus`.** GitHub → Settings → Environments → New environment `corpus`:
+   - required reviewer: the owner;
+   - deployment branches: `main` only.
+   The apply job waits there.
+4. **Terraform** (by hand, `terraform plan` then `apply`, like every change in `infra/`):
+   - the maintenance Lambda reads `OPENAI_API_KEY` from SSM, for the embeddings of `--apply`;
+   - the deploy role trusts the subject `environment:corpus` too;
+   - the deploy role may invoke the maintenance Lambda, and only that one.
+   Apply it before merging the code that invokes the Lambda.
+
+The state lives on the `regulation-watch` branch, created by the first run. Do not protect it:
+the bot pushes `state.json` there every run. Deleting it is a fresh start:
+- every page and source keeps a new baseline;
+- the next run reads a week back;
+- issues are not repeated, because their markers are still on GitHub.
+
+Running the ingestion in the cloud by hand, from an SSO session (`scripts/aws-sso.sh`):
+
+```bash
+aws lambda invoke --function-name sobreplano-maintenance --cli-binary-format raw-in-base64-out \
+  --cli-read-timeout 900 --payload '{"task": "ingest_regulations", "apply": false}' /tmp/plan.json
+jq -r '.exit_code, .lines[]' /tmp/plan.json
+```
+
+`"apply": true` writes. The scheduler's daily event has no `task`, so it still runs the cleanups.
 
 ### Rotating the origin secret
 

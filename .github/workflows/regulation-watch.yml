@@ -1,0 +1,114 @@
+# Watch of the regulations corpus (SPEC 15c): finds new norms, drafts, page changes and the
+# year's minimum wage decree, and opens an issue per candidate (a PR for the wage). It never
+# touches the database or AWS: only GitHub, Croma, Tavily and OpenAI, with their own keys.
+# State lives as state.json on the regulation-watch branch; its weekly commit also counts as
+# repository activity, which keeps GitHub from disabling these crons after 60 quiet days.
+# Schedules are UTC: 11:17 is 6:17 in Bogotá.
+name: regulation-watch
+
+on:
+  schedule:
+    - cron: "17 11 * * 1" # weekly, Mondays; the first Monday also compares amendments
+    - cron: "17 11 15-31 12 *" # daily, 15-31 December: the minimum wage decree
+    - cron: "17 11 1-20 1 *" # daily, 1-20 January
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "weekly, daily or monthly"
+        required: true
+        default: weekly
+        type: choice
+        options: [weekly, daily, monthly]
+      since:
+        description: "First day, YYYY-MM-DD (optional; with until it is a backtest)"
+        required: false
+        default: ""
+      until:
+        description: "Last day, YYYY-MM-DD (optional; a backtest is always a dry run)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Open nothing and keep no state"
+        required: false
+        default: false
+        type: boolean
+
+# The bot's own token (WATCH_BOT_TOKEN) opens issues and PRs and pushes the state, so the
+# workflow's token only reads.
+permissions:
+  contents: read
+
+concurrency:
+  group: regulation-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      CROMA_API_KEY: ${{ secrets.CROMA_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      WATCH_BOT_TOKEN: ${{ secrets.WATCH_BOT_TOKEN }}
+      STATE_BRANCH: regulation-watch
+    steps:
+      - name: choose the mode
+        id: mode
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          if [ -n "$INPUT_MODE" ]; then
+            mode="$INPUT_MODE"
+          elif [ "$SCHEDULE" = "17 11 * * 1" ]; then
+            mode=weekly
+          else
+            mode=daily
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The state branch, or a new orphan one the first time.
+      - name: check out the state
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$WATCH_BOT_TOKEN" | base64 -w0)"
+          url="https://github.com/${GITHUB_REPOSITORY}.git"
+          if git -c "http.extraheader=$auth" ls-remote --exit-code --heads "$url" "$STATE_BRANCH" >/dev/null; then
+            git -c "http.extraheader=$auth" clone --branch "$STATE_BRANCH" --single-branch --depth 1 "$url" state
+          else
+            git init -b "$STATE_BRANCH" state
+            git -C state remote add origin "$url"
+          fi
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # The ingest group reads the manifest (PyYAML) and the official PDFs (pypdf).
+      - run: uv sync --locked --no-default-groups --group ingest
+      - name: watch
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--mode "$MODE" --state state/state.json --report watch-report.json)
+          [ -n "$SINCE" ] && args+=(--since "$SINCE")
+          [ -n "$UNTIL" ] && args+=(--until "$UNTIL" --max-classified 400)
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          uv run --no-sync python -m sobreplano.interface.cli.watch_regulations "${args[@]}"
+      - name: commit the state
+        if: inputs.dry_run != true && inputs.until == ''
+        run: |
+          cd state
+          [ -f state.json ] || exit 0
+          git add state.json
+          git -c user.name="regulation-watch" -c user.email="regulation-watch@users.noreply.github.com" \
+            commit -m "chore: estado de la vigilancia de normas, $(date -u +%F)" || exit 0
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$WATCH_BOT_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=$auth" push origin "HEAD:$STATE_BRANCH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: watch-report
+          path: watch-report.json
+          if-no-files-found: ignore

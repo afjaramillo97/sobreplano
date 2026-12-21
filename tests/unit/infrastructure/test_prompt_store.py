@@ -11,6 +11,7 @@ from sobreplano.infrastructure.llm.prompt_store import APP_PROMPTS, load_prompt
 PINNED_VERSIONS = {
     "advisor_system": "bdd73bbc25d9",
     "extractor": "6682e7fa8220",
+    "watch_classifier": "938c4f0dd886",
 }
 
 

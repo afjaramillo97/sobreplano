@@ -33,6 +33,7 @@ from sobreplano.domain.regulations import (
     FichaSource,
     LegalDocument,
     MinimumWage,
+    PassageValidity,
     PassageVersion,
     RetrievedPassage,
     SearchMode,
@@ -163,6 +164,37 @@ class SqlRegulationCatalog:
             select(LegalDocumentRow).where(LegalDocumentRow.slug == slug)
         ).first()
         return None if row is None else _document(row)
+
+    def list_validity(self) -> dict[str, list[PassageValidity]]:
+        """Every article version without its text, by document slug: heading, version, dates
+        and origin. Read from part 1, which every version has."""
+        rows = self._session.execute(
+            select(
+                LegalDocumentRow.slug,
+                LegalPassageRow.heading,
+                LegalPassageRow.version,
+                LegalPassageRow.valid_from,
+                LegalPassageRow.valid_to,
+                LegalPassageRow.amended_by,
+                LegalPassageRow.source_url,
+            )
+            .join(LegalDocumentRow, LegalPassageRow.document_id == LegalDocumentRow.id)
+            .where(LegalPassageRow.part == 1)
+            .order_by(LegalDocumentRow.slug, LegalPassageRow.heading, LegalPassageRow.version)
+        ).all()
+        validity: dict[str, list[PassageValidity]] = {}
+        for row in rows:
+            validity.setdefault(row.slug, []).append(
+                PassageValidity(
+                    heading=row.heading,
+                    version=row.version,
+                    valid_from=row.valid_from,
+                    valid_to=row.valid_to,
+                    amended_by=row.amended_by,
+                    source_url=row.source_url,
+                )
+            )
+        return validity
 
     def list_wages(self) -> list[MinimumWage]:
         """Every loaded minimum wage, oldest year first."""

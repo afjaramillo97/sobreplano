@@ -280,6 +280,31 @@
         "title": "DocumentStatus",
         "type": "string"
       },
+      "FichaSourceOut": {
+        "description": "A page a ficha cites, with the day it was read.",
+        "properties": {
+          "consulted_on": {
+            "format": "date",
+            "title": "Consulted On",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "consulted_on"
+        ],
+        "title": "FichaSourceOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -493,6 +518,68 @@
         ],
         "title": "ObservationSource",
         "type": "string"
+      },
+      "PassageValidityOut": {
+        "description": "A version of an article the advisor uses: when it rules and where it comes from, never\nits text (SPEC 15c).",
+        "properties": {
+          "amended_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amended By"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "valid_from": {
+            "format": "date",
+            "title": "Valid From",
+            "type": "string"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "heading",
+          "version",
+          "valid_from",
+          "valid_to",
+          "amended_by",
+          "source_url"
+        ],
+        "title": "PassageValidityOut",
+        "type": "object"
       },
       "PricePointOut": {
         "description": "One observed price on one day: the first price of a unit type or a history entry.",
@@ -783,7 +870,7 @@
         "type": "string"
       },
       "RegulationDocumentOut": {
-        "description": "A document of the regulations corpus, without its text (SPEC 15a).",
+        "description": "A document of the regulations corpus, without its text (SPEC 15a). Its articles' versions\nand a ficha's sources are listed for /normas/ (SPEC 15c).",
         "properties": {
           "issued_on": {
             "anyOf": [
@@ -815,6 +902,25 @@
             ],
             "title": "Number"
           },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/PassageValidityOut"
+            },
+            "title": "Passages",
+            "type": "array"
+          },
+          "review_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review By"
+          },
           "reviewed_on": {
             "format": "date",
             "title": "Reviewed On",
@@ -827,6 +933,13 @@
           "source_url": {
             "title": "Source Url",
             "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/FichaSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
           },
           "status": {
             "$ref": "#/components/schemas/DocumentStatus"
@@ -845,7 +958,10 @@
           "issued_on",
           "status",
           "source_url",
-          "reviewed_on"
+          "reviewed_on",
+          "review_by",
+          "sources",
+          "passages"
         ],
         "title": "RegulationDocumentOut",
         "type": "object"
@@ -1679,7 +1795,7 @@
     },
     "/regulations": {
       "get": {
-        "description": "List the corpus documents, newest first: kind, status, dates and official link.\n\nThe text is never listed; the advisor quotes it passage by passage.",
+        "description": "List the corpus documents, newest first: kind, status, dates and official link, the\nversions of the articles the advisor uses and a ficha's sources (for /normas/).\n\nThe text is never listed; the advisor quotes it passage by passage.",
         "operationId": "list_regulations_regulations_get",
         "responses": {
           "200": {

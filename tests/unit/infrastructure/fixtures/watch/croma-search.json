@@ -1,0 +1,89 @@
+{
+ "data": {
+  "as_of": "2026-12-20T10:41:33.189Z",
+  "query": "",
+  "document_type": "decreto",
+  "year": null,
+  "number": null,
+  "entity": null,
+  "subject": null,
+  "issued_from": "2026-06-01",
+  "issued_to": null,
+  "total": 3,
+  "total_is_exact": true,
+  "page": 1,
+  "per_page": 50,
+  "total_pages": 1,
+  "count": 3,
+  "results": [
+   {
+    "id": "280416",
+    "title": "Decreto 1803 de 2026",
+    "document_type": "Decreto",
+    "document_type_key": "decreto",
+    "number": "1803",
+    "number_key": "1803",
+    "year": 2026,
+    "entity": "Departamento Administrativo de la Función Pública",
+    "entity_key": "departamento-administrativo-de-la-funcion-publica",
+    "summary": "Se modifica el Decreto 1896 de 2023, se adecúa la administración y funcionamiento del Fondo para la Superación de Brechas de Desigualdad Poblacional e Inequidad Territorial al proceso de liquidación del Ministerio de Igualdad y Equidad y se dictan otras disposiciones",
+    "issued_at": "2026-11-19",
+    "effective_at": "2026-11-19",
+    "published_in": null,
+    "subjects": [
+     "DEPARTAMENTO ADMINISTRATIVO DE LA FUNCIÓN PÚBLICA"
+    ],
+    "topics": [
+     {
+      "topic": "DEPARTAMENTO ADMINISTRATIVO DE LA FUNCIÓN PÚBLICA",
+      "subtopic": "Decreto Único Reglametario",
+      "note": "Se modifica el Decreto 1896 de 2023, se adecúa la administración y funcionamiento del Fondo para la Superación de Brechas de Desigualdad Poblacional e Inequidad Territorial al proceso de liquidación del Ministerio de Igualdad y Equidad y se dictan otras disposiciones"
+     }
+    ],
+    "amendments": [],
+    "official_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=280416",
+    "document_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma_pdf.php?i=280416"
+   },
+   {
+    "id": "280241",
+    "title": "Decreto 1432 de 2026",
+    "document_type": "Decreto",
+    "document_type_key": "decreto",
+    "number": "1432",
+    "number_key": "1432",
+    "year": 2026,
+    "entity": "Ministerio del Trabajo",
+    "entity_key": "ministerio-del-trabajo",
+    "summary": null,
+    "issued_at": "2026-09-22",
+    "effective_at": "2026-09-22",
+    "published_in": null,
+    "subjects": [],
+    "topics": [],
+    "amendments": [],
+    "official_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=280241",
+    "document_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma_pdf.php?i=280241"
+   },
+   {
+    "id": "274078",
+    "title": "Concepto 610931 de 2025",
+    "document_type": "Concepto",
+    "document_type_key": "concepto",
+    "number": "610931",
+    "number_key": "610931",
+    "year": 2025,
+    "entity": "Departamento Administrativo de la Función Pública",
+    "entity_key": "departamento-administrativo-de-la-funcion-publica",
+    "summary": null,
+    "issued_at": "2026-12-29",
+    "effective_at": "2026-12-29",
+    "published_in": null,
+    "subjects": [],
+    "topics": [],
+    "amendments": [],
+    "official_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=274078",
+    "document_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma_pdf.php?i=274078"
+   }
+  ]
+ }
+}

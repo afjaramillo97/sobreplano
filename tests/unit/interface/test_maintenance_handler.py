@@ -1,16 +1,19 @@
 """The maintenance Lambda (SPEC 12) with fake cleanups: no database, no SSM."""
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 import pytest
 
 from sobreplano.infrastructure.settings import Settings
+from sobreplano.interface import maintenance_handler
 from sobreplano.interface.maintenance_handler import (
     CLEANUPS,
     Cleanup,
     MaintenanceFailedError,
     handle,
+    handle_task,
 )
 
 SETTINGS = Settings(database_url="postgresql+psycopg://unused@127.0.0.1:1/unused")
@@ -57,3 +60,68 @@ def test_a_failed_cleanup_does_not_stop_the_other_and_raises(
 
 def test_the_lambda_runs_both_cleanups() -> None:
     assert list(CLEANUPS) == ["rate_limit_windows_deleted", "conversations_deleted"]
+
+
+# --- The corpus ingestion (SPEC 15c) ----------------------------------------------------------
+
+
+def test_the_ingest_task_runs_the_dry_run_and_returns_its_plan() -> None:
+    calls: list[bool] = []
+
+    def ingest(settings: Settings, apply: bool, out: Callable[[str], None]) -> int:
+        assert settings is SETTINGS
+        calls.append(apply)
+        out("plan:")
+        out("  minimum wage 2027: 2000000 (Decreto 1600 de 2026)")
+        return 0
+
+    result = handle_task(lambda: SETTINGS, {"task": "ingest_regulations"}, ingest)
+    assert calls == [False]
+    assert result == {
+        "task": "ingest_regulations",
+        "apply": False,
+        "exit_code": 0,
+        "lines": ["plan:", "  minimum wage 2027: 2000000 (Decreto 1600 de 2026)"],
+    }
+    applied = handle_task(lambda: SETTINGS, {"task": "ingest_regulations", "apply": True}, ingest)
+    assert applied["apply"] is True
+    assert calls == [False, True]
+
+
+def test_a_failed_ingestion_is_returned_not_raised() -> None:
+    def ingest(settings: Settings, apply: bool, out: Callable[[str], None]) -> int:
+        out("problems:")
+        return 1
+
+    result = handle_task(lambda: SETTINGS, {"task": "ingest_regulations"}, ingest)
+    assert result["exit_code"] == 1
+
+
+@pytest.mark.parametrize(
+    "event",
+    [{"task": "drop_tables"}, {"task": "ingest_regulations", "apply": "yes"}],
+)
+def test_unknown_tasks_and_bad_apply_are_refused(event: dict[str, object]) -> None:
+    def ingest(settings: Settings, apply: bool, out: Callable[[str], None]) -> int:
+        raise AssertionError("must not run")
+
+    with pytest.raises(ValueError):
+        handle_task(lambda: SETTINGS, event, ingest)
+
+
+def test_an_event_without_a_task_still_runs_the_cleanups(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(maintenance_handler, "_cold_start_settings", lambda: SETTINGS)
+    monkeypatch.setattr(
+        maintenance_handler, "CLEANUPS", {"rate_limit_windows_deleted": deleted_any(seen)}
+    )
+    assert maintenance_handler.handler({}, None) == {"rate_limit_windows_deleted": 0}
+    assert seen == ["cleanup"]
+
+
+def deleted_any(seen: list[str]) -> Cleanup:
+    def cleanup(settings: Settings, now: datetime) -> int:
+        seen.append("cleanup")
+        return 0
+
+    return cleanup

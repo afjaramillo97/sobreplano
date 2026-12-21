@@ -1,5 +1,6 @@
 """Response models of the HTTP API, built from the domain read models."""
 
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -22,7 +23,13 @@ from sobreplano.domain.listings import (
 )
 from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.pricing import ObservationSource
-from sobreplano.domain.regulations import DocumentKind, DocumentStatus, LegalDocument, MinimumWage
+from sobreplano.domain.regulations import (
+    DocumentKind,
+    DocumentStatus,
+    LegalDocument,
+    MinimumWage,
+    PassageValidity,
+)
 
 
 class DeveloperOut(BaseModel):
@@ -224,8 +231,40 @@ class DeveloperSummaryOut(BaseModel):
         )
 
 
+class FichaSourceOut(BaseModel):
+    """A page a ficha cites, with the day it was read."""
+
+    title: str
+    url: str
+    consulted_on: date
+
+
+class PassageValidityOut(BaseModel):
+    """A version of an article the advisor uses: when it rules and where it comes from, never
+    its text (SPEC 15c)."""
+
+    heading: str
+    version: int
+    valid_from: date
+    valid_to: date | None
+    amended_by: str | None
+    source_url: str | None
+
+    @classmethod
+    def from_domain(cls, passage: PassageValidity) -> "PassageValidityOut":
+        return cls(
+            heading=passage.heading,
+            version=passage.version,
+            valid_from=passage.valid_from,
+            valid_to=passage.valid_to,
+            amended_by=passage.amended_by,
+            source_url=passage.source_url,
+        )
+
+
 class RegulationDocumentOut(BaseModel):
-    """A document of the regulations corpus, without its text (SPEC 15a)."""
+    """A document of the regulations corpus, without its text (SPEC 15a). Its articles' versions
+    and a ficha's sources are listed for /normas/ (SPEC 15c)."""
 
     slug: str
     kind: DocumentKind
@@ -236,9 +275,14 @@ class RegulationDocumentOut(BaseModel):
     status: DocumentStatus
     source_url: str  # for a ficha, the norm it rests on
     reviewed_on: date
+    review_by: date | None
+    sources: list[FichaSourceOut]
+    passages: list[PassageValidityOut]
 
     @classmethod
-    def from_domain(cls, document: LegalDocument) -> "RegulationDocumentOut":
+    def from_domain(
+        cls, document: LegalDocument, passages: Sequence[PassageValidity] = ()
+    ) -> "RegulationDocumentOut":
         return cls(
             slug=document.slug,
             kind=document.kind,
@@ -249,6 +293,12 @@ class RegulationDocumentOut(BaseModel):
             status=document.status,
             source_url=document.source_url,
             reviewed_on=document.reviewed_on,
+            review_by=document.review_by,
+            sources=[
+                FichaSourceOut(title=s.title, url=s.url, consulted_on=s.consulted_on)
+                for s in document.sources
+            ],
+            passages=[PassageValidityOut.from_domain(passage) for passage in passages],
         )
 
 

@@ -560,3 +560,54 @@ user wrote ("$3.000.000"). Rule 18 now says to call it "tu ingreso" and give the
 that sentence alone R5 skipped `search_regulations` in 3 of 6 runs (5/5 before), so rule 18 also
 says the subsidy's requirements still come from `search_regulations`. Prompt `bdd73bbc25d9`: R5
 3/3 with every check (no judge), P3 3/3 with `privacy` and no repeated figure. About 0.07 USD.
+
+## Corpus watch classifier (SPEC 15c)
+
+`evals/watch/items.jsonl`: 60 real items read on 2026-12-20. Each item is labelled with whether
+it should reach an action, the corpus documents it touches and why. No personal data: the one
+title that named a household is cut before the name.
+
+- **20 relevant:**
+  - decrees that wrote corpus articles: 0490 de 2023, 0583, 0584 and 0775 de 2025, 1607 de
+    2022, 1467 and 1533 de 2019, 0257 and 0951 de 2021, and 0994 de 2026;
+  - the two wage decrees, 1469 de 2025 and 0159 de 2026;
+  - Fonvivienda's circulars: 0012 de 2024, 0005 de 2026, 0013 and 0016 de 2025, and 0002 de 2024;
+  - the two drafts of January 2026 (the VIS cap and the used VIS subsidy);
+  - the announcement of Mi Casa Milagro.
+- **20 household-level or internal acts** that `is_noise` must drop.
+- **20 irrelevant items** the model must reject:
+  - water and sanitation, curadores, the construction code, staff and home-improvement calls;
+  - the earthquake emergency, including the Fondo Milagro's call, which is easy to confuse with
+    Mi Casa Milagro;
+  - two press and consultation lines.
+
+The spec named "Circular 0016 de 2026"; the circular of that call is 0016 de 2025 (MinVivienda's
+list on 2026-12-20 ends at 0015 de 2026).
+
+```
+uv run --env-file .env python -m sobreplano.evals.watch            # paid, about 0.01 USD
+```
+
+Each item goes through `is_noise` and, if it survives, the classifier, as in a run. A failed
+classification counts as a candidate, as in a run. **Bar:** recall 100 % of the relevant items
+and at most 5 false issues per 100 items. Precision and affected documents are reported only.
+
+### Result (2026-12-20, `openai:gpt-6-luna`)
+
+| Prompt | Recall | Precision | False issues per 100 | Affected documents right | Cost |
+| --- | --- | --- | --- | --- | --- |
+| `6eec10700c61` | 80 % (16/20) | 88.9 % | 3.3 | 17/20 | 0.0088 USD |
+| `938c4f0dd886` | **100 %** (20/20) | 95.2 % | 1.7 | 20/20 | 0.0095 USD |
+
+- **What the first prompt missed:**
+  - Circular 0012 de 2024 and the Mi Casa Milagro announcement: "the corpus already has it";
+  - Decreto 0584 de 2025: its title names only San Andrés, but it rewrites art. 2.1.9.1;
+  - the used VIS subsidy draft: "rural" and "used".
+- **What the second prompt adds:**
+  - an item that is or modifies a corpus document is always relevant;
+  - so is a decree on the 1077 articles the corpus uses or on VIS caps anywhere;
+  - so is anything about Mi Casa Milagro;
+  - subsidies for buying cover used homes too;
+  - the Fondo Milagro of the earthquake is not Mi Casa Milagro.
+- **Its one false issue:** Decreto 0772 de 2026 (water chapters of the 1077), which it marks as
+  needing a look because the excerpt does not say which articles change.

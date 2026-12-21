@@ -13,6 +13,8 @@ COPY pyproject.toml uv.lock /build/
 # --no-emit-project: the package itself is copied as source below, not installed.
 RUN cd /build && uv export --frozen --no-default-groups --group advisor --no-emit-project \
     -o requirements.txt
+# The corpus ingestion (SPEC 15c) runs only in the maintenance image: pypdf and PyYAML.
+RUN cd /build && uv export --frozen --only-group ingest --no-emit-project -o ingest.txt
 
 # Stage 2: the shared base, without uv.
 FROM public.ecr.aws/lambda/python:3.13 AS base
@@ -22,9 +24,15 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt --target "${LAMBDA_TASK_
     && rm /tmp/requirements.txt
 COPY src/sobreplano "${LAMBDA_TASK_ROOT}/sobreplano"
 
-# The cleanups: a plain Python handler. No Lambda Web Adapter here: an extension in
-# /opt/extensions loads in every function that uses the image and cannot be turned off.
+# The cleanups and the corpus ingestion: a plain Python handler. No Lambda Web Adapter here:
+# an extension in /opt/extensions loads in every function that uses the image and cannot be
+# turned off. The corpus is baked in, so what is ingested is what was merged (SPEC 15c);
+# legal/ is not needed here.
 FROM base AS maintenance
+COPY --from=requirements /build/ingest.txt /tmp/ingest.txt
+RUN pip install --no-cache-dir -r /tmp/ingest.txt --target "${LAMBDA_TASK_ROOT}" \
+    && rm /tmp/ingest.txt
+COPY corpus "${LAMBDA_TASK_ROOT}/corpus"
 CMD ["sobreplano.interface.maintenance_handler.handler"]
 
 # The API: uvicorn behind Lambda Web Adapter, which streams the response to the function URL.

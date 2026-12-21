@@ -35,6 +35,19 @@ class SourceCheckError(Exception):
     """Raised when a corpus text does not match its official source or fails validation."""
 
 
+class WatchSourceError(Exception):
+    """Raised when a watched source cannot be read: network, HTTP status, quota or its format."""
+
+
+class WatchActionError(Exception):
+    """Raised when the corpus watch cannot act: GitHub refuses, or a wage row cannot be added."""
+
+
+class ClassificationError(Exception):
+    """Raised when a watched item cannot be classified: no API key, the provider fails or the
+    answer is cut off, refused or empty."""
+
+
 class DuplicateObservationError(Exception):
     """Raised by a repository when the unit type already has an observation that day."""
 

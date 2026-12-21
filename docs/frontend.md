@@ -9,6 +9,8 @@ pnpm build
   -> GET /projects, 50 at a time until total      (SOBREPLANO_API_URL, at build time)
   -> one HTML page per project, og:image per project, sitemap
   -> datos.gov.co, only with REFERENCE_RATE=live           (the bank rate, SPEC 11d)
+  -> GET /regulations and GET /minimum-wages               (/normas/ and the advisor's links, SPEC 15c)
+  -> raw.githubusercontent.com, state.json of the branch regulation-watch (the watch's last run)
 browser, on a project page
   -> GET /projects/{slug} when the chart comes into view   (PUBLIC_API_URL: /api in production, CORS locally)
 browser, on any page with a project's image (SPEC 14)
@@ -239,6 +241,24 @@ JavaScript budget, gzip: the first load of `/proyectos/` is about 103 KB (120 at
   `tests/e2e/profile.spec.ts` with the three endpoints simulated: give, use, turn off, withdraw
   and ask again, `consent_missing`, a new notice version, the download, and that no URL ever
   holds the profile.
+
+## The norms the advisor uses (SPEC 15c)
+
+`/normas/` is a static page built from `GET /regulations` and `GET /minimum-wages`
+(`src/lib/regulations.ts`); nothing in it runs in the browser. It lists, with the API's order:
+- the norms, each with its kind, status, date, last review, official link and the versions of
+  the articles the advisor quotes (in force or earlier, with their dates and the amending norm);
+- the drafts and announcements, said to be no law;
+- the fichas with their sources;
+- the minimum wages with their decrees.
+
+"Fuentes revisadas por última vez el …" comes from `last_run` of the watch's `state.json`. If
+that cannot be read, the line is left out and the build goes on.
+
+- **Links to it:** the footer ("Normas que usa el asesor"), and every advisor answer that used
+  `search_regulations`, `smmlv_to_cop` or `caja_subsidy_bracket`.
+- **The advisor's allowed links:** also take the hosts of the amending norms and of the minimum
+  wages' decrees, so "Decreto 1469 de 2025 (fuente)" is a link.
 
 ## Calculator, "¿Me alcanza?" and comparison (SPEC 11d)
 

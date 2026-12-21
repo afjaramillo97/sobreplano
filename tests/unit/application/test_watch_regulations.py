@@ -18,6 +18,7 @@ from sobreplano.domain.watch import (
     ChangeKind,
     Classification,
     CorpusEntry,
+    DocumentText,
     ItemKind,
     Relevance,
     SourceResult,
@@ -87,9 +88,11 @@ class FakeClassifier:
         self.no = no or set()
         self.failing = failing or set()
         self.seen: list[str] = []
+        self.excerpts: list[str] = []
 
     def classify(self, item: WatchItem, corpus: Sequence[CorpusEntry]) -> Classification:
         self.seen.append(item.title)
+        self.excerpts.append(item.excerpt)
         if item.title in self.failing:
             raise ClassificationError("cut off")
         relevant = Relevance.NO if item.title in self.no else Relevance.YES
@@ -118,14 +121,43 @@ class FakeActions:
         return "https://github.com/x/y/pull/1"
 
 
+class FakeReader:
+    """Serves a DocumentText by URL; an unknown URL fails as a fetch would."""
+
+    def __init__(self, documents: dict[str, DocumentText | None]) -> None:
+        self.documents = documents
+        self.read_urls: list[str] = []
+
+    def read(self, item: WatchItem) -> DocumentText | None:
+        self.read_urls.append(item.url)
+        if item.url not in self.documents:
+            raise WatchSourceError(f"GET {item.url} failed: ConnectTimeout")
+        return self.documents[item.url]
+
+
 def _watch(
     sources: Sequence[FakeSource],
     classifier: FakeClassifier | None = None,
     actions: FakeActions | None = None,
+    reader: FakeReader | None = None,
 ) -> tuple[RegulationWatch, FakeClassifier, FakeActions]:
     classifier = classifier or FakeClassifier()
     actions = actions or FakeActions()
-    return RegulationWatch(sources, classifier, [], actions), classifier, actions
+    watch = RegulationWatch(sources, classifier, [], actions, reader=reader)
+    return watch, classifier, actions
+
+
+def _act(number: str, kind: ItemKind = ItemKind.CIRCULAR) -> WatchItem:
+    return WatchItem(
+        source="minvivienda",
+        external_id=f"{kind.value}-{number}",
+        kind=kind,
+        title=f"{kind.value} {number} de 2026",
+        url=f"https://www.minvivienda.gov.co/sites/default/files/normativa/{number}-2026.pdf",
+        number=number,
+        issued_on=date(2026, 12, 18),
+        excerpt="Modificación No. 2 de la Circular No. 0007 del 1 de diciembre de 2026",
+    )
 
 
 def test_one_issue_per_norm_even_if_two_sources_find_it() -> None:
@@ -403,3 +435,67 @@ def test_a_backtest_looks_for_the_wage_of_its_last_year() -> None:
     run = WatchRun(WEEKLY, TODAY, dry_run=True, since=date(2025, 12, 1), until=date(2026, 8, 31))
     watch.run(run, RunState())
     assert finder.years == [2026]
+
+
+def test_a_circular_is_classified_with_the_text_of_its_pdf() -> None:
+    item = _act("0015")
+    reader = FakeReader({item.url: DocumentText("PARA: hogares damnificados por el sismo")})
+    watch, classifier, _ = _watch([FakeSource("minvivienda", [item])], reader=reader)
+    report = watch.run(WatchRun(WEEKLY, TODAY), RunState())
+    assert classifier.excerpts == ["PARA: hogares damnificados por el sismo"]
+    assert report.pdfs_read == 1
+    assert report.candidates[0].item.excerpt == "PARA: hogares damnificados por el sismo"
+
+
+def test_a_pdf_that_names_a_household_is_noise_and_never_reaches_the_model() -> None:
+    item = _act("1048", ItemKind.RESOLUTION)
+    document = DocumentText(
+        "Por medio de la cual se revoca parcialmente la Resolución nro. 1723",
+        "RESUELVE: Artículo 1. … asignado al hogar con ID [ID], correspondiente a la señora "
+        "[NOMBRE], identificada con cédula de ciudadanía nro. [NÚMERO]",
+    )
+    watch, classifier, actions = _watch(
+        [FakeSource("minvivienda", [item])], reader=FakeReader({item.url: document})
+    )
+    state = RunState()
+    report = watch.run(WatchRun(WEEKLY, TODAY), state)
+    assert classifier.seen == []
+    assert actions.issues == []
+    assert (report.noise, report.noise_in_pdf, report.classified) == (1, 1, 0)
+    assert state.seen == {"resolucion-1048-2026": TODAY}  # its PDF is not fetched again
+    assert report.to_json()["counts"]["noise_in_pdf"] == 1
+
+
+def test_a_pdf_that_cannot_be_read_keeps_the_summary_and_is_reported() -> None:
+    item = _act("0016")
+    watch, classifier, actions = _watch([FakeSource("minvivienda", [item])], reader=FakeReader({}))
+    report = watch.run(WatchRun(WEEKLY, TODAY), RunState())
+    assert classifier.excerpts == [item.excerpt]
+    assert len(actions.issues) == 1
+    assert report.pdfs_read == 0
+    assert report.pdf_failures == [f"circular-16-2026: GET {item.url} failed: ConnectTimeout"]
+    assert report.to_json()["pdf_failures"] == report.pdf_failures
+
+
+def test_only_resolutions_and_circulars_about_to_be_classified_are_read() -> None:
+    circulars = [_act(f"00{n}") for n in (21, 22)]
+    reader = FakeReader({c.url: DocumentText("texto") for c in circulars})
+    sources = [FakeSource("minvivienda", [_decree("0159"), NOISE, *circulars])]
+    watch, _, _ = _watch(sources, reader=reader)
+    report = watch.run(WatchRun(WEEKLY, TODAY, max_classified=2), RunState())
+    # The decree is classified from its summary, the list's noise is never fetched and the
+    # circular beyond the cap waits for the next run.
+    assert reader.read_urls == [circulars[0].url]
+    assert report.deferred == 1
+
+
+def test_a_dry_run_reads_pdfs_but_remembers_nothing() -> None:
+    item = _act("1048", ItemKind.RESOLUTION)
+    document = DocumentText("x", "RESUELVE: al hogar con ID [ID]")
+    watch, _, _ = _watch(
+        [FakeSource("minvivienda", [item])], reader=FakeReader({item.url: document})
+    )
+    state = RunState()
+    report = watch.run(WatchRun(WEEKLY, TODAY, dry_run=True), state)
+    assert report.noise_in_pdf == 1
+    assert state.seen == {}

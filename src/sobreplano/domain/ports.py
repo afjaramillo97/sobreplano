@@ -42,6 +42,7 @@ from sobreplano.domain.watch import (
     Candidate,
     Classification,
     CorpusEntry,
+    DocumentText,
     SourceResult,
     WageFinding,
     WatchItem,
@@ -323,6 +324,12 @@ class WatchActions(Protocol):
     def open_issue(self, candidate: Candidate) -> str: ...  # its URL
     def source_down(self, source: str, reason: str) -> str: ...  # its URL
     def propose_wage(self, finding: WageFinding) -> str: ...  # the PR's URL; never merges
+
+
+class DocumentReader(Protocol):
+    """Reads the PDF a watched item links to, under the fetcher's rules (SPEC 15c)."""
+
+    def read(self, item: WatchItem) -> DocumentText | None: ...  # None: no PDF; WatchSourceError
 
 
 class WageFinder(Protocol):

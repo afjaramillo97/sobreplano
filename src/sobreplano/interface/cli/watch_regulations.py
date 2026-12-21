@@ -42,6 +42,7 @@ from sobreplano.infrastructure.watch.check import CheckSource, corpus_norm_ids
 from sobreplano.infrastructure.watch.classifier import build_classifier
 from sobreplano.infrastructure.watch.corpus_index import corpus_index
 from sobreplano.infrastructure.watch.croma import CromaClient, CromaSource
+from sobreplano.infrastructure.watch.documents import PdfDocumentReader
 from sobreplano.infrastructure.watch.dry_run import DryRunActions
 from sobreplano.infrastructure.watch.github import GitHubActions
 from sobreplano.infrastructure.watch.minvivienda import (
@@ -198,6 +199,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             actions,
             wage_finder=SidnWageFinder(fetcher, tavily),
             wages=corpus.wages,
+            reader=PdfDocumentReader(fetcher),
         )
         run = WatchRun(
             modes,
@@ -274,10 +276,10 @@ def summary_markdown(report: WatchReport) -> str:
         f"## Vigilancia de normas, {report.today.isoformat()} ({', '.join(report.modes)})"
         + (" — en seco" if report.dry_run else ""),
         "",
-        f"Elementos: {report.collected} · ruido: {report.noise} · ya vistos: "
-        f"{report.already_seen} · clasificados: {report.classified} · pospuestos: "
-        f"{report.deferred} · candidatos: {len(report.candidates)} · costo: "
-        f"{report.cost_usd:.4f} USD",
+        f"Elementos: {report.collected} · ruido: {report.noise} ({report.noise_in_pdf} por su "
+        f"PDF) · ya vistos: {report.already_seen} · PDF leídos: {report.pdfs_read} · "
+        f"clasificados: {report.classified} · pospuestos: {report.deferred} · candidatos: "
+        f"{len(report.candidates)} · costo: {report.cost_usd:.4f} USD",
         "",
         "| Fuente | Estado | Elementos | Créditos | Notas |",
         "| --- | --- | --- | --- | --- |",
@@ -287,6 +289,8 @@ def summary_markdown(report: WatchReport) -> str:
         notes = "; ".join(source.notes)[:300]
         lines.append(f"| {source.name} | {state} | {source.items} | {source.credits} | {notes} |")
     lines.append("")
+    # The item was classified from the list's summary, as before the PDF was read.
+    lines += [f"- PDF sin leer: {failure}" for failure in report.pdf_failures]
     for candidate in report.candidates:
         reading = candidate.classification
         detail = reading.summary if reading else f"sin clasificar ({candidate.error})"

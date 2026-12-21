@@ -7,6 +7,7 @@ import pytest
 from sobreplano.domain.errors import DomainValidationError
 from sobreplano.domain.watch import (
     MAX_EXCERPT_CHARS,
+    DocumentText,
     ItemKind,
     WatchItem,
     WatchMode,
@@ -290,6 +291,62 @@ def test_rules_calls_and_closings_are_not_noise(heading: str, summary: str) -> N
 def test_a_decree_is_never_noise_even_if_it_assigns_subsidies() -> None:
     item = _item("Decreto 0100 - 2026", "Por el cual se asignan subsidios familiares de vivienda")
     assert not is_noise(item)
+
+
+# The operative part of Resolución 1048 de 2026 (issue #74), with the household left out.
+REVOCATION = (
+    "Revocar parcialmente de oficio la Resolución nro. 1723 del 9 de septiembre de 2022, "
+    "exclusivamente en lo relacionado con la modificación del valor del subsidio familiar de "
+    "vivienda asignado al hogar con ID [ID], correspondiente a la señora [NOMBRE], identificada "
+    "con cédula de ciudadanía nro. [NÚMERO]"
+)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        REVOCATION,
+        "a la señora [NOMBRE], identificada con cédula de ciudadanía No. [NÚMERO]",
+        "al señor [NOMBRE], identificado con la cédula de extranjería número [NÚMERO]",
+        "se encuentra el hogar con ID [ID], correspondiente a la señora [NOMBRE]",
+    ],
+)
+def test_an_act_that_names_a_person_or_household_in_its_pdf_is_noise(document: str) -> None:
+    item = _item(
+        "Resolución 1048 - 2026",
+        "Por medio de la cual se revoca parcialmente la "
+        "Resolución nro. 1723 del 09 de septiembre de 2022",
+    )
+    assert not is_noise(item)
+    assert is_noise(item, document)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        "Los hogares cuyos miembros estén identificados con cédula de ciudadanía podrán postularse",
+        "El hogar deberá identificarse con el ID asignado por la plataforma",
+        "cada integrante identificado con cédula de ciudadanía o de extranjería vigente",
+    ],
+)
+def test_general_rules_about_documents_are_not_noise(document: str) -> None:
+    assert not is_noise(_item("Circular 0005 - 2026", "Condiciones de la convocatoria"), document)
+
+
+def test_the_pdf_never_makes_a_decree_noise() -> None:
+    assert not is_noise(_item("Decreto 0100 - 2026"), REVOCATION)
+
+
+def test_a_document_excerpt_is_its_first_page_or_half_and_half() -> None:
+    first = "Primera página. " * 300
+    assert DocumentText(first).excerpt().startswith("Primera página.")
+    assert len(DocumentText(first).excerpt()) == MAX_EXCERPT_CHARS
+    both = DocumentText(first, "RESUELVE: Artículo 1. " * 200).excerpt()
+    assert len(both) <= MAX_EXCERPT_CHARS
+    head, operative = both.split("\n\n")
+    assert head.startswith("Primera página.")
+    assert operative.startswith("RESUELVE: Artículo 1.")
+    assert abs(len(head) - len(operative)) <= 1
 
 
 def test_noise_ignores_accents_and_case() -> None:

@@ -1,22 +1,31 @@
-"""Run the corpus watch (SPEC 15c): collect, filter, deduplicate, classify, act, remember.
+"""Run the corpus watch (SPEC 15c): collect, filter, deduplicate, read, classify, act, remember.
 
 Sources that fail do not stop the run: they are reported and counted, and the third failure in
 a row raises one "source down" alert. Items are deduplicated by norm across sources, against
-the keys seen in earlier runs and against the issues already opened. Only what the classifier
-does not rule out (or could not read) reaches an action. A dry run acts on nothing and keeps no
+the keys seen in earlier runs and against the issues already opened. A resolution or circular
+about to be classified is read from its PDF first and filtered again; a PDF that cannot be read
+leaves the item as it was. Only what the classifier does not rule out (or could not read)
+reaches an action. A dry run acts on nothing and keeps no
 state; a backtest is a dry run with an end date.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 from sobreplano.domain.errors import ClassificationError, WatchActionError, WatchSourceError
-from sobreplano.domain.ports import Classifier, WageFinder, WatchActions, WatchSource
+from sobreplano.domain.ports import (
+    Classifier,
+    DocumentReader,
+    WageFinder,
+    WatchActions,
+    WatchSource,
+)
 from sobreplano.domain.regulations import MinimumWage
 from sobreplano.domain.watch import (
+    READ_KINDS,
     Candidate,
     ChangeKind,
     CorpusEntry,
@@ -63,6 +72,9 @@ class WatchReport:
     sources: list[SourceReport] = field(default_factory=list[SourceReport])
     collected: int = 0
     noise: int = 0
+    noise_in_pdf: int = 0  # of noise: told apart only by the text of the PDF
+    pdfs_read: int = 0
+    pdf_failures: list[str] = field(default_factory=list[str])  # "key: error"
     already_seen: int = 0
     classified: int = 0
     deferred: int = 0
@@ -85,6 +97,8 @@ class WatchReport:
             "counts": {
                 "collected": self.collected,
                 "noise": self.noise,
+                "noise_in_pdf": self.noise_in_pdf,
+                "pdfs_read": self.pdfs_read,
                 "already_seen": self.already_seen,
                 "classified": self.classified,
                 "deferred": self.deferred,
@@ -102,6 +116,7 @@ class WatchReport:
                 }
                 for s in self.sources
             ],
+            "pdf_failures": self.pdf_failures,
             "candidates": [
                 {
                     "key": c.key,
@@ -157,6 +172,7 @@ class RegulationWatch:
         actions: WatchActions,
         wage_finder: WageFinder | None = None,
         wages: Sequence[MinimumWage] = (),
+        reader: DocumentReader | None = None,
     ) -> None:
         self._sources = list(sources)
         self._classifier = classifier
@@ -164,6 +180,7 @@ class RegulationWatch:
         self._actions = actions
         self._wage_finder = wage_finder
         self._wages = {wage.year: wage for wage in wages}
+        self._reader = reader
 
     def run(self, run: WatchRun, state: RunState) -> WatchReport:
         """One run. Mutates state unless run.dry_run (the caller saves it).
@@ -197,6 +214,13 @@ class RegulationWatch:
                 continue
             if report.classified >= run.max_classified:
                 report.deferred += 1  # not marked seen: the next run gets it
+                continue
+            item, noise = self._read(item, key, report)
+            if noise:
+                report.noise += 1
+                report.noise_in_pdf += 1
+                if not run.dry_run:
+                    state.seen.setdefault(key, run.today)  # so its PDF is not fetched again
                 continue
             candidate = self._classify(item, key, tuple(sources), report)
             if not run.dry_run:
@@ -318,6 +342,26 @@ class RegulationWatch:
             return "PR"
         report.candidates.append(_wage_candidate(finding, row))
         return "issue"
+
+    def _read(self, item: WatchItem, key: str, report: WatchReport) -> tuple[WatchItem, bool]:
+        """The item with its PDF's text as the excerpt, and whether that text makes it noise.
+
+        Only resolutions and circulars are read: their list summary is an epígrafe that often
+        hides whom the act is for. A PDF that cannot be read keeps the item as it was and is
+        reported, so a failed read never loses a norm.
+        """
+        if self._reader is None or item.kind not in READ_KINDS:
+            return item, False
+        try:
+            document = self._reader.read(item)
+        except WatchSourceError as error:
+            report.pdf_failures.append(f"{key}: {error}")
+            return item, False
+        if document is None:
+            return item, False
+        report.pdfs_read += 1
+        read = replace(item, excerpt=document.excerpt())
+        return read, is_noise(read, document.text)
 
     def _classify(
         self, item: WatchItem, key: str, sources: tuple[str, ...], report: WatchReport

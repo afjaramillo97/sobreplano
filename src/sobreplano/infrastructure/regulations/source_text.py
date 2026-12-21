@@ -7,7 +7,7 @@ from enum import StrEnum
 
 from bs4 import BeautifulSoup
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf.errors import PyPdfError
 
 from sobreplano.domain.errors import SourceCheckError
 
@@ -31,11 +31,7 @@ def source_text(content: bytes, source_format: SourceFormat) -> str | None:
     """
     match source_format:
         case SourceFormat.PDF:
-            try:
-                reader = PdfReader(io.BytesIO(content))
-                return "\n".join(page.extract_text() or "" for page in reader.pages)
-            except PdfReadError as error:
-                raise SourceCheckError(f"unreadable PDF: {error}") from error
+            return "\n".join(pdf_pages(content))
         case SourceFormat.HTML:
             # funcionpublica.gov.co declares ISO-8859-1 and serves UTF-8: bytes that decode
             # as UTF-8 are taken as such, anything else is left to BeautifulSoup's detection.
@@ -49,6 +45,21 @@ def source_text(content: bytes, source_format: SourceFormat) -> str | None:
             return soup.get_text(" ")
         case SourceFormat.DOC:
             return None
+
+
+def pdf_pages(content: bytes, max_pages: int | None = None) -> list[str]:
+    """The text of each page of a PDF, the first max_pages only if given.
+
+    Raises:
+        SourceCheckError: if the PDF cannot be read.
+    """
+    try:
+        pages = PdfReader(io.BytesIO(content)).pages
+        count = len(pages) if max_pages is None else min(max_pages, len(pages))
+        return [pages[index].extract_text() or "" for index in range(count)]
+    except (PyPdfError, ValueError, KeyError, IndexError) as error:
+        # pypdf raises more than its own errors on a damaged file.
+        raise SourceCheckError(f"unreadable PDF: {error}") from error
 
 
 def source_sha256(content: bytes, text: str | None) -> str:

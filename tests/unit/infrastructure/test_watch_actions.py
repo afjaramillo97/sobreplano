@@ -325,3 +325,29 @@ def test_a_decree_found_by_tavily_counts_even_without_its_date() -> None:
     [finding] = finder.find(2026, [transitory], REQUEST)
     assert finding.decree == "Decreto 0159 de 2026"
     assert finding.key == "decreto-159-2026"
+
+
+def test_a_decree_that_only_mentions_the_wage_is_not_a_finding() -> None:
+    transport = WatchItem(
+        source="croma",
+        external_id="2614",
+        kind=ItemKind.DECREE,
+        title="Decreto 1601 de 2026",
+        url="https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=2",
+        number="1601",
+        issued_on=date(2026, 12, 29),
+        excerpt="Fija el auxilio de transporte de quienes devengan hasta dos salario minimo",
+    )
+
+    class TransportFetcher(WageFetcher):
+        def fetch(self, url: str) -> FetchedPage:
+            html = "<p>Fijar el auxilio de transporte en la suma de ($200.000).</p>"
+            return FetchedPage(url=url, status=200, html=html, fetched_at=datetime.now(UTC))
+
+        def fetch_file(self, url: str) -> FetchedFile:
+            return FetchedFile(url, 200, b"%PDF-1.7 fake", "application/pdf", datetime.now(UTC))
+
+    finder = SidnWageFinder(
+        TransportFetcher(), None, pdf_text=lambda content: "Fijar el auxilio de transporte."
+    )
+    assert finder.find(2027, [transport], REQUEST) == []

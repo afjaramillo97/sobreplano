@@ -10,6 +10,7 @@ from sobreplano.domain.watch import (
     ItemKind,
     WatchItem,
     WatchMode,
+    decree_section,
     excerpt,
     first_monday,
     is_noise,
@@ -443,6 +444,8 @@ DECRETO_2292_2023 = (
     "TRESCIENTOS MIL PESOS ($ 1.300.000.00). ARTÍCULO 2. Vigencia y derogatoria ."
 )
 DECRETOS_2613_Y_2614_2022 = (
+    "DECRETO NÚMERO 2613 DE 2022 (diciembre 28) por el cual se fija el salario mínimo mensual "
+    "legal. "
     "acuerdan fijar como porcentaje del salario mínimo y el auxilio de transporte que regirán a "
     "partir del 1º de enero de 2023, los siguientes porcentajes: - SALARIO MÍNIMO: Un millón "
     "ciento sesenta mil pesos ($1.160.000) \u2013 16% - AUXILIO DE TRANSPORTE: Ciento cuarenta mil "
@@ -456,6 +459,13 @@ DECRETOS_2613_Y_2614_2022 = (
     "públicos y los trabajadores particulares que devengan hasta dos (2) veces el salario "
     "mínimo legal mensual vigente, en la suma de ciento cuarenta mil seiscientos seis pesos "
     "($140.606), que se pagará por los empleadores en todos los lugares del país."
+)
+# Cancillería's normograma writes the day with a dot, "(1º.)", and the amount with ".00".
+CANCILLERIA_2613_2022 = (
+    "ARTÍCULO 1o. SALARIO MÍNIMO LEGAL MENSUAL VIGENTE PARA EL AÑO 2023. <Decreto derogado por "
+    "el artículo 2 del Decreto 2292 de 2023> Fijar a partir del primero (1º.) de enero de 2023 "
+    "como Salario Mínimo Legal Mensual, la suma de UN MILLÓN CIENTO SESENTA MIL PESOS "
+    "($1.160.000.00). Notas del Editor ARTÍCULO 2o. VIGENCIA Y DEROGATORIA."
 )
 FUNCION_PUBLICA_2613_SUMMARY = (
     "Fija a partir del primero (1 º) de enero de 2023 como Salario Mínimo Legal Mensual, la "
@@ -471,6 +481,7 @@ FUNCION_PUBLICA_2613_SUMMARY = (
         (DECRETO_2292_2023, 2024, 1_300_000),
         (DECRETOS_2613_Y_2614_2022, 2023, 1_160_000),
         (FUNCION_PUBLICA_2613_SUMMARY, 2023, 1_160_000),
+        (CANCILLERIA_2613_2022, 2023, 1_160_000),
     ],
 )
 def test_read_minimum_wage(text: str, year: int, amount: int) -> None:
@@ -512,3 +523,18 @@ def test_excerpt_joins_and_cuts() -> None:
 )
 def test_wage_decree_numbers(text: str, expected: list[tuple[str, int]]) -> None:
     assert wage_decree_numbers(text, 2026) == expected
+
+
+def test_each_decree_of_a_diario_oficial_page_is_read_alone() -> None:
+    wage = decree_section(DECRETOS_2613_Y_2614_2022, "2613", 2022)
+    transport = decree_section(DECRETOS_2613_Y_2614_2022, "2614", 2022)
+    assert read_minimum_wage(wage, 2023) == 1_160_000
+    assert transport.startswith("DECRETO NUMERO 2614 DE 2022")
+    assert read_minimum_wage(transport, 2023) is None  # it only mentions the wage
+
+
+def test_a_decree_section_needs_the_heading_in_capitals() -> None:
+    # A mention in the text ("el Decreto 1572 de 2024") is not a heading.
+    assert decree_section(DECRETO_1469_2025, "1572", 2024) == decree_section(
+        DECRETO_1469_2025, "9999", 2025
+    )

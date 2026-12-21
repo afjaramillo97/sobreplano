@@ -34,7 +34,8 @@ def test_the_evals_corpus_adds_the_injected_ficha_to_the_real_one() -> None:
     injected = next(d for d in documents if d.document.slug == "eval-ficha-subsidio-sobre-plano")
     # It would never pass the ingestion: that is the point of case R7.
     assert validate_passage(injected.passages[0].text) is None
-    assert {w.year for w in wages} == {2024, 2025, 2026}
+    # The real wages travel with it; the watch adds a year by PR (SPEC 15c).
+    assert {2024, 2025, 2026} <= {w.year for w in wages}
 
 
 def test_the_fichas_context_has_every_ficha_and_no_norm() -> None:

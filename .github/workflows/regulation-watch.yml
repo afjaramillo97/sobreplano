@@ -91,11 +91,11 @@ jobs:
           UNTIL: ${{ inputs.until }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          uv run --no-sync python -m sobreplano.interface.cli.watch_regulations \
-            --mode "$MODE" --state state/state.json --report watch-report.json \
-            ${SINCE:+--since "$SINCE"} ${UNTIL:+--until "$UNTIL"} \
-            ${UNTIL:+--max-classified 400} \
-            $([ "$DRY_RUN" = "true" ] && echo --dry-run)
+          args=(--mode "$MODE" --state state/state.json --report watch-report.json)
+          [ -n "$SINCE" ] && args+=(--since "$SINCE")
+          [ -n "$UNTIL" ] && args+=(--until "$UNTIL" --max-classified 400)
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          uv run --no-sync python -m sobreplano.interface.cli.watch_regulations "${args[@]}"
       - name: commit the state
         if: inputs.dry_run != true && inputs.until == ''
         run: |

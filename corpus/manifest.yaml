@@ -26,6 +26,10 @@ minimum_wages:
     # transitory Decreto 0159 de 2026 (same amount), suspension revoked in July 2026.
     decree: Decreto 1469 de 2025
     source_url: https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=191925
+  - year: 2023
+    amount_cop: 1160000
+    decree: Decreto 2613 de 2022
+    source_url: https://sidn.ramajudicial.gov.co/SIDN/NORMATIVA/TEXTOS_COMPLETOS/5_DECRETOS/DECRETOS%202022/Decreto%202613%20de%202022.pdf
 
 # Caja subsidy for new housing by household income (SPEC 15b): ranges are (min, max] in SMMLV,
 # the subsidy is a cap, and no row covers more than 4 SMMLV. The 90 % share of the price is

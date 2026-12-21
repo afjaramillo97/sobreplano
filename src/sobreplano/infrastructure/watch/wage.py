@@ -21,6 +21,7 @@ from sobreplano.domain.watch import (
     WageFinding,
     WatchItem,
     WatchRequest,
+    decree_section,
     read_minimum_wage,
     wage_decree_numbers,
 )
@@ -80,23 +81,30 @@ class SidnWageFinder:
             for result in self._tavily.search(query, request.since, request.until):
                 for found in wage_decree_numbers(f"{result.title} {result.content}", year):
                     numbers.setdefault(found, None)
-        return [
-            self._read(year, number, decree_year)
-            for number, decree_year in list(numbers)[:MAX_DECREES]
-        ]
+        findings = [self._read(year, n, y) for n, y in list(numbers)[:MAX_DECREES]]
+        return [finding for finding in findings if finding is not None]
 
-    def _read(self, year: int, number: str, decree_year: int) -> WageFinding:
+    def _read(self, year: int, number: str, decree_year: int) -> WageFinding | None:
+        """Both readings of one decree, or None when its own text fixes no wage (a decree that
+        only mentions it, such as the transport allowance printed on the same page)."""
         official_url, official_text, problem = self._sidn(number, decree_year)
         check_url = f"{CANCILLERIA_DOCS}/decreto_{number.zfill(4)}_{decree_year}.htm"
         check_text = self._html(check_url)
         if check_text is None:
             problem = problem or "Cancillería no tiene el decreto"
+        amount = check_amount = None
+        if official_text:
+            amount = read_minimum_wage(decree_section(official_text, number, decree_year), year)
+        if check_text:
+            check_amount = read_minimum_wage(decree_section(check_text, number, decree_year), year)
+        if amount is None and check_amount is None and official_text and check_text:
+            return None
         return WageFinding(
             year=year,
             number=number,
             decree_year=decree_year,
-            amount=read_minimum_wage(official_text, year) if official_text else None,
-            check_amount=read_minimum_wage(check_text, year) if check_text else None,
+            amount=amount,
+            check_amount=check_amount,
             official_url=official_url,
             check_url=check_url if check_text is not None else None,
             problem=problem,

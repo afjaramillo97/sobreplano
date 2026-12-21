@@ -303,6 +303,11 @@ _WAGE_CLAUSE = re.compile(
     r"\$\s?(?P<amount>\d{1,3}(?:\.\d{3})+)(?:[.,](?:00|oo))?\b"
 )
 _SALARY = re.compile(r"\bsalario minimo (legal )?mensual\b")
+# "primero (1º.) de enero", "1o." and "D. C.": dots that are not the end of a sentence.
+_ABBREVIATION_DOT = re.compile(r"(\d\s*o)\.|\b([a-z])\.(?=\s?[a-z]\.)")
+_DECREE_HEADING = re.compile(
+    r"\bdecreto\s+(?:numero\s+|no\.?\s*)?(\d{1,4})\s+de\s+(\d{4})\b", re.IGNORECASE
+)
 _TRANSPORT = re.compile(r"\bauxilio de transporte\b")
 
 
@@ -310,17 +315,41 @@ def read_minimum_wage(text: str, year: int) -> int | None:
     """The monthly minimum wage in pesos that a decree's text fixes for year.
 
     Reads only clauses that fix ("fijar", "fíjese", "fija") the "salario mínimo legal mensual"
-    of that year "en la suma de $…", not the transport allowance. None when no clause matches,
-    or when the matching clauses give more than one amount: the watch never guesses.
+    of that year "en la suma de $…", not the transport allowance. Dots of ordinals such as
+    "(1º.)" do not end a clause. None when no clause matches, or when the matching clauses give
+    more than one amount: the watch never guesses.
     """
+    plain = _ABBREVIATION_DOT.sub(lambda m: m.group(1) or m.group(2), _plain(text))
     amounts = {
         int(match["amount"].replace(".", ""))
-        for match in _WAGE_CLAUSE.finditer(_plain(text))
+        for match in _WAGE_CLAUSE.finditer(plain)
         if str(year) in match["clause"]
         and _SALARY.search(match["clause"])
         and not _TRANSPORT.search(match["clause"])
     }
     return amounts.pop() if len(amounts) == 1 else None
+
+
+def decree_section(text: str, number: str, decree_year: int) -> str:
+    """The part of a text that belongs to one decree, from its heading to the next decree's.
+
+    A Diario Oficial page holds several decrees (2613 and 2614 de 2022 share one); their
+    headings are in capitals ("DECRETO NÚMERO 2614 DE 2022"), unlike mentions in the text.
+    Returned without accents; when the decree's heading is not there, the whole text.
+    """
+    bare = _strip_accents(text)
+    wanted = number.lstrip("0") or "0"
+    headings = [m for m in _DECREE_HEADING.finditer(bare) if m.group(0).isupper()]
+    for index, match in enumerate(headings):
+        if (match[1].lstrip("0") or "0") == wanted and int(match[2]) == decree_year:
+            end = headings[index + 1].start() if index + 1 < len(headings) else len(bare)
+            return bare[match.start() : end]
+    return bare
+
+
+def _strip_accents(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
 def excerpt(parts: Iterable[str | None], max_chars: int = MAX_EXCERPT_CHARS) -> str:

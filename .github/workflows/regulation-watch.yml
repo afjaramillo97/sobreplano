@@ -27,6 +27,10 @@ on:
         description: "Last day, YYYY-MM-DD (optional; a backtest is always a dry run)"
         required: false
         default: ""
+      today:
+        description: "Replay as of this day, YYYY-MM-DD (optional): reads up to it and acts, keeps no state"
+        required: false
+        default: ""
       dry_run:
         description: "Open nothing and keep no state"
         required: false
@@ -89,15 +93,17 @@ jobs:
           MODE: ${{ steps.mode.outputs.mode }}
           SINCE: ${{ inputs.since }}
           UNTIL: ${{ inputs.until }}
+          TODAY: ${{ inputs.today }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           args=(--mode "$MODE" --state state/state.json --report watch-report.json)
           [ -n "$SINCE" ] && args+=(--since "$SINCE")
           [ -n "$UNTIL" ] && args+=(--until "$UNTIL" --max-classified 400)
+          [ -n "$TODAY" ] && args+=(--today "$TODAY")
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           uv run --no-sync python -m sobreplano.interface.cli.watch_regulations "${args[@]}"
       - name: commit the state
-        if: inputs.dry_run != true && inputs.until == ''
+        if: inputs.dry_run != true && inputs.until == '' && inputs.today == ''
         run: |
           cd state
           [ -f state.json ] || exit 0

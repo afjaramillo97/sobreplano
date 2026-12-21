@@ -3,8 +3,10 @@
 --mode weekly reads every source (and, on the first Monday of the month, Croma's amendments
 too); --mode daily looks only for the minimum wage decree and the cajas, from 15 December to 20
 January; --mode monthly compares amendments. --dry-run opens nothing and keeps no state;
---since and --until make it a backtest. The report is JSON (--report) and Markdown in the job
-summary. Nothing here touches the database. See docs/regulations.md.
+--since and --until make it a backtest. --today replays a run as of a past day: it reads up to
+that day and acts, but keeps no state (the wage PR test of SPEC 15c). The report is JSON
+(--report) and Markdown in the job summary. Nothing here touches the database. See
+docs/regulations.md.
 """
 
 import argparse
@@ -12,6 +14,7 @@ import json
 import logging
 import os
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -100,6 +103,29 @@ def wage_already_known(corpus: LoadedCorpus, proposed: int | None, today: date) 
     )
 
 
+@dataclass(frozen=True)
+class RunPlan:
+    """How a run treats its dates: up to which day it reads, whether it acts, whether it keeps
+    its state."""
+
+    until: date | None
+    dry_run: bool
+    keeps_state: bool
+
+
+def run_plan(today: date | None, until: date | None, dry_run: bool) -> RunPlan:
+    """The plan of a run from its flags.
+
+    --until alone is a backtest: a dry run. --today is a replay as of that day: it reads up to
+    it (or to --until), acts unless --dry-run, and never keeps its state, which would make the
+    next scheduled run read years back.
+    """
+    if today is not None:
+        return RunPlan(until=until or today, dry_run=dry_run, keeps_state=False)
+    dry = dry_run or until is not None
+    return RunPlan(until=until, dry_run=dry, keeps_state=not dry)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point: 0 when the run ends (failed sources are in the report), 2 on bad
     configuration."""
@@ -108,7 +134,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="open nothing, keep no state")
     parser.add_argument("--since", type=date.fromisoformat, help="first day (backtest)")
     parser.add_argument("--until", type=date.fromisoformat, help="last day (backtest)")
-    parser.add_argument("--today", type=date.fromisoformat, help="pretend today is this day")
+    parser.add_argument(
+        "--today",
+        type=date.fromisoformat,
+        help="replay as of this day: read up to it and act, keep no state",
+    )
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
     parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
     parser.add_argument("--report", type=Path, help="write the JSON report here")
@@ -120,7 +150,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-    dry_run = bool(args.dry_run or args.until)
+    plan = run_plan(args.today, args.until, bool(args.dry_run))
+    dry_run = plan.dry_run
 
     today: date = args.today or datetime.now(BOGOTA).date()
     try:
@@ -141,7 +172,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"skipped: the {wage_year(today)} minimum wage is already known")
         return 0
 
-    backtest = args.until is not None
+    # A backtest or a replay: fixed pages and --check have no past.
+    backtest = plan.until is not None
     try:
         actions: WatchActions = (
             DryRunActions()
@@ -172,7 +204,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             today,
             dry_run=dry_run,
             since=args.since,
-            until=args.until,
+            until=plan.until,
             max_classified=args.max_classified,
         )
         try:
@@ -181,7 +213,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             # Without the list of issues a run could repeat them: fail, and GitHub mails it.
             print(f"cannot read the issues: {error}")
             return 1
-    if not dry_run:
+    if plan.keeps_state:
         store.save(state)
     _write(report, args.report)
     return 0

@@ -15,7 +15,15 @@ from typing import Any, Self
 import httpx
 
 from sobreplano.domain.errors import WatchActionError
-from sobreplano.domain.watch import NORM_KINDS, Candidate, ChangeKind, ItemKind, WageFinding
+from sobreplano.domain.watch import (
+    NEW_DOCUMENT,
+    NORM_KINDS,
+    Candidate,
+    ChangeKind,
+    Classification,
+    ItemKind,
+    WageFinding,
+)
 from sobreplano.infrastructure.watch.manifest_edit import add_wage_row
 
 API = "https://api.github.com"
@@ -251,7 +259,7 @@ def issue_body(candidate: Candidate, model: str) -> str:
             "",
             f"**Lectura** (`{model}`, puede equivocarse): {_safe(reading.summary)}",
             "",
-            f"**Qué hacer:** {_STEPS[reading.change]}",
+            f"**Qué hacer:** {steps(reading)}",
         ]
     else:
         lines += [
@@ -261,6 +269,15 @@ def issue_body(candidate: Candidate, model: str) -> str:
         ]
     lines += ["", f"<!-- watch-key: {candidate.key} -->", ""]
     return "\n".join(lines)
+
+
+def steps(reading: Classification) -> str:
+    """What to do with the issue. An amendment or a repeal of a norm the corpus does not have
+    (affects only "new") has no corpus version to write: it is read like a new norm."""
+    change = reading.change
+    if change in (ChangeKind.AMENDMENT, ChangeKind.REPEAL) and reading.affects == (NEW_DOCUMENT,):
+        change = ChangeKind.NEW_NORM
+    return _STEPS[change]
 
 
 def wage_body(finding: WageFinding) -> str:

@@ -282,6 +282,9 @@ Raised in the backtest of SPEC 15c (2026-12-20).
   bar. If closing them becomes a chore, options:
   - add "corrige un error formal" to `is_noise` after reading a sample of the PDFs;
   - or let the classifier read the first page of the PDF of an `unsure` resolution.
+- **Done on 2026-12-21** (issues #73 and #74): every resolution and circular about to be
+  classified is read from its PDF (first page and operative part) before the model sees it. See
+  `docs/regulations.md`. The first option is still open.
 
 ## Corpus watch: sources that could replace a fallback
 

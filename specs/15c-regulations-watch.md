@@ -196,6 +196,14 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 | El token del bot vence o se filtra | Creado sin vencimiento (enmienda del 20 dic) y con alcance mínimo; se rota a mano según `docs/deploy.md`; un job que falla por el token avisa |
 | Se ingiere algo no revisado | Ingesta solo desde `main`, con la corrida en seco visible y la aprobación del environment |
 
+## Enmiendas
+
+Las enmiendas anteriores al 21 de diciembre están escritas en el texto, donde aplican.
+
+| Fecha | Ajuste |
+| --- | --- |
+| 2026-12-21 | La vigilancia abrió dos issues falsos, #73 y #74, porque el clasificador solo veía el epígrafe de la lista de MinVivienda. El #73 era la Circular 0015 de 2026, de la convocatoria del sismo. El #74 era la Resolución 1048 de 2026, de un solo hogar. Ahora, antes de clasificar una resolución o circular, la corrida descarga su PDF con las reglas de la ingesta y toma la primera página y la parte resolutiva, desde «RESUELVE». Ese texto es el excerpt, con el mismo límite de 2.000 caracteres, y vuelve a pasar `is_noise`. `is_noise` suma dos patrones para actos que identifican a una persona («identificada con cédula… nro.») o a un hogar («el hogar con ID»), así sus datos no llegan al modelo. Un PDF que no se lee deja el resumen y queda en el reporte. Una enmienda o derogatoria cuyo único documento afectado es `new` lleva en el issue los pasos de una norma nueva. Set de 62 casos: recall 100 %, precisión 95,2 %, 1,6 issues falsos por cada 100 y el mismo prompt (`938c4f0dd886`). Backtest del 1 dic 2025 al 31 ago 2026: los cuatro esperados y 34 candidatos, antes 51. |
+
 ## Fuentes
 
 Consultadas el 20 de diciembre de 2026.

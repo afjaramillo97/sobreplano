@@ -334,12 +334,26 @@ and a dry run.
 3. **Deduplicate by norm.** Every source gives the same key to the same norm ("decreto-159-2026",
    `watch_key`). A key seen in an earlier run, or in an issue or PR with the label
    `corpus-watch`, is skipped.
-4. **Classify** with `openai:gpt-6-luna`.
+4. **Read the PDF** of each resolution or circular about to be classified (added 2026-12-21,
+   issues #73 and #74). The list's summary is the epígrafe, which does not say whom the act is
+   for.
+   - It is fetched by the ingestion's fetcher: SobreplanoBot, `robots.txt`, 2 s between requests
+     and the same timeout.
+   - The run takes the first page and, if there is one, the operative part from «RESUELVE», up to
+     3,000 characters each.
+   - The excerpt becomes the first page, or half of it and half of the operative part, within
+     the same 2,000 characters.
+   - `is_noise` runs again over all that text. It also drops an act that names a person
+     ("identificada con cédula de ciudadanía nro.") or a household ("el hogar con ID"), so their
+     data never reach the model.
+   - A PDF that cannot be read (network, `robots.txt`, not a PDF, a scan without text) leaves the
+     item with the list's summary. It is listed in the report as "PDF sin leer".
+5. **Classify** with `openai:gpt-6-luna`.
    - The model reads only the title, kind, number, date, entity and an excerpt of at most 2,000
      characters, plus the corpus index.
    - It answers a closed schema (`relevant`, `affects`, `change`, `summary`, `confidence`).
    - `unsure` counts as relevant, and an item the model could not read still goes on.
-5. **Act.** One issue per candidate (below). The wage decree has its own check (below).
+6. **Act.** One issue per candidate (below). The wage decree has its own check (below).
 
 ### Answering a `corpus-watch` issue
 
@@ -350,7 +364,9 @@ The issue has the official link, the date, the sources that found the item, the 
 - **Not for the corpus** (most of them): close the issue with a line saying why.
 - **A new norm, call or closing:** follow [Adding a document](#adding-a-document), or add it to the
   ficha it belongs to.
-- **An amendment:** follow [A new version of an article](#a-new-version-of-an-article).
+- **An amendment:** follow [A new version of an article](#a-new-version-of-an-article). An
+  amendment or repeal whose only affected document is `new` (a norm the corpus does not have)
+  gets the steps of a new norm instead.
 - **A page that changed** (a caja, the FNA, the press room): compare the diff with the ficha that
   cites the page, and update the ficha and its consultation date.
 - **A source down:** check its HTML, its `robots.txt` or its API against [Watch
@@ -439,6 +455,15 @@ it from the SIDN and Cancillería and, if they agree, opens the PR with the row.
   - **The doubtful ones:** most are Fonvivienda resolutions such as "corrige un error formal en la
     Resolución …" or "modifica la Resolución …" whose epígrafe does not say what they touch. They
     stay candidates: in doubt, not noise (see `docs/backlog.md`).
+- **Backtest again, reading the PDFs (2026-12-21),** same range.
+  - **Volume:** 1,232 items, 989 of them noise (22 only by their PDF). 158 PDFs read and 6 not
+    read: 3 scans without text and 3 connection resets, which were classified from the summary.
+    212 classified (0.0559 USD); 34 candidates, 2.8 per 100 items (51 before).
+  - **The four expected:** all four are still there: the wage check (Decreto 1469 de 2025,
+    already in the manifest), the VIS cap draft, Circular 0005 de 2026 and Decreto 0159 de 2026.
+  - **Time:** 1 h 24 min on a laptop, most of it likely the PDFs (about 23 s each, with the 2 s
+    pause). A weekly run reads a handful. A backtest of months does not fit the workflow's 30
+    minutes: run it by hand.
 
 ## Stack checks
 

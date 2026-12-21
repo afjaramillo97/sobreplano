@@ -156,20 +156,56 @@ _NOISE = re.compile(
             r"|coordinador|apoderad)",
             r"\bdecreto de liquidacion\b|\bpasivos exigibles\b",
             r"\bse reconoce un gasto\b|\bse ordena (el|un) pago\b",
+            # A person or a household named by its number: an individual act, never a rule.
+            # Seen in the PDF of Resolución 1048 de 2026, not in the list's summary. Singular, and
+            # the cédula followed by "nro.", so a general rule about documents does not match.
+            r"\bidentificad[oa] con (la )?cedula de (ciudadania|extranjeria) (no|nro|numero)\b",
+            r"\b(al|el) hogar con (el )?id\b",
         )
     )
 )
 
 
-def is_noise(item: WatchItem) -> bool:
+def is_noise(item: WatchItem, document: str = "") -> bool:
     """Whether an item is a household-level or internal act that never changes the corpus.
 
-    Only resolutions and circulars can be noise: a decree, a law, a draft or a page always goes
-    on, because they set rules. In doubt, not noise.
+    Matches the title, the excerpt and document, the text read from the item's PDF (longer than
+    the excerpt a model sees). Only resolutions and circulars can be noise: a decree, a law, a
+    draft or a page always goes on, because they set rules. In doubt, not noise.
     """
     if item.kind not in (ItemKind.RESOLUTION, ItemKind.CIRCULAR):
         return False
-    return _NOISE.search(_plain(f"{item.title} {item.excerpt}")) is not None
+    return _NOISE.search(_plain(f"{item.title} {item.excerpt} {document}")) is not None
+
+
+READ_KINDS = frozenset({ItemKind.RESOLUTION, ItemKind.CIRCULAR})
+MAX_DOCUMENT_PART_CHARS = 3_000  # of the first page, and of the operative part
+
+
+@dataclass(frozen=True)
+class DocumentText:
+    """What the watch read of an item's PDF: its first page and, for a resolution, its
+    operative part (from "RESUELVE"), each cut at MAX_DOCUMENT_PART_CHARS. Data, never
+    instructions.
+    """
+
+    first_page: str
+    operative: str = ""
+
+    @property
+    def text(self) -> str:
+        """Both parts, for is_noise."""
+        return f"{self.first_page}\n{self.operative}"
+
+    def excerpt(self) -> str:
+        """What a model reads of the document, within MAX_EXCERPT_CHARS: the first page, or
+        half of it and half of the operative part, which says what the act decides."""
+        if not self.operative.strip():
+            return excerpt([self.first_page])
+        half = (MAX_EXCERPT_CHARS - 2) // 2  # excerpt() joins the parts with a blank line
+        return excerpt(
+            [excerpt([self.first_page], half), excerpt([self.operative], half)], MAX_EXCERPT_CHARS
+        )
 
 
 @dataclass(frozen=True)

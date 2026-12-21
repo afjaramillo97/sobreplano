@@ -41,9 +41,12 @@ class RunState:
 
     def since(self, name: str, today: date) -> date:
         """The first day a source should read: the day after its last good run, else a week
-        back."""
+        back. Never after today: a second run on the same day reads today again (Tavily refuses
+        a start date in the future)."""
         last = self.source(name).last_success
-        return last + timedelta(days=1) if last is not None else today - DEFAULT_LOOKBACK
+        if last is None:
+            return today - DEFAULT_LOOKBACK
+        return min(last + timedelta(days=1), today)
 
     def prune(self, today: date) -> None:
         """Forget keys first seen more than SEEN_RETENTION ago."""

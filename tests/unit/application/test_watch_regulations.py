@@ -228,6 +228,15 @@ def test_since_is_the_day_after_the_last_good_run() -> None:
     assert source.requests[1].known == {"k": "v"}
 
 
+def test_a_second_run_on_the_same_day_does_not_ask_for_tomorrow() -> None:
+    source = FakeSource("tavily")
+    watch, _, _ = _watch([source])
+    state = RunState()
+    watch.run(WatchRun(WEEKLY, TODAY), state)
+    watch.run(WatchRun(WEEKLY, TODAY), state)
+    assert source.requests[1].since == TODAY
+
+
 def test_a_dry_run_acts_on_nothing_and_keeps_no_state() -> None:
     watch, _, actions = _watch(
         [FakeSource("minvivienda", [_decree("0006")]), FakeSource("x", error="boom")]

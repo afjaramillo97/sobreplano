@@ -10,7 +10,7 @@
  },
  "sources": {
   "check": {
-   "empty_runs": 1,
+   "empty_runs": 2,
    "ever_had_items": false,
    "failures": 0,
    "known": {
@@ -34,7 +34,7 @@
    "last_success": "2026-12-21"
   },
   "croma": {
-   "empty_runs": 1,
+   "empty_runs": 2,
    "ever_had_items": false,
    "failures": 0,
    "known": {},
@@ -42,7 +42,7 @@
    "last_success": "2026-12-21"
   },
   "minvivienda": {
-   "empty_runs": 0,
+   "empty_runs": 1,
    "ever_had_items": true,
    "failures": 0,
    "known": {},
@@ -50,7 +50,7 @@
    "last_success": "2026-12-21"
   },
   "minvivienda-consultas": {
-   "empty_runs": 1,
+   "empty_runs": 2,
    "ever_had_items": false,
    "failures": 0,
    "known": {},
@@ -58,7 +58,7 @@
    "last_success": "2026-12-21"
   },
   "page:comfenalco-subsidio-vivienda": {
-   "empty_runs": 1,
+   "empty_runs": 2,
    "ever_had_items": false,
    "failures": 0,
    "known": {
@@ -69,7 +69,7 @@
    "last_success": "2026-12-21"
   },
   "page:fna-credito-hipotecario": {
-   "empty_runs": 1,
+   "empty_runs": 2,
    "ever_had_items": false,
    "failures": 0,
    "known": {
@@ -80,7 +80,7 @@
    "last_success": "2026-12-21"
   },
   "page:minvivienda-prensa": {
-   "empty_runs": 1,
+   "empty_runs": 2,
    "ever_had_items": false,
    "failures": 0,
    "known": {
@@ -93,17 +93,17 @@
   "salario": {
    "empty_runs": 1,
    "ever_had_items": false,
-   "failures": 0,
+   "failures": 1,
    "known": {},
-   "last_error": null,
+   "last_error": "tavily: HTTP 400",
    "last_success": "2026-12-21"
   },
   "tavily": {
    "empty_runs": 0,
    "ever_had_items": true,
-   "failures": 0,
+   "failures": 1,
    "known": {},
-   "last_error": null,
+   "last_error": "tavily: HTTP 400",
    "last_success": "2026-12-21"
   }
  },

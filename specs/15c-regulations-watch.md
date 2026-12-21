@@ -160,16 +160,16 @@ Un commit por paso, en inglés.
 
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6), y se marca aquí.
 
-- [ ] Las verificaciones del paso 1 están en `docs/regulations.md`, incluida la decisión sobre el decreto del salario de 2026.
-- [ ] Tests unitarios y de integración, ruff, pyright y lint-imports en verde.
-- [ ] El clasificador logra recall 100 % sobre los relevantes del set etiquetado, con la precisión reportada y el ruido dentro de la meta.
-- [ ] El backtest del 1 de diciembre de 2025 al 28 de febrero de 2026 propone los cuatro elementos esperados.
-- [ ] Una corrida manual semanal en GitHub termina en verde, escribe el estado y no repite issues al correr dos veces.
-- [ ] Un PR de prueba del salario (con un decreto pasado y `--since`) se abre con el token y dispara el CI.
-- [ ] Un cambio de prueba en `corpus/` fusionado en `main` corre la ingesta en seco en la Lambda, espera la aprobación y aplica.
-- [ ] `/normas/` carga en producción con la fecha de la última revisión, y el pie de página la enlaza. _(Revisado en Chrome.)_
-- [ ] El asesor muestra como enlace el decreto del salario mínimo.
-- [ ] `ci.yml`, `web.yml`, `deploy-api.yml`, `deploy-web.yml`, `regulation-watch.yml` y `regulations-ingest.yml` en verde.
+- [x] Las verificaciones del paso 1 están en `docs/regulations.md`, incluida la decisión sobre el decreto del salario de 2026. _(Rige el Decreto 1469 de 2025: la sentencia del 9 jul 2026 levantó la suspensión; `minimum_wages` no cambia.)_
+- [x] Tests unitarios y de integración, ruff, pyright y lint-imports en verde. _(CI de #72, #75, #76, #80 y #82; 1.671 tests en local como el CI el 20 dic.)_
+- [x] El clasificador logra recall 100 % sobre los relevantes del set etiquetado, con la precisión reportada y el ruido dentro de la meta. _(Prompt `938c4f0dd886`: recall 100 %, precisión 95,2 %, 1,7 issues falsos por 100; `docs/evals.md`.)_
+- [x] El backtest del 1 de diciembre de 2025 al 28 de febrero de 2026 propone los cuatro elementos esperados. _(Ampliado al 31 ago 2026 por la enmienda del paso 5: 1469, tope VIS, Circular 0005 y 0159; 4,1 candidatos por 100.)_
+- [x] Una corrida manual semanal en GitHub termina en verde, escribe el estado y no repite issues al correr dos veces. _(21 dic: runs 50801138252 y 50805377239; issues #73 y #74 una sola vez; rama `regulation-watch` creada.)_
+- [x] Un PR de prueba del salario (con un decreto pasado y `--since`) se abre con el token y dispara el CI. _(#81, salario de 2023 con el Decreto 2613 de 2022, abierto por la repetición del 5 ene 2023 de #76; run 50816314579.)_
+- [x] Un cambio de prueba en `corpus/` fusionado en `main` corre la ingesta en seco en la Lambda, espera la aprobación y aplica. _(Merge de #81: run 50819522124, plan «+ minimum wage 2023», aprobado en `corpus`, aplicado y `deploy-web`.)_
+- [x] `/normas/` carga en producción con la fecha de la última revisión, y el pie de página la enlaza. _(Revisado en Chrome el 21 dic: «Fuentes revisadas por última vez el 21 dic 2026».)_
+- [x] El asesor muestra como enlace el decreto del salario mínimo. _(21 dic, en Chrome: «¿Cuál es el tope VIS en Medellín?» → «Decreto 1469 de 2025 (fuente)» enlaza a alcaldiabogota.gov.co.)_
+- [x] `ci.yml`, `web.yml`, `deploy-api.yml`, `deploy-web.yml`, `regulation-watch.yml` y `regulations-ingest.yml` en verde.
 
 ## Decisiones tomadas y descartadas
 

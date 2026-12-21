@@ -12,7 +12,9 @@ from sobreplano.domain.watch_state import RunState, SourceState
 from sobreplano.infrastructure.regulations.corpus_files import LoadedCorpus
 from sobreplano.infrastructure.watch.state_store import JsonWatchState
 from sobreplano.interface.cli.watch_regulations import (
+    RunPlan,
     run_modes,
+    run_plan,
     summary_markdown,
     wage_already_known,
 )
@@ -84,3 +86,21 @@ def test_summary_markdown_lists_sources_and_failures() -> None:
     assert "en seco" in markdown
     assert "| minvivienda | ok | 3 | 0 |" in markdown
     assert "falla: HTTP 503" in markdown
+
+
+@pytest.mark.parametrize(
+    ("today", "until", "dry_run", "expected"),
+    [
+        # A scheduled or manual run: acts and keeps its state.
+        (None, None, False, RunPlan(until=None, dry_run=False, keeps_state=True)),
+        (None, None, True, RunPlan(until=None, dry_run=True, keeps_state=False)),
+        # A backtest is always a dry run.
+        (None, date(2026, 8, 31), False, RunPlan(date(2026, 8, 31), True, False)),
+        # A replay reads up to its day and acts, but never keeps its state.
+        (date(2023, 1, 5), None, False, RunPlan(date(2023, 1, 5), False, False)),
+        (date(2023, 1, 5), date(2023, 1, 3), False, RunPlan(date(2023, 1, 3), False, False)),
+        (date(2023, 1, 5), None, True, RunPlan(date(2023, 1, 5), True, False)),
+    ],
+)
+def test_run_plan(today: date | None, until: date | None, dry_run: bool, expected: RunPlan) -> None:
+    assert run_plan(today, until, dry_run) == expected

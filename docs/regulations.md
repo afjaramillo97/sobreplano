@@ -404,6 +404,18 @@ uv run --env-file .env python -m sobreplano.interface.cli.watch_regulations --mo
   --since 2025-12-01 --until 2026-08-31 --max-classified 400 --state /tmp/watch/backtest.json
 ```
 
+A **replay** (`--today`, or the workflow's `today` input) runs as of a past day: it reads up to
+that day and acts for real (issues, the wage PR) but keeps no state, so the next scheduled run is
+not thrown years back. The wage PR test of the acceptance criteria uses it:
+
+```bash
+# Actions → regulation-watch → Run workflow: mode daily, since 2022-12-26, today 2023-01-05
+gh workflow run regulation-watch.yml -f mode=daily -f since=2022-12-26 -f today=2023-01-05
+```
+
+It looks for the decree of the 2023 wage (Decreto 2613 de 2022, missing from the manifest), reads
+it from the SIDN and Cancillería and, if they agree, opens the PR with the row.
+
 ### First runs (2026-12-20)
 
 - **Weekly dry run.**

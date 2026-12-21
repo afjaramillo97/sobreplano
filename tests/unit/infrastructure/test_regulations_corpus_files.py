@@ -97,7 +97,10 @@ def test_heading_slug() -> None:
 def test_the_repo_corpus_loads_and_has_no_amounts_in_pesos() -> None:
     corpus = load_corpus(REPO_CORPUS)
     assert len(corpus.documents) == 14
-    assert {w.year for w in corpus.wages} == {2024, 2025, 2026}
+    # The watch adds a year by PR (SPEC 15c): the years grow, without gaps.
+    years = sorted(w.year for w in corpus.wages)
+    assert {2024, 2025, 2026} <= set(years)
+    assert years == list(range(years[0], years[-1] + 1))
     fichas = [d for d in corpus.documents if d.source is None]
     assert len(fichas) == 6
     for ficha in fichas:

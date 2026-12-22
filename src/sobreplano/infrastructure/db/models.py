@@ -33,6 +33,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from sobreplano.domain.catalog import HousingClass, Municipality, SaleStatus
 from sobreplano.domain.consent import ConsentChannel, PurposeStatus, SubjectKind
+from sobreplano.domain.events import EventKind
 from sobreplano.domain.media import MediaKind
 from sobreplano.domain.pricing import ObservationSource
 from sobreplano.domain.regulations import DocumentKind, DocumentStatus
@@ -309,6 +310,21 @@ class RateLimitHitRow(Base):
     client_key: Mapped[str] = mapped_column(Text, primary_key=True)
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
     hits: Mapped[int] = mapped_column(Integer)
+
+
+class ProjectEventsDailyRow(Base):
+    """Row of `project_events_daily`: how many views or clicks a project had in a day (SPEC 16).
+
+    A total and nothing else: no IP, user agent, referrer nor identifier.
+    """
+
+    __tablename__ = "project_events_daily"
+    __table_args__ = (CheckConstraint("count > 0", name="count_positive"),)
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[EventKind] = mapped_column(_str_enum(EventKind, "event_kind"), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer)
 
 
 # https only, except the fictitious catalog's local file server (SPEC 14, step 9).

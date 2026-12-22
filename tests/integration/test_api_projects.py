@@ -130,6 +130,7 @@ def test_openapi_lists_every_route(client: TestClient) -> None:
         "/advisor/chat/stream",
         "/consents",
         "/developers",
+        "/events",
         "/health",
         "/minimum-wages",
         "/projects",

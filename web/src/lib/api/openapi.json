@@ -280,6 +280,41 @@
         "title": "DocumentStatus",
         "type": "string"
       },
+      "EventIn": {
+        "additionalProperties": false,
+        "description": "What was seen or clicked, and of which project.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/EventKind"
+          },
+          "project": {
+            "maxLength": 120,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "kind"
+        ],
+        "title": "EventIn",
+        "type": "object"
+      },
+      "EventKind": {
+        "description": "A view of a project's page, or a click on one of its links.",
+        "enum": [
+          "view",
+          "site",
+          "whatsapp",
+          "tour",
+          "video",
+          "plan",
+          "advisor_link"
+        ],
+        "title": "EventKind",
+        "type": "string"
+      },
       "FichaSourceOut": {
         "description": "A page a ficha cites, with the day it was read.",
         "properties": {
@@ -1600,6 +1635,41 @@
         "summary": "List Developers",
         "tags": [
           "developers"
+        ]
+      }
+    },
+    "/events": {
+      "post": {
+        "description": "Count one view or click of a project today (Bogotá); 404 when it does not exist.",
+        "operationId": "count_event_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Count Event",
+        "tags": [
+          "events"
         ]
       }
     },

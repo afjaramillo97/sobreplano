@@ -18,6 +18,7 @@ from sobreplano.domain.catalog import (
 )
 from sobreplano.domain.catalog_health import CatalogEntry, ProjectSnapshot
 from sobreplano.domain.consent import ConsentEvent, ConsentPurpose
+from sobreplano.domain.events import EventKind
 from sobreplano.domain.listings import (
     DeveloperSummary,
     ProjectDetail,
@@ -321,6 +322,12 @@ class ConsentRepository(Protocol):
     def active_purpose(self, code: str) -> ConsentPurpose | None: ...  # the active version
     def add(self, event: ConsentEvent) -> ConsentEvent: ...  # with id and created_at set
     def latest(self, subject_ref: UUID, purpose_code: str) -> ConsentEvent | None: ...
+
+
+class ProjectEventRepository(Protocol):
+    """Daily totals of views and clicks per project (SPEC 16). Flushes, never commits."""
+
+    def count(self, slug: str, kind: EventKind, day: date) -> bool: ...  # False: no such project
 
 
 class SubsidyBracketQuery(Protocol):

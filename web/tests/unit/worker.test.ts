@@ -6,6 +6,8 @@ import {
   forwardHeaders,
   handleApi,
   isAllowed,
+  isBot,
+  parseEvent,
   responseHeaders,
   SITEVERIFY_URL,
   verifyTurnstile,
@@ -71,6 +73,7 @@ describe("isAllowed", () => {
     ["POST", "/advisor/chat/stream", true],
     ["POST", "/advisor/chat", true],
     ["POST", "/consents", true],
+    ["POST", "/events", true],
     ["POST", "/projects", false],
     ["POST", "/minimum-wages", false],
     ["PUT", "/advisor/chat/stream", false],
@@ -360,5 +363,81 @@ describe("handleApi", () => {
     expect(headers.get("content-type")).toBe("application/json");
     expect(headers.get("accept")).toBe("text/event-stream");
     expect(headers.get("x-turnstile-token")).toBeNull();
+  });
+});
+
+describe("POST /api/events", () => {
+  const BROWSER = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1";
+  const post = (body: string, userAgent: string | null = BROWSER) =>
+    request("/api/events", {
+      method: "POST",
+      body,
+      headers: { "content-type": "application/json", ...(userAgent ? { "user-agent": userAgent } : {}) },
+    });
+  const EVENT = '{"project":"altos-de-niquia","kind":"whatsapp"}';
+
+  it("reaches the API without Turnstile, with the client's IP for its limit", async () => {
+    const { calls, fetchFn } = fakeFetch({}, () => new Response(null, { status: 204 }));
+    const response = await handleApi(post(EVENT), ENV, fetchFn);
+    expect(response.status).toBe(204);
+    expect(calls.map((call) => call.url)).toEqual(["https://api.example/events"]);
+    expect(calls[0]?.init?.body).toBe(EVENT);
+    expect(sent(calls[0]).get("x-client-ip")).toBe("203.0.113.7");
+    // Nothing else about the visitor leaves the edge.
+    expect(sent(calls[0]).has("user-agent")).toBe(false);
+  });
+
+  it.each([
+    ["not JSON", "hola"],
+    ["an unknown kind", '{"project":"altos","kind":"purchase"}'],
+    ["a slug with a path", '{"project":"../altos","kind":"view"}'],
+    ["no project", '{"kind":"view"}'],
+    ["a list", "[]"],
+  ])("refuses %s without calling the API", async (_name, body) => {
+    const { calls, fetchFn } = fakeFetch();
+    expect((await handleApi(post(body), ENV, fetchFn)).status).toBe(422);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses more than 256 bytes", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    const response = await handleApi(post(EVENT + " ".repeat(256)), ENV, fetchFn);
+    expect([413, 422]).toContain(response.status);
+    expect(calls).toEqual([]);
+  });
+
+  it("answers a known bot without counting it", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    const response = await handleApi(post(EVENT, "Mozilla/5.0 (compatible; Googlebot/2.1)"), ENV, fetchFn);
+    expect(response.status).toBe(204);
+    expect(calls).toEqual([]);
+  });
+
+  it("passes on the API's 429", async () => {
+    const { fetchFn } = fakeFetch({}, () => new Response("{}", { status: 429, headers: { "retry-after": "9" } }));
+    const response = await handleApi(post(EVENT), ENV, fetchFn);
+    expect([response.status, response.headers.get("retry-after")]).toEqual([429, "9"]);
+  });
+
+  it("sends only the two fields it knows", () => {
+    expect(parseEvent('{"project":"altos","kind":"view","email":"a@b.co"}')).toBe('{"project":"altos","kind":"view"}');
+  });
+});
+
+describe("isBot", () => {
+  it.each([
+    [null, true],
+    ["", true],
+    ["Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", true],
+    ["facebookexternalhit/1.1", true],
+    ["WhatsApp/2.23.20.0", true],
+    ["curl/8.7.1", true],
+    ["python-httpx/0.28", true],
+    ["Mozilla/5.0 HeadlessChrome/140.0", true],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36", false],
+    ["Mozilla/5.0 (Linux; Android 14; Cubot X70) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36", false],
+    ["Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 [FB_IAB/FB4A;FBAV/480.0]", false],
+  ])("%s -> %s", (agent, expected) => {
+    expect(isBot(agent)).toBe(expected);
   });
 });

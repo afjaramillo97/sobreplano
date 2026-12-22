@@ -17,6 +17,7 @@ from sobreplano.interface.api.routes import (
     advisor,
     consents,
     developers,
+    events,
     health,
     projects,
     regulations,
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> 
     app.include_router(regulations.router)
     app.include_router(advisor.router)
     app.include_router(consents.router)
+    app.include_router(events.router)
     app.include_router(robots.router)
     if startup is not None and startup.cors_allowed_origins:
         # GET for the reads and POST with a JSON body for the advisor (SPEC 11c). The

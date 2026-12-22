@@ -32,11 +32,12 @@ class Bucket(StrEnum):
     DETAIL = "detail"
     ADVISOR = "advisor"
     CONSENT = "consent"
+    EVENTS = "events"
 
 
-# Each advisor message costs money, and a consent event can never be deleted: both are
-# refused when the counters are down.
-FAIL_CLOSED = frozenset({Bucket.ADVISOR, Bucket.CONSENT})
+# Each advisor message costs money, a consent event can never be deleted, and the limit is all
+# that keeps the event totals honest: the three are refused when the counters are down.
+FAIL_CLOSED = frozenset({Bucket.ADVISOR, Bucket.CONSENT, Bucket.EVENTS})
 
 
 def limits_from(settings: Settings) -> dict[Bucket, Limit]:
@@ -51,6 +52,9 @@ def limits_from(settings: Settings) -> dict[Bucket, Limit]:
         ),
         Bucket.CONSENT: Limit(
             settings.rate_limit_consent_per_minute, settings.rate_limit_consent_per_day
+        ),
+        Bucket.EVENTS: Limit(
+            settings.rate_limit_events_per_minute, settings.rate_limit_events_per_day
         ),
     }
 
@@ -172,7 +176,13 @@ def limit_consent(request: Request, limiter: RateLimiterDep) -> None:
     limiter.check(Bucket.CONSENT, request)
 
 
+def limit_events(request: Request, limiter: RateLimiterDep) -> None:
+    """Rate limit of POST /events, the only thing that caps it."""
+    limiter.check(Bucket.EVENTS, request)
+
+
 ListRateLimitDep = Annotated[None, Depends(limit_list)]
 DetailRateLimitDep = Annotated[None, Depends(limit_detail)]
 AdvisorRateLimitDep = Annotated[Remaining | None, Depends(limit_advisor)]
 ConsentRateLimitDep = Annotated[None, Depends(limit_consent)]
+EventRateLimitDep = Annotated[None, Depends(limit_events)]

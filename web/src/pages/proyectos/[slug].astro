@@ -73,7 +73,7 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
   image={{ path: `/og/${project.slug}.png`, alt: `${project.name}: precio desde y su cambio` }}
   mediaHosts={mediaHosts}
 >
-  <div class="page py-8 lg:py-12">
+  <div class="page py-8 lg:py-12" data-event-project={project.slug} data-event-view>
     <nav aria-label="Migas de pan">
       <ol class="flex min-w-0 items-center gap-2 text-body-sm">
         <li><a href="/proyectos/" class="text-text-muted hover:text-text-primary">Proyectos</a></li>
@@ -262,3 +262,9 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
     </div>
   </div>
 </BaseLayout>
+
+<script>
+  import { initEvents } from "@/lib/events";
+
+  initEvents();
+</script>

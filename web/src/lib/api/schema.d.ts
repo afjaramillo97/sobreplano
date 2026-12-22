@@ -99,6 +99,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count Event
+         * @description Count one view or click of a project today (Bogotá); 404 when it does not exist.
+         */
+        post: operations["count_event_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -351,6 +371,21 @@ export interface components {
          * @enum {string}
          */
         DocumentStatus: "in_force" | "repealed" | "draft" | "announced";
+        /**
+         * EventIn
+         * @description What was seen or clicked, and of which project.
+         */
+        EventIn: {
+            kind: components["schemas"]["EventKind"];
+            /** Project */
+            project: string;
+        };
+        /**
+         * EventKind
+         * @description A view of a project's page, or a click on one of its links.
+         * @enum {string}
+         */
+        EventKind: "view" | "site" | "whatsapp" | "tour" | "video" | "plan" | "advisor_link";
         /**
          * FichaSourceOut
          * @description A page a ficha cites, with the day it was read.
@@ -888,6 +923,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeveloperSummaryOut"][];
+                };
+            };
+        };
+    };
+    count_event_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

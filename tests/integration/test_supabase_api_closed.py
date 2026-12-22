@@ -39,6 +39,11 @@ def test_the_project_prices_table_is_among_them(session: Session) -> None:
     assert ("project_price_observations", True) in public_tables(session)
 
 
+def test_the_event_totals_table_is_among_them(session: Session) -> None:
+    # SPEC 16: views and clicks per project, reached only through the API.
+    assert ("project_events_daily", True) in public_tables(session)
+
+
 @pytest.mark.parametrize("table", ["legal_documents", "legal_passages", "minimum_wages"])
 def test_the_regulations_tables_are_among_them(session: Session, table: str) -> None:
     # SPEC 15a: the corpus is read only by the API, never through Supabase.

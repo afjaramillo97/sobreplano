@@ -71,6 +71,9 @@ class Settings(BaseSettings):
     # Consent events are never deleted, so their writes are capped too (SPEC 15b).
     rate_limit_consent_per_minute: int = Field(default=10, gt=0)
     rate_limit_consent_per_day: int = Field(default=50, gt=0)
+    # POST /events has no Turnstile (a beacon cannot solve it): only this caps it (SPEC 16).
+    rate_limit_events_per_minute: int = Field(default=60, gt=0)
+    rate_limit_events_per_day: int = Field(default=1000, gt=0)
 
 
 def load_settings() -> Settings:

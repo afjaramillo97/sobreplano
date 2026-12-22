@@ -8,9 +8,15 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session, sessionmaker
 
 from sobreplano.application.ask_advisor import AskAdvisor
-from sobreplano.domain.ports import ConsentRepository, ProjectListingQuery, RegulationCatalog
+from sobreplano.domain.ports import (
+    ConsentRepository,
+    ProjectEventRepository,
+    ProjectListingQuery,
+    RegulationCatalog,
+)
 from sobreplano.infrastructure.advisor.checkpointer import open_checkpointer
 from sobreplano.infrastructure.db.consent_repository import SqlConsentRepository
+from sobreplano.infrastructure.db.project_event_repository import SqlProjectEventRepository
 from sobreplano.infrastructure.db.project_listing_query import SqlProjectListingQuery
 from sobreplano.infrastructure.db.regulation_search import SqlRegulationCatalog
 from sobreplano.infrastructure.settings import Settings
@@ -20,8 +26,8 @@ from sobreplano.interface.advisor_composition import build_ask_advisor
 def get_session(request: Request) -> Iterator[Session]:
     """Open one session per request from the app's sessionmaker. Never commits.
 
-    POST /advisor/chat, the only route that writes on it, commits itself; the stream opens
-    its own session (get_advisor_opener).
+    The routes that write on it (POST /advisor/chat, /consents and /events) commit themselves;
+    the stream opens its own session (get_advisor_opener).
     """
     session_factory: sessionmaker[Session] = request.app.state.session_factory
     with session_factory() as session:
@@ -53,6 +59,14 @@ def get_consent_repository(session: SessionDep) -> ConsentRepository:
 
 
 ConsentRepositoryDep = Annotated[ConsentRepository, Depends(get_consent_repository)]
+
+
+def get_project_event_repository(session: SessionDep) -> ProjectEventRepository:
+    """Daily totals of views and clicks on the request's session."""
+    return SqlProjectEventRepository(session)
+
+
+ProjectEventRepositoryDep = Annotated[ProjectEventRepository, Depends(get_project_event_repository)]
 
 
 def get_ask_advisor(request: Request, session: SessionDep) -> Iterator[AskAdvisor]:

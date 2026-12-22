@@ -12,6 +12,7 @@ from pydantic import SecretStr
 
 from sobreplano.domain.advisor import AdvisorAnswer, AdvisorReply
 from sobreplano.domain.errors import RateLimitStoreError
+from sobreplano.domain.events import EventKind
 from sobreplano.domain.listings import (
     DeveloperSummary,
     ProjectDetail,
@@ -23,6 +24,7 @@ from sobreplano.domain.rate_limit import ClientUsage, WindowCounts
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface.api.dependencies import (
     get_ask_advisor,
+    get_project_event_repository,
     get_project_listing_query,
     get_session,
 )
@@ -86,6 +88,17 @@ class CountingAdvisor:
         return AdvisorAnswer(thread_id=uuid4(), reply=reply)
 
 
+class CountingEvents:
+    """Stands for the event totals: every project exists."""
+
+    def __init__(self) -> None:
+        self.counted = 0
+
+    def count(self, slug: str, kind: EventKind, day: date) -> bool:
+        self.counted += 1
+        return True
+
+
 class FakeSession:
     def commit(self) -> None:
         pass
@@ -106,6 +119,7 @@ class World:
         self.settings = Settings(database_url=UNUSED_URL, **settings)
         self.limiter = RateLimiter(self.counters, self.settings, self.clock)
         self.advisor = CountingAdvisor()
+        self.events = CountingEvents()
 
     def client(self) -> TestClient:
         app = create_app(self.settings)
@@ -113,6 +127,7 @@ class World:
         app.dependency_overrides[get_project_listing_query] = EmptyQuery
         app.dependency_overrides[get_ask_advisor] = lambda: self.advisor
         app.dependency_overrides[get_session] = FakeSession
+        app.dependency_overrides[get_project_event_repository] = lambda: self.events
         return TestClient(app)
 
 
@@ -191,6 +206,19 @@ def test_the_advisor_allows_five_messages_a_minute_and_the_sixth_never_reaches_i
     codes = [client.post("/advisor/chat", json={"message": "hola"}).status_code for _ in range(6)]
     assert codes == [200] * 5 + [429]
     assert world.advisor.calls == 5
+
+
+def test_events_have_their_own_limit_and_never_a_free_pass(
+    client: TestClient, world: World
+) -> None:
+    event = {"project": "alpha", "kind": "view"}
+    codes = [client.post("/events", json=event).status_code for _ in range(61)]
+    assert codes == [204] * 60 + [429]
+    assert world.events.counted == 60
+    assert detail(client) == 404  # the other groups are untouched
+    world.counters.down = True
+    assert client.post("/events", json=event).status_code == 503
+    assert world.events.counted == 60
 
 
 def test_the_docs_have_no_limit(client: TestClient, world: World) -> None:

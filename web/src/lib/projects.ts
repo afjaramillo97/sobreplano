@@ -6,29 +6,66 @@
  *   docs/schema.md, publication rule); the site never decides it on its own.
  * - A "not-published" unit type has no current price and does not count for the "desde".
  * - "Desde" is the cheapest current unit type; the project's change is that unit type's.
+ * - Without one, a current "Desde" the developer publishes for the whole project shows instead,
+ *   always said to be the project's (SPEC 16). A sold or withdrawn project has no current price.
  * - Media are URLs on the developer's own site (SPEC 14): an image whose host is not the one of
  *   the project's source URL is dropped here, whatever the API sent.
  */
-import type { MediaOut, Municipality, ProjectOut, PublicationStatus, UnitTypeOut } from "./api/client";
+import type {
+  HousingClass,
+  MediaOut,
+  Municipality,
+  ProjectOut,
+  ProjectStatus as ApiProjectStatus,
+  PublicationStatus,
+  UnitTypeOut,
+} from "./api/client";
 import { type ImageView, type ProjectMediaView, safeLinkUrl, safeMediaUrl, sourceHosts, youtubeId } from "./media";
 
-export type UnitTypeStatus = "current" | "not-published" | "no-price";
-/** A project is current with one current unit type, else not-published with one priced. */
-export type ProjectStatus = UnitTypeStatus;
+export type UnitTypeStatus = "current" | "sold" | "not-published" | "no-price";
+/** The API's order: sold out, withdrawn from the developer's listing, then its prices. */
+export type ProjectStatus = "sold-out" | "withdrawn" | "current" | "not-published" | "no-price";
 
-const STATUS: Record<PublicationStatus, UnitTypeStatus> = {
+const UNIT_STATUS: Record<PublicationStatus, UnitTypeStatus> = {
+  current: "current",
+  sold: "sold",
+  not_published: "not-published",
+  no_price: "no-price",
+};
+
+const PROJECT_STATUS: Record<ApiProjectStatus, ProjectStatus> = {
+  sold_out: "sold-out",
+  withdrawn: "withdrawn",
   current: "current",
   not_published: "not-published",
   no_price: "no-price",
 };
+
+/** What a project without a current price says instead of one. */
+export function unpricedLabel(status: ProjectStatus | undefined): string {
+  if (status === "sold-out") return "Vendido";
+  if (status === "withdrawn" || status === "not-published") return "Ya no se publica";
+  return "Sin precio publicado";
+}
+
+/** The calculator's choice for what the developer declares; null when it declares nothing. */
+export function housingOf(housingClass: HousingClass): "vis" | "no-vis" | null {
+  if (housingClass === "unknown") return null;
+  return housingClass === "no_vis" ? "no-vis" : "vis";
+}
+
+/** Whether the project is on offer: neither sold, nor withdrawn, nor without a price it had. */
+export function isOffered(status: ProjectStatus): boolean {
+  return status === "current" || status === "no-price";
+}
 
 /**
  * The view's status of an API status. Throws when it is missing or unknown: the API answering
  * is older than SPEC 13 (a deploy race), and a build that went on would publish retired prices
  * as current, so it must stop instead.
  */
-function viewStatus(status: PublicationStatus | undefined, what: string): UnitTypeStatus {
-  const mapped = status === undefined ? undefined : STATUS[status];
+function viewStatus<S extends string, V>(known: Record<S, V>, status: S | undefined, what: string): V {
+  const mapped: V | undefined = status === undefined ? undefined : known[status];
   if (mapped === undefined) {
     throw new Error(`${what} has no known publication status (${String(status)}): is the API older than the site?`);
   }
@@ -63,6 +100,12 @@ export type UnitTypeView = {
   tourUrl: string | null;
 };
 
+/** The "desde" the developer publishes for the whole project, tied to no unit type (SPEC 16). */
+export type ProjectPrice = { priceCop: number; observedOn: string };
+
+/** The last price seen of a project that has none now; name is null for the project's own. */
+export type LastSeen = { name: string | null; lastPriceCop: number | null; observedOn: string | null };
+
 export type ProjectView = {
   slug: string;
   name: string;
@@ -72,12 +115,18 @@ export type ProjectView = {
   location: { lat: number; lon: number } | null;
   sourceUrl: string;
   status: ProjectStatus;
-  /** The most recent observation among its unit types. */
+  /** The developer announces it as a launch. */
+  launch: boolean;
+  /** What the developer declares, never deduced from the price. */
+  housingClass: HousingClass;
+  /** The most recent observation: of a unit type or, without a current one, of the project. */
   lastObservedOn: string | null;
   /** The cheapest current unit type. */
   from: UnitTypeView | null;
-  /** Only when not-published: the cheapest unit type seen on lastObservedOn, its last price. */
-  lastSeen: UnitTypeView | null;
+  /** The project's own current "desde", only when no unit type has a current price. */
+  projectFrom: ProjectPrice | null;
+  /** Only without being on offer: the cheapest price seen on lastObservedOn. */
+  lastSeen: LastSeen | null;
   /** Current ones first, by price; then the rest, by name. */
   unitTypes: UnitTypeView[];
   /** The cover's small copy (or the cover), on the developer's site; null without images. */
@@ -134,7 +183,7 @@ export function toUnitTypeView(unit: UnitTypeOut, hosts: ReadonlySet<string> = n
   const areaM2 = unit.private_area_m2 ?? unit.built_area_m2;
   if (areaM2 === null) throw new Error(`unit type ${unit.id} (${unit.name}) has no area`);
   const latest = unit.latest_price;
-  const status = viewStatus(unit.status, `unit type ${unit.id} (${unit.name})`);
+  const status = viewStatus(UNIT_STATUS, unit.status, `unit type ${unit.id} (${unit.name})`);
   const current = status === "current";
   return {
     id: unit.id,
@@ -195,11 +244,18 @@ function toMediaView(media: readonly MediaOut[], hosts: ReadonlySet<string>): Pr
  * history passed by mistake still leaves the history out of the static site.
  */
 export function toProjectView(project: ProjectOut): ProjectView {
-  const lastObservedOn = latestDay(project.unit_types);
   const hosts = sourceHosts(project.source_url);
-  const unitTypes = project.unit_types.map((unit) => toUnitTypeView(unit, hosts)).sort(compareUnitTypes);
-  const first = unitTypes[0];
-  const status = viewStatus(project.status, `project ${project.slug}`);
+  const status = viewStatus(PROJECT_STATUS, project.status, `project ${project.slug}`);
+  const unitTypes = project.unit_types
+    .map((unit) => offMarket(toUnitTypeView(unit, hosts), status))
+    .sort(compareUnitTypes);
+  // After the sort, a current unit type comes first if there is any.
+  const from = unitTypes[0]?.status === "current" ? unitTypes[0] : null;
+  const ownPrice = project.from_price;
+  const unitDay = latestDay(project.unit_types);
+  // With a current unit type the day is its price's; the project's own price may be newer.
+  const ownDay = from === null ? (ownPrice?.observed_on ?? null) : null;
+  const lastObservedOn = ownDay !== null && (unitDay === null || ownDay > unitDay) ? ownDay : unitDay;
   return {
     slug: project.slug,
     name: project.name,
@@ -209,14 +265,34 @@ export function toProjectView(project: ProjectOut): ProjectView {
     location: project.location ? { lat: project.location.lat, lon: project.location.lon } : null,
     sourceUrl: project.source_url,
     status,
+    launch: project.sale_status === "launch",
+    housingClass: project.housing_class,
     lastObservedOn,
-    // After the sort, a current unit type comes first if there is any.
-    from: first?.status === "current" ? first : null,
-    lastSeen: status === "not-published" ? cheapestSeenOn(unitTypes, lastObservedOn) : null,
+    from,
+    projectFrom:
+      from === null && status === "current" && ownPrice?.current
+        ? { priceCop: ownPrice.price_cop, observedOn: ownPrice.observed_on }
+        : null,
+    lastSeen: isOffered(status)
+      ? null
+      : (cheapestSeenOn(unitTypes, lastObservedOn) ??
+        (ownPrice
+          ? { name: null, lastPriceCop: ownPrice.price_cop, observedOn: ownPrice.observed_on }
+          : null)),
     unitTypes,
     coverImageUrl: project.cover_image_url ? safeMediaUrl(project.cover_image_url, hosts) : null,
     media: toMediaView(project.media, hosts),
   };
+}
+
+/**
+ * A unit type of a sold or withdrawn project loses its current price: the API keeps it current
+ * for the days left of its publication window, but the project is no longer on offer.
+ */
+function offMarket(unit: UnitTypeView, project: ProjectStatus): UnitTypeView {
+  if (unit.status !== "current" || (project !== "sold-out" && project !== "withdrawn")) return unit;
+  const status = project === "sold-out" ? "sold" : "not-published";
+  return { ...unit, status, priceCop: null, pricePerM2Cop: null };
 }
 
 /** The unit type with the lowest last price among those last seen on `day`. */

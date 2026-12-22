@@ -11,12 +11,16 @@ import { localStorageOrNull } from "@/lib/browser-storage";
 import {
   clearFinances,
   EMPTY_FINANCES,
+  housingFromUrl,
   readFinances,
   type StoredFinances,
   writeFinances,
 } from "@/lib/finances-store";
 
-export function useFinances(onLoad?: (saved: StoredFinances) => void) {
+export function useFinances(
+  onLoad?: (saved: StoredFinances) => void,
+  { readHousing = false }: { readHousing?: boolean } = {},
+) {
   const [finances, setFinances] = useState<StoredFinances>(EMPTY_FINANCES);
   // True when the browser does not keep the data: the island says so and works in memory.
   const [memoryOnly, setMemoryOnly] = useState(false);
@@ -27,7 +31,11 @@ export function useFinances(onLoad?: (saved: StoredFinances) => void) {
       setMemoryOnly(storage === null);
       // Without storage the memory of this page is all there is: keep it.
       if (storage === null) return;
-      const saved = readFinances(storage);
+      const read = readFinances(storage);
+      // ?vivienda= comes from the page of a project that declares what it is (SPEC 16). It is
+      // not saved until the person changes something.
+      const housing = readHousing ? housingFromUrl(window.location.search) : null;
+      const saved = housing ? { ...(read ?? EMPTY_FINANCES), housing } : read;
       if (!saved && !restored) return;
       setFinances(saved ?? EMPTY_FINANCES);
       onLoad?.(saved ?? EMPTY_FINANCES);

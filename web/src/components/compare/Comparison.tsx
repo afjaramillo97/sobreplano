@@ -33,7 +33,7 @@ import {
   formatMillions,
   formatShare,
 } from "@/lib/format";
-import { MUNICIPALITY_NAMES } from "@/lib/projects";
+import { isOffered, MUNICIPALITY_NAMES, unpricedLabel } from "@/lib/projects";
 import type { ReferenceRate } from "@/lib/reference-rate";
 import { useMediaQuery } from "@/lib/use-media-query";
 
@@ -116,7 +116,7 @@ function Table({ projects, reference }: { projects: CompareItem[]; reference: Re
         project.from ? (
           <Fit fit={projectFit(input, project.from.priceCop)} />
         ) : (
-          "Sin precio publicado"
+          unpricedLabel(project.status)
         ),
     });
   }
@@ -329,25 +329,24 @@ function Developer(project: CompareItem) {
 }
 
 function From({ from, status }: CompareItem) {
-  if (status === "not-published") return "Ya no se publica";
-  if (!from) return "Sin precio publicado";
+  if (!from) return unpricedLabel(status);
   return (
     <>
       <span className="block text-price text-text-price">{formatMillions(from.priceCop)}</span>
-      <span className="block">{from.name}</span>
+      <span className="block">{from.name ?? "precio del proyecto"}</span>
       {from.observedOn && <span className="block">observado el {formatDate(from.observedOn)}</span>}
     </>
   );
 }
 
-/** The last day seen; a project the developer stopped publishing says so (SPEC 13). */
+/** The last day seen; a project no longer on offer says why (SPEC 13 and 16). */
 function LastObserved({ lastObservedOn, status }: CompareItem) {
   if (!lastObservedOn) return "Sin precios";
   const day = formatDate(lastObservedOn);
-  if (status !== "not-published") return day;
+  if (isOffered(status)) return day;
   return (
     <>
-      <span className="block font-bold text-text-primary">Ya no se publica</span>
+      <span className="block font-bold text-text-primary">{unpricedLabel(status)}</span>
       <span className="block">Último precio visto el {day}</span>
     </>
   );

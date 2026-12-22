@@ -36,7 +36,7 @@ export type StoredFinances = {
 export const EMPTY_FINANCES: StoredFinances = {
   incomeCop: null,
   savingsCop: null,
-  // The API does not know which projects are VIS (SPEC 16), so the person chooses.
+  // A project page opens the calculator with what its developer declares (SPEC 16).
   housing: "no-vis",
   monthsToDelivery: null,
   rate: { source: "reference" },
@@ -64,6 +64,12 @@ export function readFinances(storage: Storage | null): StoredFinances | null {
     updatedAt:
       typeof saved["updatedAt"] === "string" ? saved["updatedAt"] : EMPTY_FINANCES.updatedAt,
   };
+}
+
+/** The kind of housing in a "?vivienda=vis" link of a project page; null without a known one. */
+export function housingFromUrl(search: string): Housing | null {
+  const value = new URLSearchParams(search).get("vivienda");
+  return value === "vis" || value === "no-vis" ? value : null;
 }
 
 /** Save, stamped with now; false when the storage is missing or full, so the page says so. */

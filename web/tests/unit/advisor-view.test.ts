@@ -20,6 +20,8 @@ const item: SearchItem = {
   neighborhood: "Ditaires",
   location: null,
   status: "current",
+  launch: false,
+  projectFrom: null,
   lastObservedOn: "2026-11-02",
   coverImageUrl: null,
   units: [
@@ -55,10 +57,11 @@ describe("cardProject", () => {
     expect(cardProject({ ...item, units: [] }).from).toBeNull();
   });
 
-  it("marks a project the developer no longer publishes, so the card says so (SPEC 13)", () => {
-    expect(cardProject(item).retired).toBe(false);
-    const gone = cardProject({ ...item, status: "not-published", units: [] });
-    expect(gone).toMatchObject({ retired: true, from: null });
+  it("carries the status and the project's own desde, so the card says why there is no other", () => {
+    const gone = cardProject({ ...item, status: "sold-out", units: [] });
+    expect(gone).toMatchObject({ status: "sold-out", from: null, projectFrom: null });
+    const projectFrom = { priceCop: 619_800_000, observedOn: "2026-12-21" };
+    expect(cardProject({ ...item, units: [], projectFrom })).toMatchObject({ from: null, projectFrom });
   });
 });
 

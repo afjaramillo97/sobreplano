@@ -8,7 +8,7 @@
  */
 import type { Municipality } from "./api/client";
 import { formatChange, formatCop, formatMillionsShort, formatPct } from "./format";
-import { MUNICIPALITY_NAMES, type ProjectStatus, type ProjectView } from "./projects";
+import { MUNICIPALITY_NAMES, type ProjectPrice, type ProjectStatus, type ProjectView } from "./projects";
 
 export type SearchUnit = {
   name: string;
@@ -29,6 +29,7 @@ export type SearchItem = {
   location: { lat: number; lon: number } | null;
   /** The advisor names retired projects too; the listing never has them (catalog.listed). */
   status: ProjectStatus;
+  launch: boolean;
   /** The project's latest observation day: the day of its current prices. */
   lastObservedOn: string | null;
   /** The cover's small copy on the developer's site (SPEC 14); null without images. */
@@ -37,6 +38,8 @@ export type SearchItem = {
   images?: string[];
   /** Current unit types only, cheapest first. */
   units: SearchUnit[];
+  /** The project's own "desde", only without current unit types (SPEC 16). */
+  projectFrom: ProjectPrice | null;
   /** Name, neighborhood, municipality and developer, lower case and without accents. */
   searchText: string;
 };
@@ -126,9 +129,11 @@ export function toSearchItem(project: ProjectView): SearchItem {
     neighborhood: project.neighborhood,
     location: project.location ? { lat: project.location.lat, lon: project.location.lon } : null,
     status: project.status,
+    launch: project.launch,
     lastObservedOn: project.lastObservedOn,
     coverImageUrl: project.coverImageUrl,
     units,
+    projectFrom: project.projectFrom,
     searchText: normalizeText(
       [
         project.name,
@@ -274,6 +279,21 @@ function unitMatches(unit: SearchUnit, state: SearchState): boolean {
   );
 }
 
+/** Whether the search asks for bedrooms, bathrooms or an area: only a unit type can answer. */
+function hasRoomFilters(state: SearchState): boolean {
+  return hasUnitFilters({ ...state, priceMin: null, priceMax: null });
+}
+
+/** The project's own "desde" within the price filter; never against rooms or areas. */
+function ownPriceMatches({ projectFrom }: SearchItem, state: SearchState): boolean {
+  return (
+    projectFrom !== null &&
+    !hasRoomFilters(state) &&
+    (state.priceMin === null || projectFrom.priceCop >= state.priceMin) &&
+    (state.priceMax === null || projectFrom.priceCop <= state.priceMax)
+  );
+}
+
 function matchesProject(item: SearchItem, state: SearchState): boolean {
   const words = normalizeText(state.q).split(" ").filter(Boolean);
   return (
@@ -286,13 +306,15 @@ function matchesProject(item: SearchItem, state: SearchState): boolean {
 /**
  * The unit types of a project that pass the search, cheapest first, or null if the project
  * does not pass. Without unit filters every project passes, priced or not, with all its
- * current unit types (possibly none).
+ * current unit types (possibly none). A project with only its own "desde" passes a price filter
+ * with it, and has no unit types to give.
  */
 export function matchProject(item: SearchItem, state: SearchState): SearchUnit[] | null {
   if (!matchesProject(item, state)) return null;
   if (!hasUnitFilters(state)) return item.units;
   const units = item.units.filter((unit) => unitMatches(unit, state));
-  return units.length > 0 ? units : null;
+  if (units.length > 0) return units;
+  return ownPriceMatches(item, state) ? [] : null;
 }
 
 export type SearchResult = {
@@ -300,6 +322,15 @@ export type SearchResult = {
   /** The cheapest unit type that passes the search: the "desde" its card and pill show. */
   from: SearchUnit | null;
 };
+
+/** The price a result shows, whoever it belongs to; the project's own has no change. */
+export type ShownPrice = { priceCop: number; changePct: number | null };
+
+/** The "desde" of a result: its unit type's, else the project's own, else null. */
+export function shownPrice({ item, from }: SearchResult): ShownPrice | null {
+  if (from !== null) return from;
+  return item.projectFrom && { priceCop: item.projectFrom.priceCop, changePct: null };
+}
 
 /** Missing values go last, whatever the direction. */
 function nullsLast(a: number | null | undefined, b: number | null | undefined): number | null {
@@ -328,8 +359,8 @@ function compareBy(
 }
 
 const COMPARE: Record<SortKey, (a: SearchResult, b: SearchResult) => number> = {
-  precio: compareBy((r) => r.from?.priceCop, 1),
-  precio_desc: compareBy((r) => r.from?.priceCop, -1),
+  precio: compareBy((r) => shownPrice(r)?.priceCop, 1),
+  precio_desc: compareBy((r) => shownPrice(r)?.priceCop, -1),
   subida: compareBy((r) => r.from?.changePct, -1),
   nombre: byName,
 };
@@ -377,7 +408,7 @@ export function splitByBounds(
 }
 
 /** The pill's text: "$ 289 M +9,8 %", or "Sin precio". */
-export function pillText(from: SearchUnit | null): string {
+export function pillText(from: ShownPrice | null): string {
   if (from === null) return "Sin precio";
   const price = formatMillionsShort(from.priceCop);
   return from.changePct === null ? price : `${price} ${formatPct(from.changePct)}`;
@@ -388,7 +419,7 @@ export function pillText(from: SearchUnit | null): string {
  * then the price in pesos and the change in words: "Torre, $ 289 M +9,8 %: desde $ 289.000.000,
  * subió 9,8 %".
  */
-export function pillLabel(item: SearchItem, from: SearchUnit | null): string {
+export function pillLabel(item: SearchItem, from: ShownPrice | null): string {
   if (from === null) return `${item.name}, sin precio publicado`;
   const price = `${item.name}, ${pillText(from)}: desde ${formatCop(from.priceCop)}`;
   return from.changePct === null ? price : `${price}, ${formatChange(from.changePct).toLowerCase()}`;
@@ -403,9 +434,9 @@ export function priceRange(items: readonly SearchItem[]): { min: number; max: nu
   let low = Number.POSITIVE_INFINITY;
   let high = Number.NEGATIVE_INFINITY;
   for (const item of items) {
-    for (const unit of item.units) {
-      low = Math.min(low, unit.priceCop);
-      high = Math.max(high, unit.priceCop);
+    for (const { priceCop } of item.projectFrom ? [item.projectFrom] : item.units) {
+      low = Math.min(low, priceCop);
+      high = Math.max(high, priceCop);
     }
   }
   if (low === Number.POSITIVE_INFINITY) return null;
@@ -436,9 +467,10 @@ export function priceHistogram(
   const bins = Array.from({ length: binCount }, () => 0);
   const width = (range.max - range.min) / binCount;
   const others = { ...state, priceMin: null, priceMax: null };
-  for (const { from } of searchResults(items, others)) {
-    if (from === null) continue;
-    const index = Math.min(binCount - 1, Math.floor((from.priceCop - range.min) / width));
+  for (const result of searchResults(items, others)) {
+    const price = shownPrice(result);
+    if (price === null) continue;
+    const index = Math.min(binCount - 1, Math.floor((price.priceCop - range.min) / width));
     bins[index] = (bins[index] ?? 0) + 1;
   }
   return { ...range, bins };

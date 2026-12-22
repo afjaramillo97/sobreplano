@@ -1,12 +1,13 @@
 // "¿Me alcanza?" under the price card of a project (SPEC 11d §6): with the data saved in this
 // browser it answers at once; without it, it asks for the income and the savings here. The
-// answer is always for the unit type of the "desde", and says with which rate.
+// answer is always for the price of the "desde", and says with which rate. A project its developer
+// declares VIS starts with the VIS rate, which the person can change here (SPEC 16).
 import { useState } from "react";
 
 import { type ProjectFit, projectFit } from "@/lib/affordability";
 import { maxPaymentToIncome } from "@/lib/finance";
 import { formatThousands, parseWhole, readIncome, readSavings } from "@/lib/finance-fields";
-import { rateEaPct, type StoredFinances } from "@/lib/finances-store";
+import { type Housing, rateEaPct, type StoredFinances } from "@/lib/finances-store";
 import { formatCop, formatDate, formatMillions, formatShare } from "@/lib/format";
 import type { ReferenceRate } from "@/lib/reference-rate";
 import Assumptions from "./Assumptions";
@@ -18,10 +19,12 @@ const linkClass =
   "cursor-pointer text-body-sm font-bold text-action-soft-text underline underline-offset-4 hover:text-action";
 
 type Props = {
-  /** The unit type of the "desde", its price and its day. */
+  /** The "desde", its unit type (null: the project's own price) and its day. */
   priceCop: number;
-  unitName: string;
+  unitName: string | null;
   observedOn: string;
+  /** What the developer declares the project to be; null when it does not say. */
+  declaredHousing: Housing | null;
   reference: ReferenceRate;
 };
 
@@ -35,7 +38,15 @@ function moneyOf({ incomeCop, savingsCop }: StoredFinances): Money {
   };
 }
 
-export default function AffordabilityBlock({ priceCop, unitName, observedOn, reference }: Props) {
+export default function AffordabilityBlock({
+  priceCop,
+  unitName,
+  observedOn,
+  declaredHousing,
+  reference,
+}: Props) {
+  // For this project only: it never changes the choice saved for the calculator.
+  const [chosenHousing, setChosenHousing] = useState<Housing | null>(declaredHousing);
   const [texts, setTexts] = useState<Money>(NO_MONEY);
   // The fields show until both figures are known; then they fold behind "Cambiar".
   const [editing, setEditing] = useState(true);
@@ -47,7 +58,8 @@ export default function AffordabilityBlock({ priceCop, unitName, observedOn, ref
 
   const income = readIncome(texts.income);
   const savings = readSavings(texts.savings);
-  const rate = rateEaPct(finances, reference);
+  const housing = chosenHousing ?? finances.housing;
+  const rate = rateEaPct({ ...finances, housing }, reference);
   const fit =
     income.value !== null && savings.value !== null
       ? projectFit(
@@ -144,16 +156,31 @@ export default function AffordabilityBlock({ priceCop, unitName, observedOn, ref
       </div>
 
       <p className="text-body-sm text-text-secondary">
-        Para {unitName}, desde {formatMillions(priceCop)}, observado el {formatDate(observedOn)}.
+        Para {unitName ?? "el precio del proyecto"}, desde {formatMillions(priceCop)}, observado el {formatDate(observedOn)}.
         A {finances.years} años, con cuota inicial del {formatShare(finances.downPaymentPct)}.
       </p>
       <RateNote
         reference={reference}
-        housing={finances.housing}
+        housing={housing}
         custom={finances.rate.source === "custom" ? finances.rate.eaPct : null}
         onUseReference={() => update({ rate: { source: "reference" } })}
       />
-      <a href="/calculadora/" className={linkClass}>
+      {declaredHousing && finances.rate.source === "reference" && (
+        <p className="text-body-sm text-text-secondary">
+          La constructora lo anuncia como {declaredHousing === "vis" ? "VIS" : "no VIS"}.{" "}
+          <button
+            type="button"
+            onClick={() => setChosenHousing(housing === "vis" ? "no-vis" : "vis")}
+            className={linkClass}
+          >
+            Usar la tasa {housing === "vis" ? "no VIS" : "VIS"}
+          </button>
+        </p>
+      )}
+      <a
+        href={declaredHousing ? `/calculadora/?vivienda=${declaredHousing}` : "/calculadora/"}
+        className={linkClass}
+      >
         Cambiar tasa, plazo o meses en la calculadora
       </a>
 

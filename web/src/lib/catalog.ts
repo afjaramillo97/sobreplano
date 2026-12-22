@@ -4,7 +4,7 @@
  * data (DESIGN.md, rule 5).
  */
 import { type ApiClient, buildApiClient, type ProjectOut } from "./api/client";
-import { type ProjectView, toProjectView } from "./projects";
+import { isOffered, type ProjectView, toProjectView } from "./projects";
 
 // The API's largest page; the offset is capped at 1000 (SPEC 10), so 1050 projects at most.
 const PAGE_SIZE = 50;
@@ -42,19 +42,19 @@ export function loadCatalog(): Promise<ProjectView[]> {
 }
 
 /**
- * The projects the site offers: every one but those the developer no longer publishes (SPEC 13).
- * The listing, the map, the calculator and the home page use it; a retired project keeps its
- * page, which the comparison and the advisor still link to.
+ * The projects the site offers: every one but those the developer no longer publishes (SPEC 13),
+ * has sold or has taken out of its site (SPEC 16). The listing, the map, the calculator and the
+ * home page use it; the others keep their page, which the comparison and the advisor link to.
  */
 export function listed(projects: ProjectView[]): ProjectView[] {
-  return projects.filter((project) => project.status !== "not-published");
+  return projects.filter((project) => isOffered(project.status));
 }
 
 /** For the listing: cheapest "desde" first; projects without a current price last, by name. */
 export function sortByFrom(projects: ProjectView[]): ProjectView[] {
   return [...projects].sort((a, b) => {
-    const pa = a.from?.priceCop ?? null;
-    const pb = b.from?.priceCop ?? null;
+    const pa = (a.from ?? a.projectFrom)?.priceCop ?? null;
+    const pb = (b.from ?? b.projectFrom)?.priceCop ?? null;
     if (pa !== null && pb !== null && pa !== pb) return pa - pb;
     if ((pa === null) !== (pb === null)) return pa === null ? 1 : -1;
     return a.name.localeCompare(b.name, "es-CO", { numeric: true, sensitivity: "base" });

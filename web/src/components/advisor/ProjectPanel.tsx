@@ -10,7 +10,7 @@ import ProjectImage from "@/components/ProjectImage";
 import { buttonVariants } from "@/components/ui/button";
 import { cardProject } from "@/lib/advisor/view";
 import { formatArea, formatCount, formatDate, formatMillions } from "@/lib/format";
-import { MUNICIPALITY_NAMES } from "@/lib/projects";
+import { MUNICIPALITY_NAMES, unpricedLabel } from "@/lib/projects";
 import type { SearchItem } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -113,10 +113,17 @@ function ProjectInContext({
                 {project.lastObservedOn && ` · ${formatDate(project.lastObservedOn)}`}
               </span>
             </span>
-          ) : project.status === "not-published" ? (
-            "Ya no se publica"
+          ) : project.projectFrom ? (
+            <span className="text-right">
+              <span className="font-bold text-text-price">
+                {formatMillions(project.projectFrom.priceCop)}
+              </span>
+              <span className="block text-text-muted">
+                precio del proyecto · {formatDate(project.projectFrom.observedOn)}
+              </span>
+            </span>
           ) : (
-            "Sin precio publicado"
+            unpricedLabel(project.status)
           )}
         </Row>
         {from?.changePct != null && (

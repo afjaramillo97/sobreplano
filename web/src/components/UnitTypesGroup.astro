@@ -1,0 +1,128 @@
+---
+// One table of unit types: its floor plan and tour, area with its basis, price, price per m²,
+// change and status. UnitTypesTable puts it on the page once, or twice when some unit types are
+// no longer published. The plan and the tour are the developer's own, on its site (SPEC 14).
+import ProjectImage from "@/components/ProjectImage";
+import { buttonVariants } from "@/components/ui/button-variants";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatArea, formatCop, formatDate, formatPct } from "@/lib/format";
+import { cardUrl } from "@/lib/media";
+import type { ProjectView, UnitTypeView } from "@/lib/projects";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  project: ProjectView;
+  units: UnitTypeView[];
+  /** The table's accessible name. */
+  label: string;
+}
+
+const { project, units, label } = Astro.props;
+const basis = (unit: UnitTypeView) =>
+  unit.areaBasis === "private" ? "privada" : "construida";
+/** On a project priced as a whole, the developer took down only the unit type's price (SPEC 16). */
+const status = (unit: UnitTypeView) => {
+  if (unit.status === "current") return "Vigente";
+  if (unit.status === "sold") return "Vendida";
+  if (unit.status === "no-price" || unit.observedOn === null) return "Sin precio publicado";
+  const since = formatDate(unit.observedOn);
+  return project.projectFrom ? `Sin precio desde el ${since}` : `No publicada desde el ${since}`;
+};
+const dash = "—";
+---
+
+<!-- Cells tighter than the kit's 24 px (12), so the nine columns fit in 1120 px. -->
+<Table label={label} className="tabular-nums [&_td]:px-3 [&_th]:px-3">
+  <TableCaption className="sr-only">
+    {label}, con su último precio publicado
+  </TableCaption>
+  <TableHeader>
+    <TableRow>
+      <TableHead>Tipología</TableHead>
+      <TableHead>Planta y recorrido</TableHead>
+      <TableHead>Alcobas</TableHead>
+      <TableHead>Baños</TableHead>
+      <TableHead>Área</TableHead>
+      <TableHead>Precio</TableHead>
+      <TableHead>Precio por m²</TableHead>
+      <TableHead>Variación</TableHead>
+      <TableHead>Estado</TableHead>
+    </TableRow>
+  </TableHeader>
+  <TableBody>
+    {
+      units.map((unit) => (
+        <TableRow>
+          <TableHead scope="row" className="h-auto font-bold">
+            {unit.name}
+          </TableHead>
+          <TableCell>
+            {unit.floorPlan === null && unit.tourUrl === null && dash}
+            {unit.floorPlan !== null && (
+              <a
+                href={unit.floorPlan.url}
+                target="_blank"
+                rel="noopener"
+                data-plan={unit.name}
+                data-plan-alt={`Planta de ${unit.name} en ${project.name}, publicada por ${project.developer.name}`}
+                aria-label={`Ver planta de ${unit.name}`}
+                class="group flex w-30 flex-col gap-1 rounded-md text-body-sm font-bold text-action-soft-text outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+              >
+                <ProjectImage
+                  className="h-20 w-30 rounded-md bg-bg-subtle"
+                  src={cardUrl(unit.floorPlan)}
+                  width={120}
+                  height={80}
+                  fit="contain"
+                />
+                <span class="group-hover:underline">Ver planta</span>
+              </a>
+            )}
+            {unit.tourUrl !== null && (
+              <a
+                href={unit.tourUrl}
+                target="_blank"
+                rel="noopener"
+                aria-label={`Recorrido de ${unit.name} en el sitio de ${project.developer.name}`}
+                class={cn(buttonVariants({ variant: "soft", size: "sm" }), "mt-2")}
+              >
+                Recorrido ↗
+              </a>
+            )}
+          </TableCell>
+          <TableCell>{unit.bedrooms ?? dash}</TableCell>
+          <TableCell>{unit.bathrooms ?? dash}</TableCell>
+          <TableCell>
+            {formatArea(unit.areaM2)}
+            <span class="block text-caption text-text-muted">{basis(unit)}</span>
+          </TableCell>
+          <TableCell className="font-bold text-text-primary">
+            {unit.priceCop != null ? formatCop(unit.priceCop) : dash}
+          </TableCell>
+          <TableCell>
+            {unit.pricePerM2Cop != null ? (
+              <>
+                {formatCop(unit.pricePerM2Cop)}
+                <span class="block text-caption text-text-muted">
+                  sobre área {basis(unit)}
+                </span>
+              </>
+            ) : (
+              dash
+            )}
+          </TableCell>
+          <TableCell>{unit.changePct != null ? formatPct(unit.changePct) : dash}</TableCell>
+          <TableCell className="min-w-44 whitespace-normal">{status(unit)}</TableCell>
+        </TableRow>
+      ))
+    }
+  </TableBody>
+</Table>

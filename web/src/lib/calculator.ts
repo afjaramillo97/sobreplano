@@ -13,7 +13,7 @@ import {
   type MortgageSimulation,
   simulateMortgage,
 } from "./finance";
-import { DEFAULT_SEARCH, type SearchItem, searchResults } from "./search";
+import { DEFAULT_SEARCH, type SearchItem, searchResults, shownPrice } from "./search";
 
 export type CalculatorInput = {
   incomeCop: number;
@@ -45,7 +45,8 @@ export type Construction =
 export type NearProject = {
   slug: string;
   name: string;
-  unitName: string;
+  /** Null when the price is the project's own (SPEC 16). */
+  unitName: string | null;
   priceCop: number;
   observedOn: string | null;
   missingCop: number;
@@ -91,20 +92,22 @@ function construction(input: CalculatorInput, result: Affordability): Constructi
 function cheapestAbove(items: readonly SearchItem[], maxPriceCop: number): NearProject[] {
   // The search's default order is the cheapest "desde" first, unpriced projects last.
   return searchResults(items, DEFAULT_SEARCH)
-    .flatMap(({ item, from }) =>
-      from === null
+    .flatMap((result) => {
+      const { item, from } = result;
+      const price = shownPrice(result);
+      return price === null
         ? []
         : [
             {
               slug: item.slug,
               name: item.name,
-              unitName: from.name,
-              priceCop: from.priceCop,
+              unitName: from?.name ?? null,
+              priceCop: price.priceCop,
               observedOn: item.lastObservedOn,
-              missingCop: from.priceCop - maxPriceCop,
+              missingCop: price.priceCop - maxPriceCop,
             },
-          ],
-    )
+          ];
+    })
     .slice(0, CHEAPEST_SHOWN);
 }
 

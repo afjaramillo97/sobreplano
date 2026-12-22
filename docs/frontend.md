@@ -76,6 +76,24 @@ unknown `status` stops the build: it means the API is older than the site (`docs
 - **The advisor** gets every project too, so its cards (`ProjectCard`, `ProjectPanel`) can say
   "Ya no se publica" for a retired project it names.
 
+**Sold, withdrawn and priced as a whole (SPEC 16).**
+
+- `listed()` also leaves out `sold-out` and `withdrawn` projects. Their page stays: "Vendido" under
+  the title, a notice, the last price and the history. A withdrawn project's page has no link to the
+  developer's site, since it usually leads to a general listing.
+- `ProjectView.projectFrom` is the project's own "desde", only when no unit type has a current price.
+  Cards, page, comparison, panel and `og:image` say it is the project's. The search orders and filters
+  by it, but it never passes a room or area filter.
+- "Lanzamiento" shows on the card and the page.
+- Unit types no longer published go folded under the others (`UnitTypesTable.astro`), unless there are
+  no others.
+- `housing_class` sets the VIS or not VIS rate of "¿Me alcanza?", with a button to change it, and the
+  calculator's initial choice through `/calculadora/?vivienda=vis`. It is saved only if the person then
+  changes something there.
+
+The fictitious catalog has one project of each kind: Jardines de San Cristóbal (a VIS launch with only
+its own "desde") and Colinas de Barbosa (sold). `withdrawn` needs scraper runs, so only Vitest covers it.
+
 The fictitious catalog keeps one retired project, Portal de los Sauces (Altamira, last seen 3 Oct),
 and one retired unit type inside a current project, the Estudio of Distrito Laureles;
 `tests/unit/catalog.test.ts` and `tests/unit/evals/test_fictitious_catalogs.py` fail if another one

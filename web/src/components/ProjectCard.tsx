@@ -10,7 +10,12 @@ import type * as React from "react";
 import { useRef, useState } from "react";
 import type { Municipality } from "@/lib/api/client";
 import { formatArea, formatChange, formatCount, formatDate, formatMillions } from "@/lib/format";
-import { MUNICIPALITY_NAMES } from "@/lib/projects";
+import {
+  MUNICIPALITY_NAMES,
+  type ProjectPrice,
+  type ProjectStatus,
+  unpricedLabel,
+} from "@/lib/projects";
 import { cn } from "@/lib/utils";
 import Icon from "./Icon";
 import PriceChangeBadge from "./PriceChangeBadge";
@@ -37,8 +42,11 @@ export type CardProject = {
   municipality: Municipality;
   neighborhood: string | null;
   from?: CardUnit | null;
-  /** The developer no longer publishes it (SPEC 13): the card says so instead of a price. */
-  retired?: boolean;
+  /** Without a price the card says why: sold, no longer published, or never priced. */
+  status?: ProjectStatus;
+  launch?: boolean;
+  /** The project's own "desde" (SPEC 16), shown when no unit type has a current price. */
+  projectFrom?: ProjectPrice | null;
   /** The cover's small copy on the developer's site (SPEC 14); our drawing without one. */
   coverImageUrl?: string | null;
 };
@@ -180,9 +188,25 @@ export default function ProjectCard({
               {from.name} · precio del {from.observedOn && formatDate(from.observedOn)}
             </p>
           </div>
+        ) : project.projectFrom ? (
+          <div className="flex flex-col">
+            <p className="flex items-baseline gap-1">
+              <span className="text-body text-text-muted">desde</span>
+              <span className="text-price-lg text-text-price">
+                {formatMillions(project.projectFrom.priceCop)}
+              </span>
+            </p>
+            <p className="text-body-sm text-text-muted">
+              precio del proyecto, del {formatDate(project.projectFrom.observedOn)}; las tipologías
+              no publican precio
+            </p>
+          </div>
         ) : (
-          <p className="text-label text-text-secondary">
-            {project.retired ? "Ya no se publica" : "Sin precio publicado"}
+          <p className="text-label text-text-secondary">{unpricedLabel(project.status)}</p>
+        )}
+        {project.launch && (
+          <p className="self-start rounded-sm bg-action-soft px-2 text-caption font-bold text-action-soft-text">
+            Lanzamiento
           </p>
         )}
         <Heading className="text-h3 text-text-primary">{project.name}</Heading>
@@ -305,10 +329,20 @@ function SmallCard({ project, from, place, className, ...linkProps }: SmallCardP
               {from.name} · precio del {from.observedOn && formatDate(from.observedOn)}
             </span>
           </>
+        ) : project.projectFrom ? (
+          <>
+            <span className="text-body-sm text-text-secondary">
+              desde{" "}
+              <span className="font-bold text-text-price">
+                {formatMillions(project.projectFrom.priceCop)}
+              </span>
+            </span>
+            <span className="text-body-sm text-text-muted">
+              precio del proyecto · {formatDate(project.projectFrom.observedOn)}
+            </span>
+          </>
         ) : (
-          <span className="text-body-sm text-text-muted">
-            {project.retired ? "Ya no se publica" : "Sin precio publicado"}
-          </span>
+          <span className="text-body-sm text-text-muted">{unpricedLabel(project.status)}</span>
         )}
         <span className="text-body-sm text-text-muted">{place}</span>
       </span>

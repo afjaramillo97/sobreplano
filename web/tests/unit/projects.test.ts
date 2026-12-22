@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import type {
   ProjectDetailOut,
   ProjectOut,
+  ProjectStatus,
   PublicationStatus,
   UnitTypeOut,
 } from "../../src/lib/api/client";
-import { MUNICIPALITY_NAMES, toProjectView, toUnitTypeView } from "../../src/lib/projects";
+import { MUNICIPALITY_NAMES, toProjectView, toUnitTypeView, unpricedLabel } from "../../src/lib/projects";
 
 let ids = 0;
 
@@ -50,7 +51,7 @@ const retired = (name: string, latest: [number, string], extra: { change?: numbe
   unit(name, { latest, status: "not_published", ...extra });
 
 /** The project's status by the API's rule, from its unit types. */
-function projectStatus(unitTypes: UnitTypeOut[]): PublicationStatus {
+function projectStatus(unitTypes: UnitTypeOut[]): ProjectStatus {
   if (unitTypes.some((u) => u.status === "current")) return "current";
   return unitTypes.some((u) => u.status === "not_published") ? "not_published" : "no_price";
 }
@@ -67,6 +68,10 @@ function project(unitTypes: UnitTypeOut[], extra: Partial<ProjectOut> = {}): Pro
     source_url: "https://example.com/torre-ejemplo",
     unit_types: unitTypes,
     status: projectStatus(unitTypes),
+    sale_status: "unknown",
+    housing_class: "unknown",
+    from_price: null,
+    whatsapp_number: null,
     cover_image_url: null,
     media: [],
     ...extra,
@@ -212,6 +217,74 @@ describe("a project the developer no longer publishes", () => {
     expect(view.lastSeen?.name).toBe("Tipo A");
     expect(view.lastSeen?.lastPriceCop).toBe(409_000_000);
     expect(view.lastSeen?.observedOn).toBe(BEFORE);
+  });
+});
+
+describe("the project's own desde (SPEC 16)", () => {
+  const own = (price_cop: number, observed_on: string, current = true) => ({ price_cop, observed_on, current });
+
+  it("shows when no unit type has a current price: Velvet", () => {
+    const view = toProjectView(
+      project([retired("Tipo A", [610_000_000, BEFORE])], {
+        status: "current",
+        from_price: own(619_800_000, TODAY),
+      }),
+    );
+    expect(view.from).toBeNull();
+    expect(view.projectFrom).toEqual({ priceCop: 619_800_000, observedOn: TODAY });
+    expect(view.lastObservedOn).toBe(TODAY);
+    expect(view.lastSeen).toBeNull();
+  });
+
+  it("gives way to a current unit type, whose day is the one shown", () => {
+    const view = toProjectView(
+      project([unit("Tipo A", { latest: [400_000_000, BEFORE] })], { from_price: own(390_000_000, TODAY) }),
+    );
+    expect(view.from?.name).toBe("Tipo A");
+    expect(view.projectFrom).toBeNull();
+    expect(view.lastObservedOn).toBe(BEFORE);
+  });
+
+  it("is only the last price seen once it is old", () => {
+    const view = toProjectView(
+      project([], { status: "not_published", from_price: own(619_800_000, BEFORE, false) }),
+    );
+    expect(view.projectFrom).toBeNull();
+    expect(view.lastSeen).toEqual({ name: null, lastPriceCop: 619_800_000, observedOn: BEFORE });
+  });
+});
+
+describe("a project no longer on offer (SPEC 16)", () => {
+  it("sold out: no current price, even inside its publication window", () => {
+    const view = toProjectView(
+      project([unit("Tipo A", { latest: [400_000_000, TODAY] })], { status: "sold_out", sale_status: "sold_out" }),
+    );
+    expect(view).toMatchObject({ status: "sold-out", from: null, projectFrom: null });
+    expect(view.unitTypes[0]).toMatchObject({ status: "sold", priceCop: null, pricePerM2Cop: null });
+    expect(view.lastSeen).toMatchObject({ name: "Tipo A", lastPriceCop: 400_000_000, observedOn: TODAY });
+    expect(unpricedLabel(view.status)).toBe("Vendido");
+  });
+
+  it("withdrawn: kept, without a price", () => {
+    const view = toProjectView(project([unit("Tipo A")], { status: "withdrawn" }));
+    expect(view).toMatchObject({ status: "withdrawn", from: null, lastSeen: null });
+    expect(unpricedLabel(view.status)).toBe("Ya no se publica");
+  });
+
+  it("a sold unit type of a project on sale is not its desde", () => {
+    const view = toProjectView(
+      project([
+        unit("Tipo A", { latest: [300_000_000, TODAY], status: "sold" }),
+        unit("Tipo B", { latest: [400_000_000, TODAY] }),
+      ]),
+    );
+    expect(view.from?.name).toBe("Tipo B");
+    expect(view.unitTypes[1]).toMatchObject({ name: "Tipo A", status: "sold", priceCop: null });
+  });
+
+  it("knows a launch", () => {
+    expect(toProjectView(project([], { sale_status: "launch" })).launch).toBe(true);
+    expect(toProjectView(project([], { sale_status: "selling" })).launch).toBe(false);
   });
 });
 

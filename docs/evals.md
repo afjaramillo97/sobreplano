@@ -597,7 +597,7 @@ the 63 (`price_citation` 26/28, `grounded` 68/68, `tools` 50/51). Three turns le
   "the developer's page does not say". Rule 20 now asks for the comparison.
 
 With `fd715a49bdf6`, the 11 cases those rules touch pass (S3, S9 to S13, R3, R8, R9, A8, C1; 0.04 USD). The
-whole set was not repeated with it.
+whole set then passed with it in the CI of #87: 63 cases, `price_citation` 28/28, `grounded` 68/68.
 
 ## Corpus watch classifier (SPEC 15c)
 

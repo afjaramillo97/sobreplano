@@ -241,19 +241,19 @@ Un commit por paso, en inglés. 16a son los pasos 1 a 7; 16b, los 8 a 12; las mi
 
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6), y se marca aquí.
 
-- [ ] Las verificaciones del paso 1 están en `docs/scrapers/*.md`, con la causa confirmada de Velvet y Puerto Vallarta.
-- [ ] Tests unitarios y de integración, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; `test_supabase_api_closed.py` cubre las tablas nuevas.
-- [ ] Tras la primera corrida en producción: los 8 vendidos de Londoño Gómez de la auditoría son `sold_out`, Vivaltta es `not_housing`, Acuarela del Parque y Art City son `withdrawn` (tras 3 días), y Velvet y Puerto Vallarta vuelven a `current` con su "desde".
-- [ ] El listado de `/proyectos/` ya no muestra "Sin precio publicado" en ningún proyecto vendido o retirado. _(Revisado en Chrome.)_
-- [ ] Mazzi, Ventto del Río y Ezzenti tienen ubicación y salen en el mapa.
-- [ ] Primavela tiene habitaciones en sus tipologías de "2 habitaciones"; el golden set de extracción no empeora.
-- [ ] Cada proyecto tiene `housing_class`; los que la página declara VIS están marcados.
-- [ ] El primer informe de salud llega por correo, y una prueba con un proyecto listado sin observación lo reporta.
-- [ ] En producción, una vista y un clic de prueba suman 1 en `project_events_daily`, sin ninguna columna con IP, user-agent ni identificador; un segundo clic en la misma sesión no suma.
-- [ ] "Escribir por WhatsApp" abre el chat con el texto de atribución en un proyecto de cada constructora.
-- [ ] El reporte de prueba de diciembre (`--month 2026-12`) se genera, llega por correo y queda en S3.
-- [ ] `/privacidad/` muestra la v2 y `/privacidad/v1/` sigue publicada; el JSON-LD de una ficha pasa el validador.
-- [ ] `ci.yml`, `web.yml`, `deploy-api.yml`, `deploy-web.yml` y `deploy-scraper.yml` en verde.
+- [x] Las verificaciones del paso 1 están en `docs/scrapers/*.md`, con la causa confirmada de Velvet y Puerto Vallarta. _(Las páginas dejaron de publicar el precio por tipología el 18 dic; `docs/scrapers/constructora-capital.md`.)_
+- [x] Tests unitarios y de integración, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; `test_supabase_api_closed.py` cubre las tablas nuevas. _(CI de #87; en local, 1.599 unitarios y 248 de integración.)_
+- [x] Tras la primera corrida en producción: los 8 vendidos de Londoño Gómez de la auditoría son `sold_out`, Vivaltta es `not_housing`, Acuarela del Parque y Art City son `withdrawn` (tras 3 días), y Velvet y Puerto Vallarta vuelven a `current` con su "desde". _(Corridas del 22 dic: 51 páginas, 0 fallas. Los 8 son `sold_out`; Acuarela del Parque, Art City y Réflex Living ya son `withdrawn`, porque su último listado es del 25 nov; Velvet desde 619,8 M y Puerto Vallarta desde 267,2 M.)_
+- [x] El listado de `/proyectos/` ya no muestra "Sin precio publicado" en ningún proyecto vendido o retirado. _(Revisado en Chrome.)_ _(22 dic: 39 proyectos, ninguno "Sin precio publicado".)_
+- [x] Mazzi, Ventto del Río y Ezzenti tienen ubicación y salen en el mapa. _(El mapa cuenta 39 de 39.)_
+- [x] Primavela tiene habitaciones en sus tipologías de "2 habitaciones"; el golden set de extracción no empeora. _(Sus 6 tipologías las tienen en producción; eval de extracción: precios 116/116, recall 98,3 %, campos 100 %.)_
+- [x] Cada proyecto tiene `housing_class`; los que la página declara VIS están marcados. _(54 de 54; 10 `vis` y 1 `vis_vip`, el resto `unknown`.)_
+- [x] El primer informe de salud llega por correo, y una prueba con un proyecto listado sin observación lo reporta. _(Enviado desde la Lambda el 22 dic con 4 hallazgos y recibido por Andrés; reporta Reserva de los Bosques, listado y con 14 corridas sin precio.)_
+- [x] En producción, una vista y un clic de prueba suman 1 en `project_events_daily`, sin ninguna columna con IP, user-agent ni identificador; un segundo clic en la misma sesión no suma. _(Mazzi, 22 dic: `view` 1 y `site` 1, iguales tras el segundo clic. Columnas: `project_id`, `day`, `kind`, `count`.)_
+- [x] "Escribir por WhatsApp" abre el chat con el texto de atribución en un proyecto de cada constructora. _(Andrés lo abrió en Mazzi y Velvet el 22 dic.)_
+- [x] El reporte de prueba de diciembre (`--month 2026-12`) se genera, llega por correo y queda en S3. _(Generado por la Lambda el 22 dic: 4 archivos en S3 y correo recibido por Andrés.)_
+- [x] `/privacidad/` muestra la v2 y `/privacidad/v1/` sigue publicada; el JSON-LD de una ficha pasa el validador. _(validator.schema.org sobre Mazzi: 0 errores, 0 advertencias.)_
+- [x] `ci.yml`, `web.yml`, `deploy-api.yml`, `deploy-web.yml` y `deploy-scraper.yml` en verde. _(`ci` y `web` en #87; los tres despliegues en `main` tras la fusión.)_
 
 ## Decisiones tomadas y descartadas
 

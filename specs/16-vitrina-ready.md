@@ -171,6 +171,20 @@ Todos los enlaces de salida llevan `utm_source=sobreplano`, `utm_medium=referral
 
 Cada ficha suma datos estructurados `schema.org/ApartmentComplex` con nombre, dirección, coordenadas, constructora (`Organization`) y enlace a la página oficial. Sin `Offer` ni precios: el precio "desde" no es una oferta de Sobreplano. Andrés registra el dominio en Google Search Console; sin tráfico, el reporte llegaría vacío.
 
+## Enmiendas del paso 1 (21 dic 2026)
+
+Lo que mostró el HTML guardado y las decisiones que cambian lo escrito arriba. El detalle está en `docs/scrapers/*.md`.
+
+- **Coordenadas _(Andrés)_:** se lee primero `!3d…!4d…`, que es el punto del lugar. `@lat,lon` es el centro de la vista y queda unos 285 m corrido; pasa a ser el último respaldo. La redirección se lee de la cabecera `Location`, sin pedir la página de Google.
+- **Rangos de habitaciones _(Andrés)_:** "1 o 2 habitaciones" es 1, el mínimo, como en el resto del golden set. No queda nulo.
+- **Primavela:** la extracción ya trae las habitaciones. Faltaban porque las tipologías se crearon cuando la página no las daba. El scraper llena una habitación o un baño guardado como nulo; nunca pisa uno que ya existe.
+- **Graz** no dice "Completamente vendido", pero sus 6 tipologías dicen "Vendido". Si todas las tarjetas de una página de Londoño Gómez están vendidas, el proyecto es `sold_out`.
+- **Bosque Alto** está vendido; **Reserva de los Bosques** no (lanzamiento, 0 de 5 vendidas).
+- **Vivaltta** salió del listado el 3 de diciembre y el scraper ya no la visita: la migración `0014` la marca `not_housing`.
+- **Ezzenti** ya publica un enlace de mapa: no necesita entrada en `data/locations.yaml`.
+- **Galerías cortas:** Mazzi, Verdeventura y Trópico publican esas fotos y ninguna se descarta. No hay nada que arreglar.
+- **Planos:** cada tarjeta trae el suyo. Se perdían al emparejar solo por área; ahora, si el área no decide, decide el nombre de la tarjeta.
+
 ## Plan de implementación
 
 Un commit por paso, en inglés. 16a son los pasos 1 a 7; 16b, los 8 a 12; las migraciones de 16a y 16b son `0014` y `0015`, en el orden en que se fusionen (quien fusione segundo reapunta `down_revision`).

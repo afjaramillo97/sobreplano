@@ -8,6 +8,10 @@ interface ImportMetaEnv {
   /** Origin of the fictitious catalog's local image server, http://127.0.0.1:4410, in test
    *  builds only (SPEC 14); production leaves it unset, so no http image is accepted. */
   readonly PUBLIC_MEDIA_TEST_ORIGIN?: string;
+  /** "true" shows "Ingresar" and the invitations, and opens the CSP to them (SPEC 17a). */
+  readonly PUBLIC_ACCOUNTS_ENABLED?: string;
+  /** The Supabase project the sign-in talks to; required with accounts on. */
+  readonly PUBLIC_SUPABASE_URL?: string;
   /** "live" makes the build read the bank rate from datos.gov.co (SPEC 11d). */
   readonly REFERENCE_RATE?: string;
 }

@@ -21,6 +21,8 @@ export const STREAM_PATH = "/advisor/chat/stream";
 export const CHAT_PATH = "/advisor/chat";
 export const CONSENTS_PATH = "/consents";
 export const EVENTS_PATH = "/events";
+/** The account of whoever signed in (SPEC 17a), with what hangs from it. */
+export const ME_PATH = "/me";
 export const TURNSTILE_HEADER = "x-turnstile-token";
 export const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 /** What POST /events counts (SPEC 16); the API's EventKind. */
@@ -43,6 +45,7 @@ const CACHED_PATHS = new Map([
   ["/minimum-wages", 86_400],
 ]);
 const ALLOWED_METHODS = "GET, HEAD, POST";
+const ME_METHODS = `${ALLOWED_METHODS}, PATCH, DELETE`;
 // Lambda and its function URL add request ids and traces: they say what runs behind the edge.
 const AWS_HEADER_PREFIXES = ["x-amzn-", "x-amz-"] as const;
 
@@ -53,18 +56,36 @@ export function apiPath(pathname: string): string | null {
   return path === "/" ? null : path;
 }
 
+/** Whether an API path is the account's, which needs a session. */
+export function isAccountPath(path: string): boolean {
+  return path === ME_PATH || path.startsWith(`${ME_PATH}/`);
+}
+
 /** Whether the bridge lets this method through to this API path. */
 export function isAllowed(method: string, path: string): boolean {
   if (method === "GET" || method === "HEAD") return true;
+  if (path === ME_PATH) return ["POST", "PATCH", "DELETE"].includes(method);
   return method === "POST" && [STREAM_PATH, CHAT_PATH, CONSENTS_PATH, EVENTS_PATH].includes(path);
 }
 
-/** The headers sent to the API: two of the client's, plus the origin secret and its IP. */
-export function forwardHeaders(client: Headers, originSecret: string, clientIp: string): Headers {
+/**
+ * The headers sent to the API: two of the client's, plus the origin secret and its IP. The
+ * session goes only where it is read: /projects is cached and must not vary per person.
+ */
+export function forwardHeaders(
+  client: Headers,
+  originSecret: string,
+  clientIp: string,
+  path: string,
+): Headers {
   const headers = new Headers();
   for (const name of FORWARDED_HEADERS) {
     const value = client.get(name);
     if (value !== null) headers.set(name, value);
+  }
+  const session = client.get("authorization");
+  if (session !== null && (isAccountPath(path) || path === STREAM_PATH)) {
+    headers.set("authorization", session);
   }
   headers.set("x-origin-secret", originSecret);
   headers.set("x-client-ip", clientIp);
@@ -156,13 +177,19 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
   const path = apiPath(url.pathname);
   if (path === null) return json(404, "Not Found");
   if (!isAllowed(request.method, path)) {
-    return json(405, "Method Not Allowed", { allow: ALLOWED_METHODS });
+    return json(405, "Method Not Allowed", { allow: path === ME_PATH ? ME_METHODS : ALLOWED_METHODS });
   }
   // The JSON endpoint has no Turnstile; the site only uses the stream.
   if (request.method === "POST" && path === CHAT_PATH) return json(403, "forbidden");
 
+  const account = isAccountPath(path);
+  // Refused here, so it never wakes the Lambda; whether the token is good, the API says.
+  if (account && !request.headers.has("authorization")) {
+    return json(401, "sign in required", { "www-authenticate": "Bearer" });
+  }
+
   const clientIp = request.headers.get("cf-connecting-ip") ?? "";
-  let body: BodyInit | null = request.method === "POST" ? request.body : null;
+  let body: BodyInit | null = ["POST", "PATCH"].includes(request.method) ? request.body : null;
   if (request.method === "POST" && path === EVENTS_PATH) {
     // No Turnstile: a beacon cannot solve one. A declared length over the limit is not read.
     if (Number(request.headers.get("content-length") ?? 0) > MAX_EVENT_BYTES) return json(413, "body too large");
@@ -171,7 +198,8 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
     // Answered like a counted one: a crawler that runs the page has nothing to retry.
     if (isBot(request.headers.get("user-agent"))) return new Response(null, { status: 204 });
     body = event;
-  } else if (request.method === "POST") {
+  } else if (request.method === "POST" && !account) {
+    // Not for /me: whoever has a session already passed Turnstile or Google.
     const token = request.headers.get(TURNSTILE_HEADER);
     if (!(await verifyTurnstile(token, clientIp, env.TURNSTILE_SECRET_KEY, fetchFn))) {
       return json(403, "turnstile failed");
@@ -184,7 +212,7 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
     upstream = await fetchFn(`${env.API_ORIGIN}${path}${url.search}`, {
       // FastAPI answers HEAD with 405 on its GET routes: ask with GET, return only the headers.
       method: head ? "GET" : request.method,
-      headers: forwardHeaders(request.headers, env.ORIGIN_SECRET, clientIp),
+      headers: forwardHeaders(request.headers, env.ORIGIN_SECRET, clientIp, path),
       body,
       redirect: "manual",
     });

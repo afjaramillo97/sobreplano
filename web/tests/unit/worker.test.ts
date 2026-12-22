@@ -74,6 +74,14 @@ describe("isAllowed", () => {
     ["POST", "/advisor/chat", true],
     ["POST", "/consents", true],
     ["POST", "/events", true],
+    ["POST", "/me", true],
+    ["PATCH", "/me", true],
+    ["DELETE", "/me", true],
+    ["GET", "/me/export", true],
+    ["PUT", "/me", false],
+    ["DELETE", "/me/export", false],
+    ["PATCH", "/projects", false],
+    ["DELETE", "/mexico", false],
     ["POST", "/projects", false],
     ["POST", "/minimum-wages", false],
     ["PUT", "/advisor/chat/stream", false],
@@ -97,13 +105,77 @@ describe("forwardHeaders", () => {
       "x-turnstile-token": "token",
       "user-agent": "curl",
     });
-    const headers = forwardHeaders(client, "origin-secret", "203.0.113.7");
+    const headers = forwardHeaders(client, "origin-secret", "203.0.113.7", "/projects");
     expect([...headers.entries()].sort()).toEqual([
       ["accept", "text/event-stream"],
       ["content-type", "application/json"],
       ["x-client-ip", "203.0.113.7"],
       ["x-origin-secret", "origin-secret"],
     ]);
+  });
+});
+
+describe("the session", () => {
+  it.each([
+    ["/me", true],
+    ["/me/export", true],
+    ["/advisor/chat/stream", true],
+    ["/projects", false],
+    ["/projects/alpha", false],
+    ["/consents", false],
+    ["/events", false],
+    ["/mexico", false],
+  ])("is forwarded to %s: %s", (path, forwarded) => {
+    const headers = forwardHeaders(new Headers({ authorization: "Bearer x" }), "s", "ip", path);
+    expect(headers.get("authorization")).toBe(forwarded ? "Bearer x" : null);
+  });
+
+  it.each([
+    ["GET", "/api/me"],
+    ["GET", "/api/me/export"],
+    ["POST", "/api/me"],
+    ["PATCH", "/api/me"],
+    ["DELETE", "/api/me"],
+  ])("is needed for %s %s: 401 at the edge without it", async (method, path) => {
+    const { calls, fetchFn } = fakeFetch();
+    const response = await handleApi(request(path, { method }), ENV, fetchFn);
+    expect([response.status, response.headers.get("www-authenticate")]).toEqual([401, "Bearer"]);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["POST", "PATCH"])("lets %s /me through with its body and no Turnstile", async (method) => {
+    const { calls, fetchFn } = fakeFetch();
+    const body = '{"display_name":"Ana"}';
+    const response = await handleApi(
+      request("/api/me", { method, body, headers: { authorization: "Bearer x" } }),
+      ENV,
+      fetchFn,
+    );
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(calls.map((call) => [call.url, call.init?.method])).toEqual([["https://api.example/me", method]]);
+    expect(await new Response(calls[0]?.init?.body).text()).toBe(body);
+  });
+
+  it("does not excuse the advisor from Turnstile", async () => {
+    const { apiCalls, fetchFn } = fakeFetch({ success: false });
+    const response = await handleApi(
+      request("/api/advisor/chat/stream", {
+        method: "POST",
+        body: "{}",
+        headers: { authorization: "Bearer x" },
+      }),
+      ENV,
+      fetchFn,
+    );
+    expect(response.status).toBe(403);
+    expect(apiCalls()).toEqual([]);
+  });
+
+  it("names the account's methods in its 405", async () => {
+    const { fetchFn } = fakeFetch();
+    const response = await handleApi(request("/api/me", { method: "PUT" }), ENV, fetchFn);
+    expect(response.headers.get("allow")).toBe("GET, HEAD, POST, PATCH, DELETE");
   });
 });
 
@@ -118,6 +190,8 @@ describe("cacheControl", () => {
     ["GET", "/projects", 500, "no-store"],
     ["GET", "/projects/alpha", 200, "no-store"],
     ["GET", "/health", 200, "no-store"],
+    ["GET", "/me", 200, "no-store"],
+    ["GET", "/me/export", 200, "no-store"],
     ["POST", "/advisor/chat/stream", 200, "no-store"],
   ])("%s %s %i -> %s", (method, path, status, expected) => {
     expect(cacheControl(method, path, status)).toBe(expected);

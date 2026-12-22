@@ -114,6 +114,8 @@ export type ProjectView = {
   neighborhood: string | null;
   location: { lat: number; lon: number } | null;
   sourceUrl: string;
+  /** The sales room's WhatsApp, digits with the country code; null when not published. */
+  whatsappNumber: string | null;
   status: ProjectStatus;
   /** The developer announces it as a launch. */
   launch: boolean;
@@ -264,6 +266,7 @@ export function toProjectView(project: ProjectOut): ProjectView {
     neighborhood: project.neighborhood,
     location: project.location ? { lat: project.location.lat, lon: project.location.lon } : null,
     sourceUrl: project.source_url,
+    whatsappNumber: project.whatsapp_number,
     status,
     launch: project.sale_status === "launch",
     housingClass: project.housing_class,

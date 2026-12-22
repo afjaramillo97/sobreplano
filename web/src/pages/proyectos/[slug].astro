@@ -21,6 +21,7 @@ import {
   imgSrcDirective,
   mediaHostsFrom,
   preconnectOrigins,
+  referralUrl,
   YOUTUBE_FRAME_ORIGIN,
 } from "@/lib/media";
 import { housingOf, isOffered, MUNICIPALITY_NAMES, type ProjectView } from "@/lib/projects";
@@ -51,6 +52,7 @@ const description = price
   : gone
     ? `${project.name}, de ${project.developer.name} en ${place}: ${sold ? "vendido" : "la constructora ya no lo publica"}; su último precio y su histórico.`
     : `${project.name}, de ${project.developer.name} en ${place}: tipologías y fuente del proyecto.`;
+const siteUrl = referralUrl(project.sourceUrl, project.slug, "site");
 const mapsQuery = location ? `${location.lat},${location.lon}` : null;
 const { images, tours, videoIds } = project.media;
 const hasPhotos = images.length > 0;
@@ -168,7 +170,7 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
                   {!withdrawn && (
                     <>
                       {" "}Puedes verlas en el{" "}
-                      <a href={project.sourceUrl} target="_blank" rel="noopener" class={linkClass}>
+                      <a href={siteUrl} data-event="site" target="_blank" rel="noopener" class={linkClass}>
                         sitio de {project.developer.name}
                         <span class="sr-only"> (se abre en otra pestaña)</span>
                       </a>
@@ -250,7 +252,7 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
           ) : (
             <>
               Los precios y las tipologías salen de la{" "}
-              <a href={project.sourceUrl} target="_blank" rel="noopener" class={linkClass}>
+              <a href={siteUrl} data-event="site" target="_blank" rel="noopener" class={linkClass}>
                 ficha del proyecto en el sitio de {project.developer.name}
                 <span class="sr-only"> (se abre en otra pestaña)</span>
               </a>

@@ -135,6 +135,8 @@ function ProjectInContext({
       </dl>
       <a
         href={`/proyectos/${project.slug}/`}
+        data-event-project={project.slug}
+        data-event="advisor_link"
         className={buttonVariants({ variant: "soft", className: "w-full" })}
       >
         Ver ficha del proyecto

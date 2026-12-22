@@ -4,6 +4,7 @@
 // unit type's tour is in the unit types table.
 import { buttonVariants } from "@/components/ui/button-variants";
 import Icon from "@/components/Icon";
+import { referralUrl } from "@/lib/media";
 import type { ProjectView } from "@/lib/projects";
 
 interface Props {
@@ -23,7 +24,8 @@ const unitTours = project.unitTypes.some((unit) => unit.tourUrl !== null);
           {tours.map((url, index) => (
             <li>
               <a
-                href={url}
+                href={referralUrl(url, project.slug, "tour")}
+                data-event="tour"
                 target="_blank"
                 rel="noopener"
                 class={buttonVariants({ variant: "soft", size: "sm" })}

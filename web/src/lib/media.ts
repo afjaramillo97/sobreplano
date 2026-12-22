@@ -143,13 +143,26 @@ export function preconnectOrigins(urls: readonly (string | null)[], max = MAX_PR
   return origins;
 }
 
-/** The developer's page of a project, tagged so the developer sees the visits came from here. */
-export function referralUrl(sourceUrl: string, slug: string): string {
-  const url = new URL(sourceUrl);
+/**
+ * A link to the developer's site from a project's page, tagged so the developer's own analytics
+ * says the visit came from here, about which project and from which kind of link.
+ */
+export function referralUrl(target: string, slug: string, kind: "site" | "tour" | "plan"): string {
+  const url = new URL(target);
   url.searchParams.set("utm_source", "sobreplano");
   url.searchParams.set("utm_medium", "referral");
   url.searchParams.set("utm_campaign", slug);
+  url.searchParams.set("utm_content", kind);
   return url.href;
+}
+
+/**
+ * The chat with the developer's sales room (SPEC 16), with a first message that says where the
+ * person saw the project: it is how the developer knows the contact comes from Sobreplano.
+ */
+export function whatsappUrl(number: string, projectName: string): string {
+  const text = `Hola, vi el proyecto ${projectName} en Sobreplano (viviendasobreplano.com) y quiero más información.`;
+  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }
 
 function parse(url: string): URL | null {

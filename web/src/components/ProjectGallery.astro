@@ -86,7 +86,8 @@ const alt = (n: number) => `Imagen ${n} de ${project.name}, publicada por ${proj
   <p class="mt-3 text-body-sm text-text-secondary">
     Imágenes: {project.developer.name} ·{" "}
     <a
-      href={referralUrl(project.sourceUrl, project.slug)}
+      href={referralUrl(project.sourceUrl, project.slug, "site")}
+      data-event="site"
       rel="noopener"
       class="font-bold text-action-soft-text underline-offset-4 hover:underline"
     >

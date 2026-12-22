@@ -7,7 +7,7 @@
 // subsidy profile come from legal/ (SPEC 15b).
 import AdvisorPage from "@/components/advisor/AdvisorPage";
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { allowedHostsFrom } from "@/lib/advisor/links";
+import { allowedHostsFrom, projectPages } from "@/lib/advisor/links";
 import { loadCatalog, sortByFrom } from "@/lib/catalog";
 import { loadAdvisorTexts } from "@/lib/privacy-texts";
 import { loadRegulationSources } from "@/lib/regulations";
@@ -40,5 +40,11 @@ const privacy = await loadAdvisorTexts();
   title="Asesor"
   description="Pregúntale al asesor de Sobreplano por los proyectos sobre plano del Valle de Aburrá: responde con los precios que publican las constructoras y cuánto han subido, y simula tu crédito o tu cuota inicial."
 >
-  <AdvisorPage client:load items={items} allowedHosts={allowedHosts} privacy={privacy} />
+  <AdvisorPage client:load items={items} allowedHosts={allowedHosts} pages={projectPages(catalog)} privacy={privacy} />
 </BaseLayout>
+
+<script>
+  import { initEvents } from "@/lib/events";
+
+  initEvents();
+</script>

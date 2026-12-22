@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allowedHostsFrom, linkPolicy } from "../../src/lib/advisor/links";
+import { allowedHostsFrom, linkPolicy, projectPages } from "../../src/lib/advisor/links";
 
 const hosts = allowedHostsFrom([
   "https://www.londonogomez.com/proyectos/arrayanes",
@@ -21,10 +21,12 @@ describe("linkPolicy", () => {
     expect(policy("/proyectos/arrayanes-del-sur/")).toEqual({
       href: "/proyectos/arrayanes-del-sur/",
       external: false,
+      project: "arrayanes-del-sur",
     });
     expect(policy("/proyectos/arrayanes-del-sur")).toEqual({
       href: "/proyectos/arrayanes-del-sur/",
       external: false,
+      project: "arrayanes-del-sur",
     });
   });
 
@@ -60,5 +62,21 @@ describe("linkPolicy", () => {
     "",
   ])("leaves %j as text", (href) => {
     expect(policy(href)).toBeNull();
+  });
+
+  it("tags a link to a project's own page, however it is written, and says which project", () => {
+    const tagged = linkPolicy(
+      hosts,
+      projectPages([{ slug: "arrayanes", sourceUrl: "https://www.londonogomez.com/proyectos/arrayanes/" }]),
+    );
+    expect(tagged("https://londonogomez.com/proyectos/arrayanes")).toEqual({
+      href: "https://londonogomez.com/proyectos/arrayanes?utm_source=sobreplano&utm_medium=referral&utm_campaign=arrayanes&utm_content=site",
+      external: true,
+      project: "arrayanes",
+    });
+    expect(tagged("https://londonogomez.com/proyectos/otro")).toEqual({
+      href: "https://londonogomez.com/proyectos/otro",
+      external: true,
+    });
   });
 });

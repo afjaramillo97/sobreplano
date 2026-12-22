@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatArea, formatCop, formatDate, formatPct } from "@/lib/format";
-import { cardUrl } from "@/lib/media";
+import { cardUrl, referralUrl } from "@/lib/media";
 import type { ProjectView, UnitTypeView } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
@@ -68,10 +68,12 @@ const dash = "—";
             {unit.floorPlan === null && unit.tourUrl === null && dash}
             {unit.floorPlan !== null && (
               <a
-                href={unit.floorPlan.url}
+                href={referralUrl(unit.floorPlan.url, project.slug, "plan")}
+                data-event="plan"
                 target="_blank"
                 rel="noopener"
                 data-plan={unit.name}
+                data-plan-src={unit.floorPlan.url}
                 data-plan-alt={`Planta de ${unit.name} en ${project.name}, publicada por ${project.developer.name}`}
                 aria-label={`Ver planta de ${unit.name}`}
                 class="group flex w-30 flex-col gap-1 rounded-md text-body-sm font-bold text-action-soft-text outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
@@ -88,7 +90,8 @@ const dash = "—";
             )}
             {unit.tourUrl !== null && (
               <a
-                href={unit.tourUrl}
+                href={referralUrl(unit.tourUrl, project.slug, "tour")}
+                data-event="tour"
                 target="_blank"
                 rel="noopener"
                 aria-label={`Recorrido de ${unit.name} en el sitio de ${project.developer.name}`}

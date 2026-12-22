@@ -7,8 +7,10 @@
 // "Agregar al comparador" (SPEC 11d), a small island.
 import { buttonVariants } from "@/components/ui/button";
 import { formatDate, formatMillions } from "@/lib/format";
+import { referralUrl, whatsappUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
-import { type ProjectView, unpricedLabel } from "@/lib/projects";
+import { isOffered, type ProjectView, unpricedLabel } from "@/lib/projects";
+import Icon from "./Icon";
 import CompareButton from "./compare/CompareButton";
 import PriceChangeBadge from "./PriceChangeBadge";
 
@@ -111,7 +113,8 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
     // A withdrawn project's page usually leads to the developer's general listing.
     !withdrawn && (
       <a
-        href={project.sourceUrl}
+        href={referralUrl(project.sourceUrl, project.slug, "site")}
+        data-event="site"
         target="_blank"
         rel="noopener"
         class={cn(
@@ -121,6 +124,22 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
         )}
       >
         Ver en el sitio de {project.developer.name}
+        <span class="sr-only">(se abre en otra pestaña)</span>
+      </a>
+    )
+  }
+  {
+    // Only a project on offer: a sold one has no sales room to write to.
+    isOffered(project.status) && project.whatsappNumber && (
+      <a
+        href={whatsappUrl(project.whatsappNumber, project.name)}
+        data-event="whatsapp"
+        target="_blank"
+        rel="noopener"
+        class={cn(buttonVariants({ size: "lg", variant: "outline" }), "w-full")}
+      >
+        <Icon name="message-outline" />
+        Escribir por WhatsApp
         <span class="sr-only">(se abre en otra pestaña)</span>
       </a>
     )

@@ -101,6 +101,7 @@ describe("toSearchItem", () => {
     neighborhood: "San Antonio de Prado",
     location: null,
     sourceUrl: "https://example.com",
+    whatsappNumber: null,
     status: "current",
     lastObservedOn: "2026-11-02",
     launch: false,

@@ -17,6 +17,7 @@ from sobreplano.domain.listings import (
     ProjectDetail,
     ProjectListing,
     ProjectPage,
+    ProjectStatus,
     PublicationStatus,
     UnitTypeDetail,
     UnitTypeListing,
@@ -182,7 +183,7 @@ class ProjectBase(BaseModel):
     neighborhood: str | None
     location: LocationOut | None  # null while the developer publishes no map
     source_url: str
-    status: PublicationStatus
+    status: ProjectStatus
     cover_image_url: str | None
     media: list[MediaOut]
 

@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from sobreplano.domain.catalog import GeoPoint, UnitType
+from sobreplano.domain.catalog import GeoPoint, Municipality, UnitType, exceeds_vis_cap
 from sobreplano.domain.errors import DomainValidationError
 
 
@@ -66,3 +66,10 @@ def test_unit_type_rejects_non_positive_areas(area: Decimal) -> None:
         make_unit_type(private_area_m2=area)
     with pytest.raises(DomainValidationError):
         make_unit_type(private_area_m2=None, built_area_m2=area)
+
+
+def test_the_vis_cap_is_150_minimum_wages_and_reaching_it_is_not_exceeding_it() -> None:
+    wage = 1_750_905
+    cap = 150 * wage
+    assert not exceeds_vis_cap(cap, wage, Municipality.BELLO)
+    assert exceeds_vis_cap(cap + 1, wage, Municipality.BELLO)

@@ -31,7 +31,7 @@ from sobreplano.domain.listings import (
     ProjectListing,
     ProjectPage,
     ProjectSort,
-    PublicationStatus,
+    ProjectStatus,
     UnitTypeDetail,
     UnitTypeListing,
     normalize_name,
@@ -430,7 +430,7 @@ def _with_media(listing: ProjectListing, media: _Media | None) -> ProjectListing
     A not_published project (SPEC 13) shows no media: the developer took its page down
     and the image URLs usually break with it.
     """
-    if media is None or listing.status is PublicationStatus.NOT_PUBLISHED:
+    if media is None or listing.status is ProjectStatus.NOT_PUBLISHED:
         return listing
     unit_types = [
         replace(

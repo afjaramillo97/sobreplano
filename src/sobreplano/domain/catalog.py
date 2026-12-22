@@ -1,6 +1,7 @@
 """Catalog entities: developers, projects and their unit types."""
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
@@ -21,6 +22,41 @@ class Municipality(StrEnum):
     COPACABANA = "copacabana"
     GIRARDOTA = "girardota"
     BARBOSA = "barbosa"
+
+
+class SaleStatus(StrEnum):
+    """What the developer's page says about the sale of a project (SPEC 16)."""
+
+    LAUNCH = "launch"
+    SELLING = "selling"
+    SOLD_OUT = "sold_out"
+    NOT_HOUSING = "not_housing"  # offices or lots, or a page that no longer has a project
+    UNKNOWN = "unknown"
+
+
+class HousingClass(StrEnum):
+    """Whether the developer announces a project as VIS or VIP; its word, never a ruling."""
+
+    VIS = "vis"
+    VIP = "vip"
+    VIS_VIP = "vis_vip"
+    NO_VIS = "no_vis"
+    UNKNOWN = "unknown"
+
+
+VIS_CLASSES = frozenset({HousingClass.VIS, HousingClass.VIP, HousingClass.VIS_VIP})
+# VIS price cap in minimum wages. All ten municipalities are in the Aburrá Valley, an
+# urban agglomeration of over a million people, where the cap is 150 and not 135.
+VIS_CAP_SMMLV: dict[Municipality, int] = dict.fromkeys(Municipality, 150)
+
+
+def exceeds_vis_cap(price_cop: int, minimum_wage_cop: int, municipality: Municipality) -> bool:
+    """Whether a price is above the VIS cap of its municipality with that minimum wage.
+
+    A check for the catalog health report only: a project announced as VIS is never
+    reclassified because of it.
+    """
+    return price_cop > VIS_CAP_SMMLV[municipality] * minimum_wage_cop
 
 
 @dataclass(frozen=True)
@@ -70,6 +106,12 @@ class Project:
     neighborhood: str | None
     location: GeoPoint | None  # None while the developer publishes no map
     source_url: str
+    sale_status: SaleStatus = SaleStatus.UNKNOWN
+    housing_class: HousingClass = HousingClass.UNKNOWN
+    # The last day the developer's listing had it; None if no run has seen it there.
+    last_listed_on: date | None = None
+    # The sales line the developer publishes: digits with the country code, never a person's.
+    whatsapp_number: str | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +129,7 @@ class UnitType:
     built_area_m2: Decimal | None  # at least one of the two areas must be present
     bedrooms: int | None  # None when the listing does not publish it
     bathrooms: int | None
+    sold_on: date | None = None  # the day its page first said "Vendido"; None while on sale
 
     def __post_init__(self) -> None:
         if self.private_area_m2 is None and self.built_area_m2 is None:

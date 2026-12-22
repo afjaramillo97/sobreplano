@@ -21,6 +21,7 @@ from sobreplano.domain.listings import (
     ProjectFilters,
     ProjectPage,
     ProjectSort,
+    ProjectStatus,
     PublicationStatus,
 )
 from sobreplano.domain.media import MediaKind, ProjectMedia
@@ -550,9 +551,9 @@ def publication(
     add_price(observations, later, 31, 400_000_000)
 
 
-def statuses(page: ProjectPage) -> dict[str, PublicationStatus]:
+def statuses(page: ProjectPage) -> dict[str, ProjectStatus | PublicationStatus]:
     """Status of each project and of each unit type, keyed "Project" and "Project/Unit"."""
-    result: dict[str, PublicationStatus] = {}
+    result: dict[str, ProjectStatus | PublicationStatus] = {}
     for item in page.items:
         result[item.name] = item.status
         for unit in item.unit_types:

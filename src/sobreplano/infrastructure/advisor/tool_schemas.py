@@ -18,6 +18,7 @@ from sobreplano.domain.listings import (
     PricePoint,
     ProjectDetail,
     ProjectListing,
+    ProjectStatus,
     PublicationStatus,
     UnitTypeListing,
 )
@@ -163,7 +164,7 @@ class ProjectOut(BaseModel):
 
     slug: str
     name: str
-    status: PublicationStatus
+    status: ProjectStatus
     developer: str
     municipality: str
     neighborhood: str | None = None

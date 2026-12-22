@@ -247,9 +247,21 @@ def test_listing_lists_every_project_unless_current_only(
 def test_status_is_an_enum_in_the_contract(client: TestClient) -> None:
     schemas = client.get("/openapi.json").json()["components"]["schemas"]
 
-    assert schemas["PublicationStatus"]["enum"] == ["current", "not_published", "no_price"]
-    for model in ("UnitTypeOut", "ProjectOut", "ProjectDetailOut", "UnitTypeDetailOut"):
-        assert schemas[model]["properties"]["status"] == {
-            "$ref": "#/components/schemas/PublicationStatus"
-        }, model
+    assert schemas["PublicationStatus"]["enum"] == ["current", "sold", "not_published", "no_price"]
+    assert schemas["ProjectStatus"]["enum"] == [
+        "sold_out",
+        "withdrawn",
+        "current",
+        "not_published",
+        "no_price",
+    ]
+    for model, enum in (
+        ("UnitTypeOut", "PublicationStatus"),
+        ("UnitTypeDetailOut", "PublicationStatus"),
+        ("ProjectOut", "ProjectStatus"),
+        ("ProjectDetailOut", "ProjectStatus"),
+    ):
+        assert schemas[model]["properties"]["status"] == {"$ref": f"#/components/schemas/{enum}"}, (
+            model
+        )
         assert "status" in schemas[model]["required"], model

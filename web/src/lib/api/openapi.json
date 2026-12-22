@@ -698,7 +698,7 @@
             "type": "string"
           },
           "status": {
-            "$ref": "#/components/schemas/PublicationStatus"
+            "$ref": "#/components/schemas/ProjectStatus"
           },
           "unit_types": {
             "items": {
@@ -823,7 +823,7 @@
             "type": "string"
           },
           "status": {
-            "$ref": "#/components/schemas/PublicationStatus"
+            "$ref": "#/components/schemas/ProjectStatus"
           },
           "unit_types": {
             "items": {
@@ -859,10 +859,23 @@
         "title": "ProjectSort",
         "type": "string"
       },
+      "ProjectStatus": {
+        "description": "Where a project stands today; the first that applies, in this order (SPEC 16).",
+        "enum": [
+          "sold_out",
+          "withdrawn",
+          "current",
+          "not_published",
+          "no_price"
+        ],
+        "title": "ProjectStatus",
+        "type": "string"
+      },
       "PublicationStatus": {
-        "description": "Whether the developer still publishes a unit type's (or project's) price.",
+        "description": "Whether the developer still publishes a unit type's price.",
         "enum": [
           "current",
+          "sold",
           "not_published",
           "no_price"
         ],

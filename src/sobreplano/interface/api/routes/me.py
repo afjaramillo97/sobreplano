@@ -3,7 +3,7 @@
 The person always comes from the token: no route takes an id. Nothing here is logged.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -33,7 +33,7 @@ from sobreplano.interface.api.dependencies import (
     SessionDep,
     SiteEventRepositoryDep,
 )
-from sobreplano.interface.api.rate_limit import AccountRateLimitDep
+from sobreplano.interface.api.rate_limit import AccountRateLimitDep, RateLimiterDep
 
 router = APIRouter(tags=["account"])
 
@@ -124,6 +124,7 @@ class ExportOut(BaseModel):
     account: dict[str, Any] | None
     identity: dict[str, Any]
     permissions: list[dict[str, Any]]
+    advisor_questions: dict[date, int]  # how many a day, never what they said
 
 
 def _me(view: AccountView) -> MeOut:
@@ -216,7 +217,10 @@ def rename_me(
 
 @router.get("/me/export")
 def export_me(
-    identity: RecentIdentityDep, accounts: AccountRepositoryDep, consents: ConsentRepositoryDep
+    identity: RecentIdentityDep,
+    accounts: AccountRepositoryDep,
+    consents: ConsentRepositoryDep,
+    limiter: RateLimiterDep,
 ) -> ExportOut:
     """Everything kept of the person, as JSON. 403 without a sign-in of the last 15 minutes."""
     try:
@@ -229,6 +233,7 @@ def export_me(
             "account": None if data["account"] is None else vars(data["account"]),
             "identity": data["identity"],
             "permissions": [vars(event) for event in data["permissions"]],
+            "advisor_questions": limiter.questions_of(identity.user_id),
         }
     )
 
@@ -239,6 +244,7 @@ def delete_me(
     accounts: AccountRepositoryDep,
     consents: ConsentRepositoryDep,
     session: SessionDep,
+    limiter: RateLimiterDep,
 ) -> DeletedOut:
     """Delete the account and its user in one transaction; only the permission's record stays.
 
@@ -246,4 +252,5 @@ def delete_me(
     """
     DeleteAccount(accounts, consents)(identity.user_id)
     session.commit()
+    limiter.forget_account(identity.user_id)
     return DeletedOut(id=identity.user_id, deleted_at=datetime.now(UTC))

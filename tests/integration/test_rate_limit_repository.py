@@ -166,3 +166,29 @@ def test_an_unreachable_database_raises_the_store_error() -> None:
     with pytest.raises(RateLimitStoreError):
         repository.hit("detail", "k", WINDOWS.minute_start, WINDOWS.day_start)
     engine.dispose()
+
+
+def test_a_refund_takes_one_back_from_the_day_only(
+    factory: sessionmaker[Session], client_key: str
+) -> None:
+    repository = SqlRateLimitRepository(factory)
+    hit(repository, client_key)
+    hit(repository, client_key)
+    repository.refund_day("detail", client_key, WINDOWS.day_start)
+    assert hit(repository, client_key) == WindowCounts(minute=3, day=2)
+    for _ in range(3):  # below zero is not possible: the row goes and the rest is nothing
+        repository.refund_day("detail", client_key, WINDOWS.day_start)
+    assert repository.days_of("detail", client_key) == {}
+    assert hit(repository, client_key).day == 1
+
+
+def test_a_client_is_forgotten_in_its_group_only(
+    factory: sessionmaker[Session], client_key: str
+) -> None:
+    repository = SqlRateLimitRepository(factory)
+    hit(repository, client_key)
+    repository.hit("list", client_key, WINDOWS.minute_start, WINDOWS.day_start)
+    assert repository.days_of("detail", client_key) == {WINDOWS.day_start: 1}
+    repository.forget("detail", client_key)
+    assert repository.days_of("detail", client_key) == {}
+    assert repository.days_of("list", client_key) == {WINDOWS.day_start: 1}

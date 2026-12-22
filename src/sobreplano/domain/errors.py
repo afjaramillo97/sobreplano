@@ -60,6 +60,10 @@ class AdvisorBudgetExceededError(Exception):
     """Raised when the advisor's daily budget in USD is spent; the model is not called."""
 
 
+class AdvisorReservedBudgetError(AdvisorBudgetExceededError):
+    """Raised when only the part of the budget kept for the accounts is left."""
+
+
 class AdvisorTurnLimitError(Exception):
     """Raised when a conversation already has the maximum number of messages."""
 

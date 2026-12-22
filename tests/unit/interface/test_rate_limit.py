@@ -57,6 +57,23 @@ class InMemoryCounters:
     def prune(self, before: datetime) -> int:
         return 0
 
+    def refund_day(self, bucket: str, client_key: str, day_start: datetime) -> None:
+        if self.down:
+            raise RateLimitStoreError("counters down")
+        key = (bucket, "day", client_key, day_start)
+        self.hits[key] = max(0, self.hits.get(key, 0) - 1)
+
+    def days_of(self, bucket: str, client_key: str) -> dict[datetime, int]:
+        return {
+            start: hits
+            for (group, kind, client, start), hits in self.hits.items()
+            if (group, kind, client) == (bucket, "day", client_key)
+        }
+
+    def forget(self, bucket: str, client_key: str) -> None:
+        for key in [key for key in self.hits if (key[0], key[2]) == (bucket, client_key)]:
+            del self.hits[key]
+
     def usage_since(self, since: datetime) -> list[ClientUsage]:
         return []
 
@@ -81,7 +98,12 @@ class CountingAdvisor:
         self.calls = 0
 
     def __call__(
-        self, thread_id: UUID | None, message: str, today: date, context: object = None
+        self,
+        thread_id: UUID | None,
+        message: str,
+        today: date,
+        context: object = None,
+        budget_usd: object = None,
     ) -> AdvisorAnswer:
         self.calls += 1
         reply = AdvisorReply(text="Hola.", tools_used=[], llm_calls=[], tool_calls=[])

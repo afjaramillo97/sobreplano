@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     advisor_reasoning_effort: str = "medium"
     # 0.20 USD a day caps the worst month at 6 USD, inside the project's 20 USD budget.
     advisor_daily_budget_usd: Decimal = Decimal("0.20")
+    # With accounts on, people without one are answered until the day's total spend reaches this;
+    # the rest is kept for the accounts (SPEC 17a).
+    advisor_anonymous_budget_usd: Decimal = Decimal("0.12")
     advisor_max_turns: int = Field(default=20, gt=0)
     # Regulations corpus (SPEC 15a): OpenAI's cheapest embedding model, checked on 2026-12-08.
     # Changing it re-embeds the whole corpus; the search never mixes models.
@@ -70,6 +73,12 @@ class Settings(BaseSettings):
     rate_limit_detail_per_day: int = Field(default=40, gt=0)
     rate_limit_advisor_per_minute: int = Field(default=5, gt=0)
     rate_limit_advisor_per_day: int = Field(default=30, gt=0)
+    # Off, the advisor ignores who signed in: the limit above for everyone and no reserve. On,
+    # these are the day's questions of an IP without an account, and of an account.
+    accounts_enabled: bool = False
+    rate_limit_advisor_anonymous_per_day: int = Field(default=10, gt=0)
+    rate_limit_advisor_account_per_minute: int = Field(default=5, gt=0)
+    rate_limit_advisor_account_per_day: int = Field(default=30, gt=0)
     # Consent events are never deleted, so their writes are capped too (SPEC 15b).
     rate_limit_consent_per_minute: int = Field(default=10, gt=0)
     rate_limit_consent_per_day: int = Field(default=50, gt=0)

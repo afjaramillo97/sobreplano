@@ -470,6 +470,10 @@ export interface components {
             account: {
                 [key: string]: unknown;
             } | null;
+            /** Advisor Questions */
+            advisor_questions: {
+                [key: string]: number;
+            };
             /**
              * Exported At
              * Format: date-time

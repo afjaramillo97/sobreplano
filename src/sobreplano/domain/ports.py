@@ -249,6 +249,9 @@ class RateLimitRepository(Protocol):
         """Delete windows that started before `before`; returns how many."""
         ...
 
+    def refund_day(self, bucket: str, client_key: str, day_start: datetime) -> None: ...
+    def days_of(self, bucket: str, client_key: str) -> dict[datetime, int]: ...  # by day start
+    def forget(self, bucket: str, client_key: str) -> None: ...  # every window of a client
     def usage_since(self, since: datetime) -> list[ClientUsage]:
         """Each client's usage per group in the windows started at or after since."""
         ...

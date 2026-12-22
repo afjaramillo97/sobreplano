@@ -350,6 +350,16 @@
             ],
             "title": "Account"
           },
+          "advisor_questions": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "format": "date"
+            },
+            "title": "Advisor Questions",
+            "type": "object"
+          },
           "exported_at": {
             "format": "date-time",
             "title": "Exported At",
@@ -373,7 +383,8 @@
           "exported_at",
           "account",
           "identity",
-          "permissions"
+          "permissions",
+          "advisor_questions"
         ],
         "title": "ExportOut",
         "type": "object"

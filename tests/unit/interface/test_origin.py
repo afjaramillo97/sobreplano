@@ -63,7 +63,12 @@ class Calls:
         self.limits += 1
 
     def ask(
-        self, thread_id: UUID | None, message: str, today: date, context: object = None
+        self,
+        thread_id: UUID | None,
+        message: str,
+        today: date,
+        context: object = None,
+        budget_usd: object = None,
     ) -> AdvisorAnswer:
         self.advisor += 1
         reply = AdvisorReply(text="Hola.", tools_used=[], llm_calls=[], tool_calls=[])

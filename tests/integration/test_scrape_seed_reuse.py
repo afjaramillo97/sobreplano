@@ -23,7 +23,10 @@ from sobreplano.infrastructure.db.models import PriceObservationRow, ProjectRow,
 from sobreplano.infrastructure.db.price_observation_repository import (
     SqlPriceObservationRepository,
 )
+from sobreplano.infrastructure.db.project_price_repository import SqlProjectPriceRepository
 from sobreplano.infrastructure.db.scrape_run_repository import SqlScrapeRunRepository
+from sobreplano.infrastructure.scraping.geo_links import ShortMapLinks
+from sobreplano.infrastructure.scraping.http_fetcher import HttpFetcher
 
 pytestmark = pytest.mark.integration
 
@@ -129,6 +132,8 @@ def test_page_reuses_the_seed_project_and_its_unit_type_by_area(
         runs=SqlScrapeRunRepository(session),
         catalog=catalog,
         record=RecordPriceObservation(SqlPriceObservationRepository(session)),
+        project_prices=SqlProjectPriceRepository(session),
+        map_links=ShortMapLinks(HttpFetcher()),  # never used: the page has a location
         now=lambda: NOW,
     ).execute()
 

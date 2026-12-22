@@ -10,7 +10,7 @@ from sobreplano.infrastructure.llm.prompt_store import APP_PROMPTS, load_prompt
 # shows up in review (SPEC 09).
 PINNED_VERSIONS = {
     "advisor_system": "bdd73bbc25d9",
-    "extractor": "6682e7fa8220",
+    "extractor": "059db0eb2386",
     "watch_classifier": "938c4f0dd886",
 }
 

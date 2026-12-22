@@ -1,7 +1,7 @@
 """Unit tests for mentioned_projects: which projects of the turn's tools an answer names."""
 
 from sobreplano.domain.advisor import ToolCallRecord
-from sobreplano.domain.listings import PublicationStatus
+from sobreplano.domain.listings import ProjectStatus, PublicationStatus
 from sobreplano.infrastructure.advisor.mentions import MAX_MENTIONED, mentioned_projects
 from sobreplano.infrastructure.advisor.tool_schemas import (
     CompareProjectsOut,
@@ -18,7 +18,7 @@ def project(slug: str, name: str) -> ProjectOut:
     return ProjectOut(
         slug=slug,
         name=name,
-        status=PublicationStatus.CURRENT,
+        status=ProjectStatus.CURRENT,
         developer="Constructora X",
         municipality="sabaneta",
         source_url=f"https://example.com/{slug}",
@@ -35,7 +35,7 @@ def get(slug: str, name: str) -> ToolCallRecord:
     detail = ProjectDetailOut(
         slug=slug,
         name=name,
-        status=PublicationStatus.CURRENT,
+        status=ProjectStatus.CURRENT,
         developer="Constructora X",
         municipality="sabaneta",
         source_url=f"https://example.com/{slug}",

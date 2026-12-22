@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import pairwise
 from uuid import UUID, uuid4
@@ -11,10 +11,18 @@ import pytest
 
 from sobreplano.application.record_price_observation import RecordPriceObservation
 from sobreplano.application.scrape_developer import ScrapeDeveloper
-from sobreplano.domain.catalog import Developer, GeoPoint, Municipality, Project, UnitType
+from sobreplano.domain.catalog import (
+    Developer,
+    GeoPoint,
+    HousingClass,
+    Municipality,
+    Project,
+    SaleStatus,
+    UnitType,
+)
 from sobreplano.domain.errors import ExtractionError, FetchError, PageParseError
 from sobreplano.domain.media import MediaKind, ProjectMedia
-from sobreplano.domain.pricing import PriceObservation
+from sobreplano.domain.pricing import PriceObservation, ProjectPriceObservation
 from sobreplano.domain.scraping import (
     ExtractedProject,
     ExtractedUnitType,
@@ -245,6 +253,51 @@ class InMemoryCatalog:
             replace(p, source_url=url) if p.id == project_id else p for p in self.projects
         ]
 
+    def mark_projects_listed(
+        self, developer_id: UUID, source_urls: Sequence[str], day: date
+    ) -> None:
+        self.projects = [
+            replace(p, last_listed_on=day)
+            if p.developer_id == developer_id and p.source_url in source_urls
+            else p
+            for p in self.projects
+        ]
+
+    def update_project_page(
+        self,
+        project_id: UUID,
+        *,
+        sale_status: SaleStatus,
+        housing_class: HousingClass,
+        whatsapp_number: str | None,
+        listed_on: date,
+    ) -> None:
+        self.projects = [
+            replace(
+                p,
+                sale_status=sale_status,
+                housing_class=housing_class,
+                whatsapp_number=whatsapp_number,
+                last_listed_on=listed_on,
+            )
+            if p.id == project_id
+            else p
+            for p in self.projects
+        ]
+
+    def update_unit_type_sold_on(self, unit_type_id: UUID, sold_on: date | None) -> None:
+        self.unit_types = [
+            replace(u, sold_on=sold_on) if u.id == unit_type_id else u for u in self.unit_types
+        ]
+
+    def update_unit_type_rooms(
+        self, unit_type_id: UUID, *, bedrooms: int | None, bathrooms: int | None
+    ) -> None:
+        self.unit_types = [
+            replace(u, bedrooms=bedrooms, bathrooms=bathrooms) if u.id == unit_type_id else u
+            for u in self.unit_types
+        ]
+
     def add_unit_type(self, unit_type: UnitType) -> None:
         self.unit_types.append(unit_type)
 
@@ -273,6 +326,28 @@ class InMemoryObservations:
         return [o for o in self.items if o.unit_type_id == unit_type_id]
 
 
+class InMemoryProjectPrices:
+    def __init__(self) -> None:
+        self.items: list[ProjectPriceObservation] = []
+
+    def add(self, observation: ProjectPriceObservation) -> bool:
+        key = (observation.project_id, observation.observed_on)
+        if key in {(o.project_id, o.observed_on) for o in self.items}:
+            return False
+        self.items.append(observation)
+        return True
+
+
+class FakeMapLinks:
+    def __init__(self) -> None:
+        self.points: dict[str, GeoPoint] = {}
+        self.asked: list[str] = []
+
+    def resolve(self, url: str) -> GeoPoint | None:
+        self.asked.append(url)
+        return self.points.get(url)
+
+
 @dataclass
 class World:
     site: FakeSite = field(default_factory=FakeSite)
@@ -281,6 +356,8 @@ class World:
     runs: FakeRuns = field(default_factory=FakeRuns)
     catalog: InMemoryCatalog = field(default_factory=InMemoryCatalog)
     observations: InMemoryObservations = field(default_factory=InMemoryObservations)
+    project_prices: InMemoryProjectPrices = field(default_factory=InMemoryProjectPrices)
+    map_links: FakeMapLinks = field(default_factory=FakeMapLinks)
     now: datetime = NOW
 
     def __post_init__(self) -> None:
@@ -300,6 +377,8 @@ class World:
             runs=self.runs,
             catalog=self.catalog,
             record=RecordPriceObservation(self.observations),
+            project_prices=self.project_prices,
+            map_links=self.map_links,
             now=lambda: self.now,
         )
 
@@ -959,3 +1038,189 @@ def test_a_page_without_prices_still_saves_its_media() -> None:
 
     assert report.pages_with_price == 0
     assert {m.kind for m in stored_media(world)} == {MediaKind.IMAGE, MediaKind.VIDEO}
+
+
+def test_a_plan_with_a_repeated_area_goes_to_the_unit_type_with_its_name() -> None:
+    # Parc Avignon: two towers with the same areas; the block's title says which is which.
+    media = tuple(
+        ProjectMedia(
+            kind=MediaKind.FLOOR_PLAN,
+            url=f"https://example.com/torre-{tower}.webp",
+            position=tower,
+            unit_areas=areas("145"),
+            unit_name=f"torre {tower}:  tipo 2",
+        )
+        for tower in (2, 3)
+    )
+    world = media_world(
+        unit("TORRE 2: Tipo 2", total="145"), unit("TORRE 3: Tipo 2", total="145"), media=media
+    )
+    report = world.use_case().execute()
+
+    names = {u.id: u.name for u in world.catalog.unit_types}
+    saved = {m.url: names[m.unit_type_id] for m in stored_media(world) if m.unit_type_id}
+    assert saved == {
+        "https://example.com/torre-2.webp": "TORRE 2: Tipo 2",
+        "https://example.com/torre-3.webp": "TORRE 3: Tipo 2",
+    }
+    assert report.media_unassigned == 0
+
+
+# Catalog status (SPEC 16)
+
+
+NODE = "/node/9"
+
+
+def status_world(*units: ExtractedUnitType) -> World:
+    world = World()
+    world.page(NODE, "velvet", project("Velvet", *units))
+    return world
+
+
+def change_page(world: World, **changes: object) -> None:
+    page = world.site.pages[NODE]
+    assert isinstance(page, ParsedProjectPage)
+    world.site.pages[NODE] = replace(page, **changes)  # type: ignore[arg-type]
+
+
+def next_day(world: World, *units: ExtractedUnitType, text: str = "texto nuevo") -> None:
+    """The next day's read, with a changed page text."""
+    world.now += timedelta(days=1)
+    world.fetcher.fetched_at = world.now
+    world.extractor.projects[text] = project("Velvet", *units)
+    change_page(world, text=text)
+
+
+def test_what_the_page_declares_is_stored_and_replaced_every_day() -> None:
+    world = status_world(unit())
+    change_page(
+        world,
+        sale_status=SaleStatus.LAUNCH,
+        housing_class=HousingClass.VIS,
+        whatsapp_number="573001112233",
+    )
+    world.use_case().execute()
+    stored = world.catalog.projects[0]
+    assert (stored.sale_status, stored.housing_class) == (SaleStatus.LAUNCH, HousingClass.VIS)
+    assert (stored.whatsapp_number, stored.last_listed_on) == ("573001112233", date(2026, 10, 30))
+
+    next_day(world, unit())
+    change_page(world, sale_status=SaleStatus.SOLD_OUT, whatsapp_number=None)
+    world.use_case().execute()
+    stored = world.catalog.projects[0]
+    assert stored.sale_status is SaleStatus.SOLD_OUT
+    assert (stored.whatsapp_number, stored.last_listed_on) == (None, date(2026, 10, 31))
+
+
+def test_a_project_price_alone_is_recorded_once_a_day_and_makes_the_run_succeed() -> None:
+    # Velvet since 2026-12-18: every plan says "Consultar precios" under "Desde $619,800,000".
+    world = status_world(unit(price_cop=None))
+    change_page(world, from_price_cop=619_800_000)
+    report = world.use_case().execute()
+
+    assert report.status is ScrapeRunStatus.SUCCEEDED
+    assert (report.project_prices_recorded, report.observations_recorded) == (1, 0)
+    price = world.project_prices.items[0]
+    assert price.project_id == world.catalog.projects[0].id
+    assert (price.price_cop, price.observed_on) == (619_800_000, date(2026, 10, 30))
+
+    again = world.use_case().execute(force=True)
+    assert again.status is ScrapeRunStatus.SUCCEEDED
+    assert again.project_prices_recorded == 0
+    assert len(world.project_prices.items) == 1
+
+
+def test_a_listed_project_whose_page_fails_is_still_listed(world: World) -> None:
+    for node in ("/node/1", "/node/2"):
+        world.site.pages[f"https://example.com{node}"] = world.site.pages.pop(node)
+    world.use_case().execute()
+    primavela = world.catalog.projects[0]
+    world.catalog.update_project_source_url(primavela.id, "https://example.com/node/1")
+    world.now = NOW + timedelta(days=1)
+    world.fetcher.fetched_at = world.now
+    world.fetcher.errors["https://example.com/node/1"] = FetchError("timeout")
+    world.use_case().execute()
+    assert world.catalog.projects[0].last_listed_on == date(2026, 10, 31)
+
+
+def test_a_project_out_of_the_listing_keeps_its_last_day(world: World) -> None:
+    world.use_case().execute()
+    del world.site.pages["/node/1"]
+    world.now = NOW + timedelta(days=1)
+    world.fetcher.fetched_at = world.now
+    world.use_case().execute()
+    days = {p.slug: p.last_listed_on for p in world.catalog.projects}
+    assert days == {"primavela": date(2026, 10, 30), "reflex-living": date(2026, 10, 31)}
+
+
+def test_a_sold_unit_type_is_marked_once_and_unmarked_when_priced_again() -> None:
+    world = status_world(unit("Tipo A", total="55"), unit("Tipo B", total="70"))
+    world.use_case().execute()
+
+    # "Tipo F" was never stored: a sold unit type is not added.
+    sold = [
+        replace(unit(name, price_cop=None, total=total, private=None), sold=True)
+        for name, total in (("tipo a", "55.02"), ("Tipo F", "99"))
+    ]
+    next_day(world, *sold, unit("Tipo B", total="70"))
+    report = world.use_case().execute()
+    assert report.unit_types_sold == 1
+    assert {u.name: u.sold_on for u in world.catalog.unit_types} == {
+        "Tipo A": date(2026, 10, 31),
+        "Tipo B": None,
+    }
+
+    next_day(world, *sold, unit("Tipo B", total="70"), text="otro texto")
+    world.use_case().execute()
+    assert world.catalog.unit_types[0].sold_on == date(2026, 10, 31)
+
+    next_day(world, unit("Tipo A", total="55"), text="de nuevo en venta")
+    world.use_case().execute()
+    assert world.catalog.unit_types[0].sold_on is None
+
+
+def test_missing_rooms_are_filled_in_and_stored_ones_never_change() -> None:
+    world = status_world(unit("Tipo A", bedrooms=None), unit("Tipo B", total="70", bedrooms=3))
+    world.use_case().execute()
+    next_day(world, unit("Tipo A", bedrooms=1), unit("Tipo B", total="70", bedrooms=2))
+    world.use_case().execute()
+    assert [(u.name, u.bedrooms) for u in world.catalog.unit_types] == [
+        ("Tipo A", 1),
+        ("Tipo B", 3),
+    ]
+
+
+def test_a_page_that_is_not_housing_is_never_added_nor_extracted() -> None:
+    world = status_world(unit())
+    change_page(world, sale_status=SaleStatus.NOT_HOUSING)
+    report = world.use_case().execute()
+    assert (report.pages_out_of_scope, report.projects_added) == (1, 0)
+    assert world.extractor.calls == []
+
+
+def test_a_stored_project_that_turns_out_not_to_be_housing_is_marked() -> None:
+    world = status_world(unit())
+    world.use_case().execute()
+    next_day(world)
+    change_page(world, sale_status=SaleStatus.NOT_HOUSING)
+    world.use_case().execute()
+    assert world.catalog.projects[0].sale_status is SaleStatus.NOT_HOUSING
+
+
+def test_a_short_map_link_is_resolved_only_while_there_is_no_location() -> None:
+    short = "https://maps.app.goo.gl/abc"
+    point = GeoPoint(lat=6.2660625, lon=-75.6096875)
+    world = status_world(unit())
+    change_page(world, location=None, map_link=short)
+    world.use_case().execute()
+    assert world.catalog.projects[0].location is None
+
+    world.map_links.points[short] = point
+    next_day(world, unit())
+    world.use_case().execute()
+    assert world.catalog.projects[0].location == point
+
+    next_day(world, unit(), text="tercer día")
+    world.use_case().execute()
+    assert world.map_links.asked == [short, short]

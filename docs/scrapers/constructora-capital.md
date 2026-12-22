@@ -93,6 +93,9 @@ Read from the 28 project pages stored in S3 on 2026-12-21 and from `page_extract
 
 **Trópico's gallery is short because the page has 8 images** (two tabs), all stored. No `media URL dropped` line for it.
 
+The scraper stores the header's "Desde" once a day in `project_price_observations`, tied to no
+unit type. A page with only that price counts as priced, so the run does not fail.
+
 ## What the pages contain (Axis and Acento, 2026-11-02)
 
 - **Prices:** comma thousands separator (`$ 710,200,000`), each followed by a dollar reference (`(223,124 US)`). Footnotes about VIS prices in pesos, SMMLV and dollar prices repeat on every page.

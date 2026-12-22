@@ -74,7 +74,7 @@ def test_identical_extraction_is_perfect() -> None:
         2,
         2,
         2,
-        8,
+        10,
     )
     assert score.problems == []
 
@@ -194,11 +194,12 @@ def test_null_price_matches_null() -> None:
 @pytest.mark.parametrize(
     ("fields", "fields_ok"),
     [
-        ({"private_area_m2": Decimal("55.55")}, 4),  # 0.05 m² off: inside the tolerance
-        ({"private_area_m2": Decimal("55.56")}, 3),
-        ({"total_area_m2": None}, 3),
-        ({"bedrooms": 3}, 3),
-        ({"bathrooms": None, "bedrooms": None}, 2),
+        ({"private_area_m2": Decimal("55.55")}, 5),  # 0.05 m² off: inside the tolerance
+        ({"private_area_m2": Decimal("55.56")}, 4),
+        ({"total_area_m2": None}, 4),
+        ({"bedrooms": 3}, 4),
+        ({"sold": True}, 4),
+        ({"bathrooms": None, "bedrooms": None}, 3),
     ],
 )
 def test_fields(fields: dict[str, object], fields_ok: int) -> None:

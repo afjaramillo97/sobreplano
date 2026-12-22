@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
 
-from sobreplano.domain.catalog import GeoPoint, Municipality
+from sobreplano.domain.catalog import GeoPoint, HousingClass, Municipality, SaleStatus
 from sobreplano.domain.errors import PageParseError
 from sobreplano.domain.media import MediaKind, ProjectMedia
-from sobreplano.domain.scraping import FetchedPage
+from sobreplano.domain.scraping import FetchedPage, ParsedProjectPage
 from sobreplano.infrastructure.scraping import londono_gomez
 from sobreplano.infrastructure.scraping.londono_gomez import (
     BASE_URL,
@@ -18,7 +18,6 @@ from sobreplano.infrastructure.scraping.londono_gomez import (
     LondonoGomezSite,
     municipality_from_name,
 )
-from sobreplano.infrastructure.scraping.manual_locations import MANUAL_LOCATIONS
 
 FIXTURES = Path(__file__).parent / "fixtures" / "londono_gomez"
 EZZENTI = GeoPoint(lat=6.2731, lon=-75.5871)
@@ -211,20 +210,9 @@ def test_no_project_map_gives_no_location_even_with_office_maps() -> None:
     assert parsed.location is None
 
 
-def test_manual_location_is_the_last_resort(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(MANUAL_LOCATIONS, "ezzenti", EZZENTI)
-    canonical = "https://londonogomez.com/proyecto-vivienda/antioquia/medellin/ezzenti/"
-    parsed = SITE.parse_project(project_page(canonical=canonical, map_link=None))
-    assert parsed is not None
-    assert parsed.location == EZZENTI
-
-
-def test_a_map_link_wins_over_the_manual_location(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(MANUAL_LOCATIONS, "ezzenti", EZZENTI)
-    canonical = "https://londonogomez.com/proyecto-vivienda/antioquia/medellin/ezzenti/"
-    parsed = SITE.parse_project(project_page(canonical=canonical))
-    assert parsed is not None
-    assert parsed.location == PRIMAVELA
+def test_a_short_map_link_is_left_for_later() -> None:
+    parsed = status_page('<a href="https://maps.app.goo.gl/jYGkWeYC">Ver en Google Maps</a>')
+    assert (parsed.location, parsed.map_link) == (None, "https://maps.app.goo.gl/jYGkWeYC")
 
 
 def test_swapped_coordinates_are_a_parse_error() -> None:
@@ -330,3 +318,100 @@ def test_reading_media_leaves_the_clean_text_unchanged(monkeypatch: pytest.Monke
     without_media = SITE.parse_project(media_page())
     assert with_media is not None and without_media is not None
     assert with_media.text == without_media.text
+
+
+# Catalog status (SPEC 16)
+
+
+def badge(label: str, project_type: str = "Apartamentos") -> str:
+    return (
+        '<div class="e-con-full"><h2 class="elementor-heading-title">'
+        f'{project_type}</h2><span class="estado-badge">{label}</span></div>'
+    )
+
+
+def block(name: str, *, sold: bool = False) -> str:
+    mark = '<h2 class="elementor-heading-title">Vendido</h2>' if sold else ""
+    plan = f"{UPLOADS}/2026/05/{name.replace(' ', '-').lower()}.webp"
+    return f"""<div class="e-con"><div class="e-con">
+      <div class="elementor-widget-image"><a href="{plan}"><img src="{plan}"></a></div></div>
+      <div class="e-con">{mark}<h2 class="elementor-heading-title">{name}</h2>
+      <p>Área total:</p><p>60 m²</p></div></div>"""
+
+
+# Another project's card, whose badge and link are not this project's.
+OTHER_PROJECT = f'<div class="elementor-widget-loop-grid">{badge("Completamente vendido")}</div>'
+
+
+def status_page(
+    *body: str, title: str = "Apartamentos en Bello", description: str = ""
+) -> ParsedProjectPage:
+    html = (
+        f'<html><head><title>{title}</title><link rel="canonical" href="{CANONICAL}"/>'
+        f'<meta name="description" content="{description}"/></head>'
+        f"<body>{''.join(body)}{OTHER_PROJECT}</body></html>"
+    )
+    page = FetchedPage(
+        url=CANONICAL, status=200, html=html, fetched_at=datetime(2026, 12, 21, tzinfo=UTC)
+    )
+    parsed = SITE.parse_project(page)
+    assert parsed is not None
+    return parsed
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("Lanzamiento", SaleStatus.LAUNCH),
+        ("En venta", SaleStatus.SELLING),
+        ("Construcción y venta", SaleStatus.SELLING),
+        ("Completamente vendido", SaleStatus.SOLD_OUT),
+        ("Preventa VIP", SaleStatus.UNKNOWN),
+    ],
+)
+def test_sale_status_is_the_projects_own_badge(label: str, expected: SaleStatus) -> None:
+    assert status_page(badge(label), block("Tipo A")).sale_status is expected
+
+
+def test_every_block_sold_is_sold_out_whatever_the_badge_says() -> None:
+    selling = badge("Construcción y venta")
+    all_sold = status_page(selling, block("Tipo A", sold=True), block("Tipo B", sold=True))
+    assert all_sold.sale_status is SaleStatus.SOLD_OUT
+    one_left = status_page(selling, block("Tipo A", sold=True), block("Tipo B"))
+    assert one_left.sale_status is SaleStatus.SELLING
+
+
+def test_a_page_about_offices_is_not_housing() -> None:
+    offices = status_page(title="Oficinas y consultorios en El Poblado")
+    assert offices.sale_status is SaleStatus.NOT_HOUSING
+    assert status_page(badge("En venta", "Consultorios")).sale_status is SaleStatus.NOT_HOUSING
+
+
+def test_a_page_with_no_badge_is_unknown_and_logged(caplog: pytest.LogCaptureFixture) -> None:
+    # A redesign breaks both selectors on every page: it must not empty the catalog.
+    with caplog.at_level("WARNING"):
+        assert status_page().sale_status is SaleStatus.UNKNOWN
+    assert "no sale badge" in caplog.text
+
+
+def test_vis_comes_from_the_description_and_never_from_the_body() -> None:
+    assert status_page("<p>Tope VIS 2026</p>").housing_class is HousingClass.UNKNOWN
+    declared = status_page(description="Apartamentos VIS en Bello")
+    assert declared.housing_class is HousingClass.VIS
+
+
+def test_the_whatsapp_number_is_the_pages_sales_one() -> None:
+    link = '<a href="https://api.whatsapp.com/send?phone=573001112233&text=Hola">Asesor</a>'
+    assert status_page(link).whatsapp_number == "573001112233"
+    assert status_page().whatsapp_number is None
+
+
+def test_a_plan_carries_its_blocks_title_not_the_sold_mark() -> None:
+    parsed = status_page(badge("En venta"), block("Tipo A1", sold=True))
+    assert [m.unit_name for m in parsed.media if m.kind is MediaKind.FLOOR_PLAN] == ["Tipo A1"]
+
+
+def test_the_sold_mark_follows_its_blocks_title_in_the_clean_text() -> None:
+    text = status_page(badge("En venta"), block("Tipo A"), block("Tipo B", sold=True)).text
+    lines = text.splitlines()
+    assert lines.index("Vendido") == lines.index("Tipo B") + 1

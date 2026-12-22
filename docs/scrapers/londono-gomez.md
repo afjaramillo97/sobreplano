@@ -116,6 +116,18 @@ Read from the 23 project pages stored in S3 on 2026-12-21, the runs of 2026-12-1
 
 The `@lat,lon` of those URLs is the **centre of the view**, about 285 m west of the place in Mazzi, Vittrio and Ezzenti. The place itself is `!3d{lat}!4d{lon}`, so that comes first (owner's decision, 2026-12-21).
 
+How the scraper uses it (`londono_gomez.py`, `page_labels.py`):
+
+- The badge gives `sale_status`; every block "Vendido" also means `sold_out` (Graz).
+- `not_housing` needs a title or type that names offices, lots or another use. A page with no
+  badge and no such title is `unknown` with a warning: a redesign must not empty the catalog.
+- "Vendido" is moved after the block's title before the clean text, so the model reads it as
+  part of its own block. A stored unit type gets `sold_on`; one never stored is not added.
+- A floor plan goes to the unit type with its block's name and about its area, else its area.
+- With no coordinates in the page, the first `maps.app.goo.gl` link costs one request, whose
+  `Location` is read and not followed. Only `https://www.google.com/maps…` is accepted. A
+  project that has a location never spends it. `data/locations.yaml` wins over the page.
+
 ## Filters
 
 Before fetching a project page, from its URL: keep only `antioquia` with a municipality in `Municipality`, and skip slugs with "outlet" or "prueba". The cards' type ("Apartamentos", "Suites", "Lotes", "Mixto"…) is not used: Rionegro, El Retiro, La Ceja, Jericó and Barranquilla, where the lots and offices are, fall out by municipality.

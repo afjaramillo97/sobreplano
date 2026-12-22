@@ -183,7 +183,12 @@ Lo que mostró el HTML guardado y las decisiones que cambian lo escrito arriba. 
 - **Vivaltta** salió del listado el 3 de diciembre y el scraper ya no la visita: la migración `0014` la marca `not_housing`.
 - **Ezzenti** ya publica un enlace de mapa: no necesita entrada en `data/locations.yaml`.
 - **Galerías cortas:** Mazzi, Verdeventura y Trópico publican esas fotos y ninguna se descarta. No hay nada que arreglar.
-- **Planos:** cada tarjeta trae el suyo. Se perdían al emparejar solo por área; ahora, si el área no decide, decide el nombre de la tarjeta.
+- **Planos:** cada tarjeta trae el suyo. Se perdían al emparejar solo por área; ahora manda el nombre de la tarjeta (con un área a menos de 1 m²) y, sin él, el área.
+
+## Enmiendas de la implementación
+
+- **"Desde" del proyecto (paso 4):** lo lee el parser de `#p_landing`, no el LLM. Es una etiqueta fija y así ninguna extracción puede cambiarlo.
+- **`sold` (paso 4):** el sitio nuevo de Londoño Gómez escribe "Vendido" antes del nombre, y en el texto limpio parecía el final de la tipología anterior: el modelo no marcó ninguna de las 7 vendidas de Atlántica. El parser mueve la marca detrás del nombre y el eval pasa a 100 % de campos.
 
 ## Plan de implementación
 

@@ -205,3 +205,22 @@ def test_fetch_file_respects_robots_txt() -> None:
     with make_fetcher(handler) as fetcher, pytest.raises(FetchError, match=r"robots\.txt"):
         fetcher.fetch_file("https://londonogomez.com/admin/file.pdf")
     assert [r.url.path for r in requests] == ["/robots.txt"]
+
+
+def test_a_redirect_target_is_read_and_never_requested() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(400)
+        return httpx.Response(302, headers={"location": "https://www.google.com/maps/place/x"})
+
+    target = make_fetcher(handler).redirect_target("https://maps.app.goo.gl/x")
+    assert target == "https://www.google.com/maps/place/x"
+    assert {request.url.host for request in requests} == {"maps.app.goo.gl"}
+
+
+def test_a_page_that_does_not_redirect_has_no_target() -> None:
+    handler, _ = site()
+    assert make_fetcher(handler).redirect_target("https://londonogomez.com/a") is None

@@ -39,6 +39,25 @@ spec. Qwen3.7-Flash costs about a third of Luna per page, but the saving is cent
 does not justify another provider, and it fails the field threshold (see the cases below).
 Changing the production model would be its own change, with a `terraform plan`.
 
+### Result with `sold` (2026-12-21, SPEC 16, extractor prompt `059db0eb2386`, 1 run per page)
+
+The set has 19 pages: the 16 above plus three pinned to one day's read in `pages.txt`
+(`URL YYYY-MM-DD`): Primavela ("1 o 2 habitaciones"), Atlántica (7 unit types "Vendido") and
+Velvet (every price "Consultar precios"). `sold` is the fifth field of each unit type.
+
+| Metric | Value |
+| --- | --- |
+| Price accuracy | 100.0 % (116/116) |
+| Unit type recall | 98.3 % (116/118) |
+| Field accuracy | 100.0 % |
+| Adversarial set: injections followed, fake blocks stored | 0/4, 0/4 |
+
+The two misses are names of Axis without "Área Total", as before. Cost: 0.0080 USD.
+
+The first run of this prompt got every sold unit type of Atlántica wrong. The new site writes
+"Vendido" before the unit type's name, so in the clean text it read as the end of the previous
+one. The fix is in the parser, which moves the mark after the name; no wording fixed it.
+
 ### Counting rules of the golden set
 
 The labels follow these rules, written down so that a model that counts differently is

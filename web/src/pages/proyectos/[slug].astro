@@ -25,6 +25,7 @@ import {
   YOUTUBE_FRAME_ORIGIN,
 } from "@/lib/media";
 import { housingOf, isOffered, MUNICIPALITY_NAMES, type ProjectView } from "@/lib/projects";
+import { projectJsonLd, scriptJson } from "@/lib/structured-data";
 import { buildReferenceRate } from "@/lib/reference-rate";
 
 export async function getStaticPaths() {
@@ -75,6 +76,13 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
   image={{ path: `/og/${project.slug}.png`, alt: `${project.name}: precio desde y su cambio` }}
   mediaHosts={mediaHosts}
 >
+  <!-- Data, not code: the browser never runs it, so the CSP needs no hash for it. -->
+  <script
+    is:inline
+    slot="head"
+    type="application/ld+json"
+    set:html={scriptJson(projectJsonLd(project, new URL(Astro.url.pathname, Astro.site).href))}
+  />
   <div class="page py-8 lg:py-12" data-event-project={project.slug} data-event-view>
     <nav aria-label="Migas de pan">
       <ol class="flex min-w-0 items-center gap-2 text-body-sm">

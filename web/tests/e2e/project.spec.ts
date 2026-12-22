@@ -161,3 +161,15 @@ test("the unit type tabs work with the keyboard alone, with a visible focus", as
   const outline = await next.evaluate((el) => getComputedStyle(el).outlineStyle);
   expect(outline).not.toBe("none");
 });
+
+test("a project page describes itself to search engines, without an offer", async ({ page }) => {
+  await page.goto("/proyectos/mirador-de-los-guaduales/");
+  const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? "");
+  expect(data).toMatchObject({
+    "@type": "ApartmentComplex",
+    name: "Mirador de los Guaduales",
+    address: { addressRegion: "Antioquia", addressCountry: "CO" },
+    subjectOf: { publisher: { "@type": "Organization", name: "Altamira Constructores" } },
+  });
+  expect(JSON.stringify(data)).not.toMatch(/offer|price/i);
+});

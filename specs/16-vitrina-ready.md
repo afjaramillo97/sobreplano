@@ -248,10 +248,10 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [x] Mazzi, Ventto del Río y Ezzenti tienen ubicación y salen en el mapa. _(El mapa cuenta 39 de 39.)_
 - [x] Primavela tiene habitaciones en sus tipologías de "2 habitaciones"; el golden set de extracción no empeora. _(Sus 6 tipologías las tienen en producción; eval de extracción: precios 116/116, recall 98,3 %, campos 100 %.)_
 - [x] Cada proyecto tiene `housing_class`; los que la página declara VIS están marcados. _(54 de 54; 10 `vis` y 1 `vis_vip`, el resto `unknown`.)_
-- [ ] El primer informe de salud llega por correo, y una prueba con un proyecto listado sin observación lo reporta.
+- [x] El primer informe de salud llega por correo, y una prueba con un proyecto listado sin observación lo reporta. _(Enviado desde la Lambda el 22 dic con 4 hallazgos y recibido por Andrés; reporta Reserva de los Bosques, listado y con 14 corridas sin precio.)_
 - [x] En producción, una vista y un clic de prueba suman 1 en `project_events_daily`, sin ninguna columna con IP, user-agent ni identificador; un segundo clic en la misma sesión no suma. _(Mazzi, 22 dic: `view` 1 y `site` 1, iguales tras el segundo clic. Columnas: `project_id`, `day`, `kind`, `count`.)_
-- [ ] "Escribir por WhatsApp" abre el chat con el texto de atribución en un proyecto de cada constructora.
-- [ ] El reporte de prueba de diciembre (`--month 2026-12`) se genera, llega por correo y queda en S3.
+- [x] "Escribir por WhatsApp" abre el chat con el texto de atribución en un proyecto de cada constructora. _(Andrés lo abrió en Mazzi y Velvet el 22 dic.)_
+- [x] El reporte de prueba de diciembre (`--month 2026-12`) se genera, llega por correo y queda en S3. _(Generado por la Lambda el 22 dic: 4 archivos en S3 y correo recibido por Andrés.)_
 - [x] `/privacidad/` muestra la v2 y `/privacidad/v1/` sigue publicada; el JSON-LD de una ficha pasa el validador. _(validator.schema.org sobre Mazzi: 0 errores, 0 advertencias.)_
 - [x] `ci.yml`, `web.yml`, `deploy-api.yml`, `deploy-web.yml` y `deploy-scraper.yml` en verde. _(`ci` y `web` en #87; los tres despliegues en `main` tras la fusión.)_
 

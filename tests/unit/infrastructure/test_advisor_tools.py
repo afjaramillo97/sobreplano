@@ -15,9 +15,10 @@ from langchain_core.tools import BaseTool
 from langgraph.graph import START, MessagesState, StateGraph  # pyright: ignore[reportMissingTypeStubs]
 from langgraph.prebuilt import ToolNode
 
-from sobreplano.domain.catalog import Municipality
+from sobreplano.domain.catalog import HousingClass, Municipality, SaleStatus
 from sobreplano.domain.listings import (
     DeveloperSummary,
+    FromPrice,
     LatestPrice,
     PricePoint,
     ProjectDetail,
@@ -457,3 +458,41 @@ def test_other_errors_are_not_swallowed(query: FakeQuery) -> None:
     tools = {tool.name: tool for tool in build_tools(query)}
     with pytest.raises(RuntimeError, match="database down"):
         run_in_tool_node(tools, "get_project", {"slug": "alpha"})
+
+
+# Catalog status (SPEC 16)
+
+
+def with_project(detail: ProjectDetail, **changes: Any) -> ProjectDetail:
+    return replace(detail, project=replace(detail.project, **changes))
+
+
+def test_the_projects_own_price_is_apart_from_its_unit_types() -> None:
+    velvet = with_project(
+        ALPHA,
+        from_price=FromPrice(619_800_000, date(2026, 12, 21), current=True),
+        housing_class=HousingClass.VIS,
+    )
+    tools = {tool.name: tool for tool in build_tools(FakeQuery([velvet, BETA]))}
+    price = {"price_cop": 619_800_000, "price_observed_on": "2026-12-21", "current": True}
+
+    [found, other] = call(tools, "search_projects")["projects"]
+    assert (found["project_from_price"], found["advertised_as"]) == (price, "vis")
+    assert "project_from_price" not in other
+    assert "advertised_as" not in other
+    assert call(tools, "get_project", slug="alpha")["project"]["project_from_price"] == price
+    compared = call(tools, "compare_projects", slugs=["alpha", "beta"])
+    assert compared["project_from_prices"] == [
+        {
+            "project_slug": "alpha",
+            "source_url": "https://example.com/alpha",
+            "project_from_price": price,
+        }
+    ]
+
+
+def test_a_page_that_is_not_housing_is_not_found() -> None:
+    offices = with_project(ALPHA, sale_status=SaleStatus.NOT_HOUSING)
+    tools = {tool.name: tool for tool in build_tools(FakeQuery([offices, BETA]))}
+    assert call(tools, "get_project", slug="alpha") == {"found": False}
+    assert call(tools, "compare_projects", slugs=["alpha", "beta"])["not_found"] == ["alpha"]

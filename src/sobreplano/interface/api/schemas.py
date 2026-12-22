@@ -8,10 +8,11 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from sobreplano.domain.catalog import Municipality
+from sobreplano.domain.catalog import HousingClass, Municipality, SaleStatus
 from sobreplano.domain.listings import (
     AreaBasis,
     DeveloperSummary,
+    FromPrice,
     LatestPrice,
     PricePoint,
     ProjectDetail,
@@ -59,6 +60,21 @@ class LatestPriceOut(BaseModel):
         return cls(price_cop=price.price_cop, observed_on=price.observed_on, source=price.source)
 
 
+class FromPriceOut(BaseModel):
+    """The project's own "Desde": the developer ties it to no unit type (SPEC 16).
+
+    current is false when it was last seen before the developer's publication window.
+    """
+
+    price_cop: int
+    observed_on: date
+    current: bool
+
+    @classmethod
+    def from_domain(cls, price: FromPrice) -> "FromPriceOut":
+        return cls(price_cop=price.price_cop, observed_on=price.observed_on, current=price.current)
+
+
 class PricePointOut(BaseModel):
     """One observed price on one day: the first price of a unit type or a history entry."""
 
@@ -99,8 +115,8 @@ class MediaOut(BaseModel):
 class UnitTypeOut(BaseModel):
     """A unit type with its latest and first price; areas are numbers, not strings.
 
-    status says whether the developer still publishes it: not_published keeps the last
-    price seen, so read it as "last seen on observed_on", never as a current price.
+    status says whether the developer still publishes it: not_published and sold keep the
+    last price seen, so read it as "last seen on observed_on", never as a current price.
     floor_plan and tour_url are null without one, for a project the developer no longer
     publishes, and for a developer that asked to take its media down.
     """
@@ -166,13 +182,16 @@ class UnitTypeDetailOut(UnitTypeOut):
 class ProjectBase(BaseModel):
     """Fields shared by the listing and the detail of a project.
 
-    status is current if one of its unit types is, else not_published if one has a price,
-    else no_price. In the listing it is computed from the unit types it carries.
+    status is the first that applies: sold_out (its page says so), withdrawn (out of the
+    developer's listing for 3 days of runs), current (a unit type or from_price is),
+    not_published (one of them has an older price), no_price. In the listing it is computed
+    from the unit types it carries. housing_class is what the developer's page declares, not
+    a legal check. whatsapp_number is the sales room's, with the country code.
 
     media are the project's own images (the cover first), then tours, then videos, each in
     the developer's order. cover_image_url is the cover's small copy, or the cover itself.
-    Both are empty for a not_published project and for a developer that asked to take its
-    media down.
+    Both are empty for a not_published or withdrawn project and for a developer that asked to
+    take its media down.
     """
 
     id: UUID
@@ -184,6 +203,10 @@ class ProjectBase(BaseModel):
     location: LocationOut | None  # null while the developer publishes no map
     source_url: str
     status: ProjectStatus
+    sale_status: SaleStatus
+    housing_class: HousingClass
+    from_price: FromPriceOut | None
+    whatsapp_number: str | None
     cover_image_url: str | None
     media: list[MediaOut]
 
@@ -215,7 +238,7 @@ class ProjectDetailOut(ProjectBase):
 
 
 class DeveloperSummaryOut(BaseModel):
-    """A developer with its number of projects."""
+    """A developer with its number of projects on sale."""
 
     slug: str
     name: str
@@ -337,6 +360,12 @@ def _project_fields(project: ProjectListing) -> dict[str, Any]:
         ),
         "source_url": project.source_url,
         "status": project.status,
+        "sale_status": project.sale_status,
+        "housing_class": project.housing_class,
+        "from_price": (
+            None if project.from_price is None else FromPriceOut.from_domain(project.from_price)
+        ),
+        "whatsapp_number": project.whatsapp_number,
         "cover_image_url": project.cover_image_url,
         "media": [MediaOut.from_domain(item) for item in project.media],
     }

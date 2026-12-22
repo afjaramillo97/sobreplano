@@ -9,7 +9,7 @@ from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.prebuilt.tool_node import ToolInvocationError
 from pydantic import BaseModel
 
-from sobreplano.domain.catalog import Municipality
+from sobreplano.domain.catalog import Municipality, SaleStatus
 from sobreplano.domain.errors import DomainValidationError, EmbeddingError, RegulationSearchError
 from sobreplano.domain.finance import (
     down_payment_plan,
@@ -17,7 +17,12 @@ from sobreplano.domain.finance import (
     simulate_mortgage,
     smmlv_to_cop,
 )
-from sobreplano.domain.listings import ProjectFilters, ProjectSort, PublicationStatus
+from sobreplano.domain.listings import (
+    ProjectDetail,
+    ProjectFilters,
+    ProjectSort,
+    PublicationStatus,
+)
 from sobreplano.domain.ports import (
     MinimumWageQuery,
     ProjectListingQuery,
@@ -38,6 +43,7 @@ from sobreplano.infrastructure.advisor.tool_schemas import (
     DeveloperOut,
     DownPaymentPlanArgs,
     DownPaymentPlanOut,
+    FromPriceOut,
     GetProjectArgs,
     GetProjectOut,
     ListDevelopersArgs,
@@ -46,6 +52,7 @@ from sobreplano.infrastructure.advisor.tool_schemas import (
     MortgageSimulationOut,
     ProjectDetailOut,
     ProjectOut,
+    ProjectPriceOut,
     RegulationDocumentOut,
     RegulationPassageOut,
     SearchProjectsArgs,
@@ -66,8 +73,9 @@ SEARCH_DESCRIPTION = (
     "Prices are in COP and are published 'from' prices. Returns the total number of matches "
     "and, per project, the unit types that meet the filters with their latest price and "
     "its observation date, price per m² and the change since the first observed price, as a "
-    "percentage and in pesos. Without a name, only what the developer still publishes is "
-    "returned; with a name, also what it no longer publishes, with status not_published."
+    "percentage and in pesos. project_from_price is the project's own 'from' price, which the "
+    "developer ties to no unit type. Without a name, only what is on sale and still published "
+    "is returned; with a name, also projects sold out, withdrawn or not_published."
 )
 GET_PROJECT_DESCRIPTION = (
     "Get one project by slug with, per unit type, the first, minimum and maximum observed "
@@ -230,10 +238,16 @@ def build_tools(
             )
         )
 
+    def housing_project(slug: str) -> ProjectDetail | None:
+        detail = query.get_project(slug)
+        if detail is None or detail.project.sale_status is SaleStatus.NOT_HOUSING:
+            return None
+        return detail
+
     def get_project(slug: str) -> str:
         if not detail_budget_allows(1):
             return DETAIL_LIMIT_RESULT
-        detail = query.get_project(slug)
+        detail = housing_project(slug)
         if detail is None:
             return _json(GetProjectOut(found=False))
         return _json(GetProjectOut(found=True, project=ProjectDetailOut.from_detail(detail)))
@@ -243,13 +257,23 @@ def build_tools(
             return DETAIL_LIMIT_RESULT
         rows: list[ComparisonRowOut] = []
         not_found: list[str] = []
+        from_prices: list[ProjectPriceOut] = []
         best: BestPricePerM2Out | None = None
         for slug in dict.fromkeys(slugs):  # drops repeated slugs, keeps the order
-            detail = query.get_project(slug)
+            detail = housing_project(slug)
             if detail is None:
                 not_found.append(slug)
                 continue
             project = detail.project
+            from_price = FromPriceOut.from_domain(project.from_price)
+            if from_price is not None:
+                from_prices.append(
+                    ProjectPriceOut(
+                        project_slug=project.slug,
+                        source_url=project.source_url,
+                        project_from_price=from_price,
+                    )
+                )
             for unit in project.unit_types:
                 rows.append(
                     ComparisonRowOut(
@@ -267,7 +291,14 @@ def build_tools(
                     best = BestPricePerM2Out(
                         project_slug=project.slug, unit_type=unit.name, price_per_m2_cop=per_m2
                     )
-        return _json(CompareProjectsOut(rows=rows, lowest_price_per_m2=best, not_found=not_found))
+        return _json(
+            CompareProjectsOut(
+                rows=rows,
+                project_from_prices=from_prices,
+                lowest_price_per_m2=best,
+                not_found=not_found,
+            )
+        )
 
     def list_developers() -> str:
         return _json(

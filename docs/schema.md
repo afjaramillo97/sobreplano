@@ -161,6 +161,21 @@ or a unit type missed for one or two runs; a unit type really withdrawn turns `n
 third good run without it. The rule reads `price_observations`, not `scrape_runs`, so it works the
 same on the fictitious catalogs, which have no runs.
 
+### Sale status and withdrawal (SPEC 16)
+
+- **Project status**, the first that applies: `sold_out` (its page says so), `withdrawn` (missing from
+  its developer's listing on the last 3 days with a succeeded run, by `projects.last_listed_on`),
+  `current`, `not_published`, `no_price`. A `sold_out` or `withdrawn` project is out of the listing, the
+  map and the advisor, except in a search by name. A `not_housing` page is in no list, and its detail
+  answers `410`.
+- **A project's own "Desde"** (`project_price_observations`, append-only, one per project and day) also
+  counts for the window and makes its project `current`. In the API it is `from_price`, with its date.
+  It never belongs to a unit type: price filters match a project by it only when no unit type is
+  current, and room or area filters then need an unsold unit type.
+- **Unit type status** adds `sold`, from `unit_types.sold_on`.
+- `catalog_snapshots` keeps the sale status, VIS class and gallery size of every project on the day of
+  each health report (`docs/deploy.md`), to tell what changed since the last one.
+
 **Nothing is deleted.** Observations stay append-only (constitution, principle 2): a retired unit
 type keeps its whole history, and the API keeps returning its last price with `status:
 not_published`. The history is what the site offers, the advisor needs the last price to answer

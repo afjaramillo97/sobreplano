@@ -11,12 +11,15 @@ type Unit = {
   private_area_m2?: number;
   built_area_m2?: number;
   observation?: Observation;
+  sold_on?: string;
   history?: Observation[];
 };
 type Project = (typeof catalog.projects)[number] & {
   neighborhood?: string;
   lat?: number;
   lon?: number;
+  sale_status?: string;
+  from_price?: Observation;
   unit_types: Unit[];
 };
 
@@ -37,7 +40,7 @@ const cutoff = (p: Project) => {
   return days[Math.min(days.length, 3) - 1]!;
 };
 const isCurrent = (p: Project, u: Unit) => !!u.observation && day(u.observation) >= cutoff(p);
-const isRetired = (p: Project, u: Unit) => !!u.observation && day(u.observation) < cutoff(p);
+const isRetired = (p: Project, u: Unit) => !u.sold_on && !!u.observation && day(u.observation) < cutoff(p);
 
 describe("fictitious catalog", () => {
   it("has at least 12 projects, five municipalities and three developers", () => {
@@ -88,10 +91,19 @@ describe("fictitious catalog", () => {
 
   it("has exactly one project its developer no longer publishes, with a history", () => {
     const retired = projects.filter(
-      (p) => p.unit_types.some((u) => isRetired(p, u)) && !p.unit_types.some((u) => isCurrent(p, u)),
+      (p) =>
+        !p.from_price &&
+        p.unit_types.some((u) => isRetired(p, u)) && !p.unit_types.some((u) => isCurrent(p, u)),
     );
     expect(retired.map((p) => p.slug)).toEqual(["portal-de-los-sauces"]);
     expect(retired[0]!.unit_types.some((u) => prices(u).length > 1)).toBe(true);
+  });
+
+  it("has a project on sale with only its own desde, and a sold one (SPEC 16)", () => {
+    const own = projects.filter((p) => p.from_price && !p.unit_types.some((u) => isCurrent(p, u)));
+    expect(own.map((p) => [p.slug, p.sale_status])).toEqual([["jardines-de-san-cristobal", "launch"]]);
+    const sold = projects.filter((p) => p.sale_status === "sold_out");
+    expect(sold.map((p) => p.slug)).toEqual(["colinas-de-barbosa"]);
   });
 
   it("has unpriced unit types, and a project with no price at all", () => {

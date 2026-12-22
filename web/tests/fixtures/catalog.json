@@ -1369,6 +1369,84 @@
           }
         }
       ]
+    },
+    {
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana",
+        "website_url": "https://example.com/ceiba/"
+      },
+      "name": "Jardines de San Cristóbal",
+      "slug": "jardines-de-san-cristobal",
+      "municipality": "medellin",
+      "neighborhood": "San Cristóbal",
+      "lat": 6.279,
+      "lon": -75.636,
+      "source_url": "https://example.com/ceiba/jardines-de-san-cristobal",
+      "sale_status": "launch",
+      "housing_class": "vis",
+      "whatsapp_number": "573000000000",
+      "from_price": {
+        "price_cop": 268000000,
+        "observed_at": "2026-11-02T08:00:00-05:00",
+        "source_url": "https://example.com/ceiba/jardines-de-san-cristobal"
+      },
+      "unit_types": [
+        {
+          "name": "Tipo 1",
+          "bedrooms": 2,
+          "bathrooms": 1,
+          "private_area_m2": 46,
+          "observation": {
+            "price_cop": 259000000,
+            "observed_at": "2026-08-01T08:00:00-05:00",
+            "source_url": "https://example.com/ceiba/jardines-de-san-cristobal"
+          }
+        },
+        {
+          "name": "Tipo 2",
+          "bedrooms": 3,
+          "bathrooms": 2,
+          "private_area_m2": 57.5
+        }
+      ]
+    },
+    {
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana",
+        "website_url": "https://example.com/ceiba/"
+      },
+      "name": "Colinas de Barbosa",
+      "slug": "colinas-de-barbosa",
+      "municipality": "barbosa",
+      "neighborhood": "Centro",
+      "lat": 6.439,
+      "lon": -75.3316,
+      "source_url": "https://example.com/ceiba/colinas-de-barbosa",
+      "sale_status": "sold_out",
+      "housing_class": "no_vis",
+      "unit_types": [
+        {
+          "name": "Tipo 1",
+          "bedrooms": 2,
+          "bathrooms": 2,
+          "private_area_m2": 58,
+          "sold_on": "2026-10-20",
+          "history": [
+            {
+              "price_cop": 241000000,
+              "observed_at": "2026-07-10T08:00:00-05:00",
+              "source_url": "https://example.com/ceiba/colinas-de-barbosa"
+            }
+          ],
+          "observation": {
+            "price_cop": 255000000,
+            "observed_at": "2026-08-01T08:00:00-05:00",
+            "source_url": "https://example.com/ceiba/colinas-de-barbosa"
+          }
+        }
+      ]
     }
   ]
 }

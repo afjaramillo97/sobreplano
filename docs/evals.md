@@ -580,6 +580,25 @@ that sentence alone R5 skipped `search_regulations` in 3 of 6 runs (5/5 before),
 says the subsidy's requirements still come from `search_regulations`. Prompt `bdd73bbc25d9`: R5
 3/3 with every check (no judge), P3 3/3 with `privacy` and no repeated figure. About 0.07 USD.
 
+## Sale status and the project's own price (SPEC 16)
+
+Cases S10 to S13, on two projects added to the evals catalog in Copacabana: Rincón de Muestra has a
+current "Desde" of its own (268M, 2 Nov) and an old unit type price that must not be given as today's;
+Colina de Prueba is sold out.
+
+### Run of 2026-12-21 (Luna, `vector`, judge Terra `d2ef367b2db5`, prompt `2983d621f47a`, then `fd715a49bdf6`)
+
+63 cases, 1 run each, in four groups, 0.22 USD in all. Every check and every calibrated rubric passes over
+the 63 (`price_citation` 26/28, `grounded` 68/68, `tools` 50/51). Three turns led to a prompt change:
+
+- S9 and S11 gave the last price of a retired and of a sold project without calling it a from price.
+  Rule 12 now gives the wording.
+- R9 ("¿es VIS?") stopped comparing the price with the cap, because the new rule 20 ended the answer at
+  "the developer's page does not say". Rule 20 now asks for the comparison.
+
+With `fd715a49bdf6`, the 11 cases those rules touch pass (S3, S9 to S13, R3, R8, R9, A8, C1; 0.04 USD). The
+whole set was not repeated with it.
+
 ## Corpus watch classifier (SPEC 15c)
 
 `evals/watch/items.jsonl`: 62 real items, 60 read on 2026-12-20 and 2 added on 2026-12-21. Each

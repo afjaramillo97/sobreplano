@@ -135,6 +135,17 @@ constructora dejó de publicar Terraza de Ensayo. Su último precio publicado fu
 $299.000.000 COP, observado el 3 de agosto de 2026; no es un precio vigente ni una oferta.",
 which also passed `price_citation`. The rest did not get worse against 2026-11-15.
 
+### Sale status and the project's own price (SPEC 16)
+
+- `sold_out` and `withdrawn` projects come only from a search by name; rule 12 says how to tell it, and
+  gives the wording of a last price ("su último precio publicado fue desde …").
+- `project_from_price` is the "Desde" a developer publishes for the whole project. Rule 20: it is cited
+  as "desde … (precio del proyecto)" with its date, never as a unit type's price nor for a price per m².
+- `advertised_as` is what the developer declares (VIS, VIP). The advisor repeats it as "la constructora
+  lo anuncia como VIS" and never decides it.
+
+Golden cases S10 to S13 cover it (`docs/evals.md`).
+
 ## Limits
 
 | Limit | Value | Where |

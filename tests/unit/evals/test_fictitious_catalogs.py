@@ -45,18 +45,21 @@ def statuses(seed: SeedFile) -> dict[tuple[str, str], PublicationStatus]:
                     ObservationSource.MANUAL,
                 )
             )
-            result[project.slug, unit.name] = unit_type_status(latest, cutoff)
+            result[project.slug, unit.name] = unit_type_status(
+                latest, cutoff, sold=unit.sold_on is not None
+            )
     return result
 
 
 def retired_projects(seed: SeedFile) -> list[str]:
-    """Slugs of the projects with a price and no current unit type."""
+    """Slugs of the projects with a price and no current unit type nor "from" price."""
     by_unit = statuses(seed)
     return [
         project.slug
         for project in seed.projects
         if PublicationStatus.NOT_PUBLISHED in _of(project, by_unit)
         and PublicationStatus.CURRENT not in _of(project, by_unit)
+        and project.from_price is None
     ]
 
 
@@ -102,5 +105,6 @@ def test_the_site_catalog_keeps_one_retired_unit_type_inside_a_current_project()
         ("distrito-laureles", "Estudio"),
         ("portal-de-los-sauces", "Tipo A"),
         ("portal-de-los-sauces", "Tipo B"),
+        ("jardines-de-san-cristobal", "Tipo 1"),  # its project keeps its own "from" price (SPEC 16)
     }
     assert by_unit["distrito-laureles", "Tipo 2"] == PublicationStatus.CURRENT

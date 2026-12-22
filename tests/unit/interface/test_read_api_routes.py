@@ -1,6 +1,7 @@
 """Contract of the read API routes with an in-memory query: no database, no mocks."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4
@@ -8,9 +9,10 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from sobreplano.domain.catalog import GeoPoint, Municipality
+from sobreplano.domain.catalog import GeoPoint, HousingClass, Municipality, SaleStatus
 from sobreplano.domain.listings import (
     DeveloperSummary,
+    FromPrice,
     LatestPrice,
     PricePoint,
     ProjectDetail,
@@ -52,6 +54,10 @@ PROJECT = ProjectListing(
     location=GeoPoint(lat=6.1735, lon=-75.5925),
     source_url="https://example.com/axis",
     unit_types=[UNIT],
+    sale_status=SaleStatus.LAUNCH,
+    housing_class=HousingClass.NO_VIS,
+    from_price=FromPrice(619_800_000, date(2026, 11, 3), current=True),
+    whatsapp_number="573001112233",
 )
 
 
@@ -69,6 +75,9 @@ class FakeQuery:
         return ProjectPage(items=[PROJECT], total=1)
 
     def get_project(self, slug: str) -> ProjectDetail | None:
+        if slug == "vivaltta":
+            offices = replace(PROJECT, slug=slug, sale_status=SaleStatus.NOT_HOUSING)
+            return ProjectDetail(offices, [])
         if slug != PROJECT.slug:
             return None
         return ProjectDetail(PROJECT, [UnitTypeDetail(UNIT, [FIRST, LAST])])
@@ -109,6 +118,13 @@ def test_detail_matches_the_contract(client: TestClient) -> None:
     assert unit["change_since_first_pct"] == 0.0
     assert unit["status"] == "current"
     assert body["status"] == "current"
+    assert (body["sale_status"], body["housing_class"]) == ("launch", "no_vis")
+    assert body["from_price"] == {
+        "price_cop": 619_800_000,
+        "observed_on": "2026-11-03",
+        "current": True,
+    }
+    assert body["whatsapp_number"] == "573001112233"
     assert unit["history"] == [
         {"observed_on": "2026-10-28", "price_cop": 716_500_000, "source": "manual"},
         {"observed_on": "2026-11-03", "price_cop": 716_500_000, "source": "scraper"},
@@ -120,6 +136,13 @@ def test_unknown_slug_is_404(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json() == {"detail": "project not found"}
+
+
+def test_a_page_that_is_not_housing_is_410(client: TestClient) -> None:
+    response = client.get("/projects/vivaltta")
+
+    assert response.status_code == 410
+    assert response.json() == {"detail": "not a housing project"}
 
 
 @pytest.mark.parametrize("slug", ["NO_VALIDO", "con_guion_bajo", "a" * 81, "Mayuscula"])

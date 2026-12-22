@@ -29,7 +29,7 @@ advisor = [
     "langgraph-checkpoint-postgres>=3.2.0",
 ]
 dev = [
-    "boto3-stubs[s3,ssm]>=1.43.123",
+    "boto3-stubs[s3,sesv2,ssm]>=1.43.123",
     "import-linter>=2.15",
     "pyright>=1.1.414",
     "pytest>=9.1.1",

@@ -64,6 +64,21 @@ variable "maintenance_schedule" {
   default = "cron(0 3 * * ? *)"
 }
 
+variable "report_schedules" {
+  description = "Report task -> EventBridge Scheduler expression, in America/Bogota time (SPEC 16)."
+  type        = map(string)
+  # After the scraper runs (6:00 and 6:15) and the site's rebuild (7:30).
+  default = {
+    "catalog_health" = "cron(47 7 ? * MON *)"
+  }
+}
+
+variable "report_email_from" {
+  description = "The only address the maintenance Lambda may send as; on the SES domain."
+  type        = string
+  default     = "informes@viviendasobreplano.com"
+}
+
 variable "rate_limited_alarm_threshold" {
   description = "429s in 15 minutes above which the rate limit alarm emails. Lower it only to test the alarm (docs/deploy.md)."
   type        = number

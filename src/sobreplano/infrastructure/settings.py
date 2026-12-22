@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     # Browser origins allowed to read the API (SPEC 11a), as a JSON list. Empty means no CORS
     # at all; never "*", since the detail route returns the protected price history.
     cors_allowed_origins: list[str] = []
+    # The owner's reports by email (SPEC 16), only in the maintenance Lambda. SES must know the
+    # sender's domain and, while in the sandbox, the recipient's address. Never in the repo.
+    report_email_to: str | None = None
+    report_email_from: str = "informes@viviendasobreplano.com"
     rate_limit_list_per_minute: int = Field(default=30, gt=0)
     rate_limit_list_per_day: int = Field(default=600, gt=0)
     # 40 a day is below the catalog's size: copying every history needs several IPs.

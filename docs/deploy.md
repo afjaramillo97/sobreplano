@@ -620,6 +620,23 @@ Measured on 2026-12-01: `/api/health` warm in 0.3 to 0.9 s (a new connection to 
 
 A turn slower than 60 s ends with an `error` event, not a cut: tested on 2026-12-01 through `wrangler dev` with a fake agent that never answers, the client got the `step`, a `: ping` every 15 s, and at 60 s `event: error` with `{"status":503,"detail":"advisor could not answer"}`.
 
+### The owner's reports by email (SPEC 16)
+
+The maintenance Lambda also runs `{"task": "catalog_health"}` on Mondays at 7:47 (schedules in
+`report_schedules`, `infra/variables.tf`). It emails what to look at in the catalog: projects still
+listed without a price on 2 or more runs, changes of sale status or VIS since the last report,
+galleries that lost more than half their photos, VIS projects over the cap, missing locations and
+rooms. With nothing to tell it says "Sin novedades". It publishes the count as the metric
+`Sobreplano/CatalogAnomalies` (embedded metric format, no permission needed).
+
+- **Addresses:** from `informes@viviendasobreplano.com` (the SES domain identity; nobody reads its
+  replies) to `REPORT_EMAIL_TO`, which Terraform sets to `alert_email`. While SES is in the sandbox
+  that address must be a verified identity.
+- **By hand:** `uv run --env-file .env.cloud python -m sobreplano.interface.cli.catalog_health` prints
+  the report and saves nothing; `--send` emails it and keeps the snapshot.
+- **If it fails**, `sobreplano-maintenance-errors` fires. The snapshot is saved after the email, so a
+  retry compares with the same week.
+
 ### Alarms
 
 | Alarm | When |

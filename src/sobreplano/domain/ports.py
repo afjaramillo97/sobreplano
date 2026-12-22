@@ -1,6 +1,6 @@
 """Ports: the repository interfaces that infrastructure implements."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -16,6 +16,7 @@ from sobreplano.domain.catalog import (
     SaleStatus,
     UnitType,
 )
+from sobreplano.domain.catalog_health import CatalogEntry, ProjectSnapshot
 from sobreplano.domain.consent import ConsentEvent, ConsentPurpose
 from sobreplano.domain.listings import (
     DeveloperSummary,
@@ -24,6 +25,7 @@ from sobreplano.domain.listings import (
     ProjectPage,
     ProjectSort,
 )
+from sobreplano.domain.mail import Email
 from sobreplano.domain.media import ProjectMedia
 from sobreplano.domain.pricing import PriceObservation, ProjectPriceObservation
 from sobreplano.domain.rate_limit import ClientUsage, WindowCounts
@@ -376,3 +378,23 @@ class WageFinder(Protocol):
     def find(
         self, year: int, items: Sequence[WatchItem], request: WatchRequest
     ) -> list[WageFinding]: ...  # WatchSourceError if it cannot search at all
+
+
+class Mailer(Protocol):
+    """Sends an email to the owner; the addresses are configuration."""
+
+    def send(self, email: Email) -> None: ...  # MailError
+
+
+class CatalogHealthSource(Protocol):
+    """The catalog as the weekly health report reads it (SPEC 16)."""
+
+    def entries(self) -> list[CatalogEntry]: ...  # every housing project, in any status
+    def run_days(self) -> dict[str, list[date]]: ...  # succeeded runs, by developer slug
+
+
+class CatalogSnapshotRepository(Protocol):
+    """One snapshot of the catalog per report, to tell what changed since the last one."""
+
+    def latest_before(self, day: date) -> tuple[date, dict[str, ProjectSnapshot]] | None: ...
+    def save(self, day: date, snapshot: Mapping[str, ProjectSnapshot]) -> None: ...  # upsert

@@ -85,3 +85,7 @@ class ConsentRejectedError(Exception):
 
 class RateLimitStoreError(Exception):
     """Raised when the rate limit counters cannot be read or written."""
+
+
+class MailError(Exception):
+    """Raised when an email could not be handed to the mail service."""

@@ -139,6 +139,20 @@ data "aws_iam_policy_document" "maintenance" {
     actions   = ["ssm:GetParameters"]
     resources = [for name in values(local.maintenance_ssm_parameters) : "${local.ssm_arn_prefix}${name}"]
   }
+
+  # The owner's reports (SPEC 16). SES checks the recipient's identity too while the account is
+  # in the sandbox, hence every identity of the account; the condition fixes the sender.
+  statement {
+    sid       = "SendReports"
+    actions   = ["ses:SendEmail", "ses:SendRawEmail"]
+    resources = ["arn:aws:ses:${var.region}:${local.account_id}:identity/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = [var.report_email_from]
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "maintenance" {
@@ -161,7 +175,9 @@ resource "aws_lambda_function" "maintenance" {
 
   environment {
     variables = {
-      SSM_PARAMETERS = join(",", [for variable, name in local.maintenance_ssm_parameters : "${variable}=${name}"])
+      SSM_PARAMETERS    = join(",", [for variable, name in local.maintenance_ssm_parameters : "${variable}=${name}"])
+      REPORT_EMAIL_TO   = var.alert_email
+      REPORT_EMAIL_FROM = var.report_email_from
     }
   }
 
@@ -182,7 +198,8 @@ resource "aws_lambda_function" "maintenance" {
 
 resource "aws_lambda_function_event_invoke_config" "maintenance" {
   function_name = aws_lambda_function.maintenance.function_name
-  # Both cleanups are idempotent, so Lambda's retries of a failed run are safe.
+  # The cleanups are idempotent, so Lambda's retries of a failed run are safe; a report that
+  # failed after its email would only arrive twice.
   maximum_retry_attempts       = 2
   maximum_event_age_in_seconds = 3600
 }
@@ -219,6 +236,30 @@ resource "aws_scheduler_schedule" "maintenance" {
     arn      = aws_lambda_function.maintenance.arn
     role_arn = aws_iam_role.maintenance_scheduler.arn
     input    = jsonencode({})
+
+    retry_policy {
+      maximum_retry_attempts       = 2
+      maximum_event_age_in_seconds = 3600
+    }
+  }
+}
+
+# The owner's reports (SPEC 16): the same Lambda, with the task's name in the event.
+resource "aws_scheduler_schedule" "report" {
+  for_each = var.report_schedules
+
+  name                         = "${local.maintenance_name}-${replace(each.key, "_", "-")}"
+  schedule_expression          = each.value
+  schedule_expression_timezone = "America/Bogota"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = aws_lambda_function.maintenance.arn
+    role_arn = aws_iam_role.maintenance_scheduler.arn
+    input    = jsonencode({ task = each.key })
 
     retry_policy {
       maximum_retry_attempts       = 2

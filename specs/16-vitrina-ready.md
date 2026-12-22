@@ -190,6 +190,16 @@ Lo que mostró el HTML guardado y las decisiones que cambian lo escrito arriba. 
 - **"Desde" del proyecto (paso 4):** lo lee el parser de `#p_landing`, no el LLM. Es una etiqueta fija y así ninguna extracción puede cambiarlo.
 - **`sold` (paso 4):** el sitio nuevo de Londoño Gómez escribe "Vendido" antes del nombre, y en el texto limpio parecía el final de la tipología anterior: el modelo no marcó ninguna de las 7 vendidas de Atlántica. El parser mueve la marca detrás del nombre y el eval pasa a 100 % de campos.
 
+- **Calculadora (paso 6):** la ficha pasa la clase a la calculadora con `/calculadora/?vivienda=vis|no-vis`. No se guarda hasta que la persona cambie algo.
+- **Informe de salud (paso 7):** no revisa el área porque el esquema ya obliga a tener una. Incluye los proyectos listados que nunca han tenido precio. La métrica sale en el log (embedded metric format), sin permiso nuevo.
+- **Prompt del asesor (paso 5):** además de la regla 20, la regla 12 fija cómo se dice un último precio, y la 20 pide comparar con el tope VIS cuando la página no declara nada (`docs/evals.md`).
+- **Eventos (paso 8):** si los contadores del límite están caídos, `/events` responde 503 y no cuenta. A un bot se le responde 204 sin contar.
+- **UTM (paso 9):** los llevan los enlaces al sitio, los recorridos y los planos, y los del asesor a la página de un proyecto. No los llevan las imágenes ni el reproductor de YouTube, que no son visitas a la constructora.
+- **WhatsApp (paso 9):** el botón sale solo en proyectos en venta.
+- **Reporte (paso 10):** "clics hacia la constructora" son sitio, WhatsApp y recorrido. Sin `--send`, el CLI guarda los archivos y no manda el correo.
+- **JSON-LD (paso 11):** `ApartmentComplex` no tiene un campo para la constructora; va como `publisher` (`Organization`) de la página oficial, en `subjectOf`.
+- **Política v2 (paso 11):** dice que rige desde el 22 de diciembre de 2026. Si se publica otro día, hay que cambiar la fecha antes de fusionar.
+
 ## Plan de implementación
 
 Un commit por paso, en inglés. 16a son los pasos 1 a 7; 16b, los 8 a 12; las migraciones de 16a y 16b son `0014` y `0015`, en el orden en que se fusionen (quien fusione segundo reapunta `down_revision`).

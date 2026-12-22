@@ -8,9 +8,10 @@ policy in item 6, in [terms-of-use.md](terms-of-use.md).
 
 - **Controller (Responsable):** Andrés Felipe Jaramillo Rueda, an individual, Itagüí (Antioquia).
   Contact for data requests: `datos@viviendasobreplano.com`, never the personal mailbox.
-- **Policy:** `legal/policy/v1.es.md` (governs) and `v1.en.md`, published at `/privacidad/` and
-  `/privacidad/v1/`, in force since 2026-12-20. Reviewed by the owner, not by a lawyer: the
-  lawyer's changes come out as v2 and ask for the permission again (see "Questions for the lawyer"
+- **Policy:** `legal/policy/v2.es.md` (governs) and `v2.en.md`, published at `/privacidad/` and
+  `/privacidad/v2/`, in force since 2026-12-22 (SPEC 16: it adds the counts of views and clicks,
+  changes no purpose and asks for no permission again). v1, of 2026-12-20, stays at `/privacidad/v1/`.
+  Reviewed by the owner, not by a lawyer: the lawyer's changes come out as the next version and ask for the permission again (see "Questions for the lawyer"
   in `specs/15b-subsidy-profile-and-privacy.md`).
 - **Notices:** `legal/notices/advisor_profile/v1.*.md` (the permission, hashed into every consent
   event) and `legal/notices/advisor_chat/v1.*.md` (the line under the advisor's message box).
@@ -95,6 +96,22 @@ Verified on 2026-12-19 unless said otherwise. Check them again before each polic
   *Data controls → Sharing* the three options (feedback, evaluation and fine-tuning data, inputs and
   outputs) are **Disabled**. Checked in the platform by the owner's browser.
 
+## Views and clicks are not personal data (SPEC 16)
+
+`project_events_daily` holds how many times a project was viewed or clicked in a day. Personal data
+is what can be linked to a person (Ley 1581, art. 3), and a total cannot: there is no row per visit,
+and no IP, user agent, referrer, cookie or identifier in the table, the request or the logs. So it
+needs no permission; the policy tells it all the same (v2, section 2).
+
+- The browser remembers in `sessionStorage` (`sobreplano.eventos.v1`) which pairs of project and kind
+  it already sent. It goes when the tab closes and is never sent.
+- The IP of the request is treated as in every route: Cloudflare sees it, and its HMAC is kept 2 days
+  for the limit. It is never stored next to the event.
+- The developers' reports carry only these totals. Pseudonymous analytics (SPEC 21) would be another
+  purpose, with its own text.
+- A project's WhatsApp number is the sales room's, published by the developer: a business contact.
+  The click opens WhatsApp, which then has its own policy; Sobreplano does not see the chat.
+
 ## Retention
 
 The policy's section 8. No rule sets these periods: Decreto 1377, art. 11, asks to keep data "for
@@ -112,6 +129,7 @@ power to sanction (CPACA, art. 52).
 | HMAC fragment in `rate_limited` lines | CloudWatch | 14 days | Log group retention (`infra/`) |
 | Requests to the model | OpenAI | Up to 30 days | OpenAI's terms |
 | Tokens and cost per conversation (`llm_usage`) | Supabase | No limit; after the conversation is deleted only its UUID is left | |
+| Totals of views and clicks | Supabase (`project_events_daily`), reports in S3 | No limit: not personal data | |
 | Request and reply emails | Controller's mailbox | While the request is handled and 3 years after | By hand |
 
 ## Rights: queries and claims

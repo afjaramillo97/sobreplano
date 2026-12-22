@@ -26,6 +26,12 @@ Raised during SPEC 09 (2026-11-13), reviewing the extraction golden set.
   spec that picks this up must first amend that principle, or wait for the developer's permission
   (the "Vitrina" license).
 
+## A cheaper check that clicks are real
+
+Left out of SPEC 16. `POST /events` trusts the limit per IP and the bot filter. If a report ever
+shows figures that do not add up, compare them with Cloudflare's requests to `/proyectos/*` before
+adding anything: an identifier would make the totals personal data.
+
 ## Stabilize unit type names
 
 Raised during SPEC 09 (2026-11-14), comparing extraction models.

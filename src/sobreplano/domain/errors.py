@@ -83,6 +83,14 @@ class ConsentRejectedError(Exception):
     """Raised when a consent event does not match a purpose in force or the notice it shows."""
 
 
+class InvalidTokenError(Exception):
+    """Raised when an access token is not ours, is expired or its user is gone."""
+
+
+class IdentityUnavailableError(Exception):
+    """Raised when a token cannot be checked now: the signing keys cannot be read."""
+
+
 class RateLimitStoreError(Exception):
     """Raised when the rate limit counters cannot be read or written."""
 

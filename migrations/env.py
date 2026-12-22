@@ -23,6 +23,10 @@ CHECKPOINTER_TABLES = frozenset(
 )
 
 
+# Migration 0016 writes it by hand: it points to auth.users, which the models do not know.
+HAND_WRITTEN_FOREIGN_KEYS = frozenset({"fk_accounts_user_id_users"})
+
+
 def include_object(
     obj: Any, name: str | None, type_: str, reflected: bool, compare_to: Any
 ) -> bool:
@@ -33,6 +37,8 @@ def include_object(
     if getattr(obj, "schema", None) not in (None, "public"):
         return False
     if type_ == "table" and name in CHECKPOINTER_TABLES:
+        return False
+    if type_ == "foreign_key_constraint" and name in HAND_WRITTEN_FOREIGN_KEYS:
         return False
     return alembic_helpers.include_object(obj, name, type_, reflected, compare_to)
 

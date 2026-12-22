@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     # sender's domain and, while in the sandbox, the recipient's address. Never in the repo.
     report_email_to: str | None = None
     report_email_from: str = "informes@viviendasobreplano.com"
+    # The monthly reports: a folder (git ignores data/) or "s3://bucket-name".
+    report_store: str = "data/reports"
     rate_limit_list_per_minute: int = Field(default=30, gt=0)
     rate_limit_list_per_day: int = Field(default=600, gt=0)
     # 40 a day is below the catalog's size: copying every history needs several IPs.

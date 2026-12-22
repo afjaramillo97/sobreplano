@@ -153,6 +153,12 @@ data "aws_iam_policy_document" "maintenance" {
       values   = [var.report_email_from]
     }
   }
+
+  statement {
+    sid       = "StoreReports"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.reports.arn}/*"]
+  }
 }
 
 resource "aws_iam_role_policy" "maintenance" {
@@ -178,6 +184,7 @@ resource "aws_lambda_function" "maintenance" {
       SSM_PARAMETERS    = join(",", [for variable, name in local.maintenance_ssm_parameters : "${variable}=${name}"])
       REPORT_EMAIL_TO   = var.alert_email
       REPORT_EMAIL_FROM = var.report_email_from
+      REPORT_STORE      = "s3://${aws_s3_bucket.reports.bucket}"
     }
   }
 

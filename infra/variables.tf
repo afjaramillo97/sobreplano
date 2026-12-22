@@ -69,7 +69,8 @@ variable "report_schedules" {
   type        = map(string)
   # After the scraper runs (6:00 and 6:15) and the site's rebuild (7:30).
   default = {
-    "catalog_health" = "cron(47 7 ? * MON *)"
+    "catalog_health"   = "cron(47 7 ? * MON *)"
+    "developer_report" = "cron(17 7 1 * ? *)"
   }
 }
 

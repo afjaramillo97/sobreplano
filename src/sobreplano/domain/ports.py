@@ -18,6 +18,7 @@ from sobreplano.domain.catalog import (
 )
 from sobreplano.domain.catalog_health import CatalogEntry, ProjectSnapshot
 from sobreplano.domain.consent import ConsentEvent, ConsentPurpose
+from sobreplano.domain.developer_report import DeveloperReport, Month
 from sobreplano.domain.events import EventKind
 from sobreplano.domain.listings import (
     DeveloperSummary,
@@ -391,6 +392,18 @@ class Mailer(Protocol):
     """Sends an email to the owner; the addresses are configuration."""
 
     def send(self, email: Email) -> None: ...  # MailError
+
+
+class DeveloperReportSource(Protocol):
+    """What the monthly report says of each developer (SPEC 16)."""
+
+    def reports(self, month: Month) -> list[DeveloperReport]: ...  # every developer, by name
+
+
+class ReportStore(Protocol):
+    """Keeps the monthly reports. A repeated key replaces the file."""
+
+    def save(self, key: str, content: str, media_type: str) -> str: ...  # where it is
 
 
 class CatalogHealthSource(Protocol):

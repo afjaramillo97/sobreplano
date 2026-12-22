@@ -1,6 +1,7 @@
 """Extraction golden set: labels, built from the cloud and S3, cached locally, never in git."""
 
 from collections.abc import Callable, Sequence
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -44,6 +45,7 @@ class ExpectedUnitType(BaseModel):
     private_area_m2: float | None
     bedrooms: int | None
     bathrooms: int | None
+    sold: bool = False
 
 
 class ExtractionLabel(BaseModel):
@@ -68,14 +70,28 @@ class LabelFile(BaseModel):
 
 
 def read_pages(path: Path = PAGES_PATH) -> list[str]:
-    """URLs of pages.txt; blank lines and # comments are skipped."""
+    """Lines of pages.txt: "URL" or "URL YYYY-MM-DD"; blank lines and # comments are skipped."""
     lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
     return [line for line in lines if line and not line.startswith("#")]
 
 
-def case_id(developer: str, url: str) -> str:
-    """Readable, stable id: developer slug plus the last segment of the URL."""
-    return f"{developer}-{url.rstrip('/').rsplit('/', 1)[-1]}"
+def split_page(line: str) -> tuple[str, date | None]:
+    """The URL of a pages.txt line and the day of the read it asks for, if any.
+
+    Raises:
+        GoldenBuildError: if what follows the URL is not a date.
+    """
+    url, _, day = line.partition(" ")
+    try:
+        return url, date.fromisoformat(day.strip()) if day.strip() else None
+    except ValueError as error:
+        raise GoldenBuildError(f"{url}: {day.strip()!r} is not a date") from error
+
+
+def case_id(developer: str, url: str, day: date | None = None) -> str:
+    """Readable, stable id: developer slug, last segment of the URL and the day, if pinned."""
+    name = f"{developer}-{url.rstrip('/').rsplit('/', 1)[-1]}"
+    return name if day is None else f"{name}-{day}"
 
 
 def label_from_extraction(
@@ -98,6 +114,7 @@ def label_from_extraction(
                 private_area_m2=unit.private_area_m2,
                 bedrooms=unit.bedrooms,
                 bathrooms=unit.bathrooms,
+                sold=unit.sold,
             )
             for unit in extraction.unit_types
         ],
@@ -121,23 +138,27 @@ def build_case(
     bucket: str,
     sites: dict[str, Callable[[], DeveloperSite]],
     url: str,
+    day: date | None = None,
 ) -> tuple[ExtractionLabel, str]:
-    """Label and clean text of one URL, from its latest scraped page in the cloud.
+    """Label and clean text of one URL, from its latest scraped page or the one of a day.
 
     Raises:
         GoldenBuildError: if the URL was never scraped, its site is unknown, the page is out
             of scope, its clean text no longer has the stored hash, or it has no extraction.
     """
-    row = session.execute(
+    statement = (
         select(ScrapedPageRow, DeveloperRow.slug)
         .join(ScrapeRunRow, ScrapeRunRow.id == ScrapedPageRow.scrape_run_id)
         .join(DeveloperRow, DeveloperRow.id == ScrapeRunRow.developer_id)
         .where(ScrapedPageRow.url == url)
         .order_by(ScrapedPageRow.fetched_at.desc())
         .limit(1)
-    ).one_or_none()
+    )
+    if day is not None:
+        statement = statement.where(ScrapeRunRow.run_on == day)
+    row = session.execute(statement).one_or_none()
     if row is None:
-        raise GoldenBuildError(f"{url}: never scraped")
+        raise GoldenBuildError(f"{url}: never scraped" + (f" on {day}" if day else ""))
     page, developer = row.tuple()
     if developer not in sites:
         raise GoldenBuildError(f"{url}: no site for developer {developer!r}")
@@ -163,7 +184,7 @@ def build_case(
         raise GoldenBuildError(f"{url}: no stored extraction of its text")
     extraction = ExtractedProject.model_validate(payload)
     return label_from_extraction(
-        case_id(developer, url), url, developer, sha, extraction
+        case_id(developer, url, day), url, developer, sha, extraction
     ), parsed.text
 
 

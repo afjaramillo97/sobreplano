@@ -13,12 +13,14 @@ from sobreplano.evals.extraction import golden
 from sobreplano.evals.extraction.golden import (
     ExpectedUnitType,
     ExtractionLabel,
+    GoldenBuildError,
     case_id,
     label_from_extraction,
     load_cache,
     merge_labels,
     read_pages,
     save_cache,
+    split_page,
 )
 from sobreplano.evals.extraction.runner import run_extraction_evals
 from sobreplano.evals.report import CostCap
@@ -49,9 +51,10 @@ def make_label(
     )
 
 
-def test_pages_file_has_16_urls_8_per_developer() -> None:
-    urls = read_pages()
-    assert len(urls) == len(set(urls)) == 16
+def test_pages_file_has_8_urls_per_developer_and_the_3_pinned_ones_of_spec_16() -> None:
+    lines = read_pages()
+    urls = [url for url, day in map(split_page, lines) if day is None]
+    assert len(lines) == len(set(lines)) == 19
     assert sum("londonogomez.com" in url for url in urls) == 8
     assert sum("constructoracapital.com" in url for url in urls) == 8
 
@@ -67,6 +70,14 @@ def test_case_id() -> None:
         case_id("constructora-capital", "https://x.com/proyecto/1/envigado/262/axis/")
         == "constructora-capital-axis"
     )
+
+
+def test_a_line_may_pin_the_day_of_the_read() -> None:
+    assert split_page("https://a.com/x") == ("https://a.com/x", None)
+    url, day = split_page("https://a.com/x 2026-12-21")
+    assert case_id("capital", url, day) == "capital-x-2026-12-21"
+    with pytest.raises(GoldenBuildError, match="not a date"):
+        split_page("https://a.com/x ayer")
 
 
 def test_label_starts_from_the_stored_extraction_unreviewed() -> None:

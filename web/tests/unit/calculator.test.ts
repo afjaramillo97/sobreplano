@@ -25,6 +25,8 @@ function item(slug: string, ...prices: number[]): SearchItem {
     status: prices.length > 0 ? "current" : "no-price",
     lastObservedOn: prices.length > 0 ? "2026-11-02" : null,
     coverImageUrl: null,
+    launch: false,
+    projectFrom: null,
     units: prices.map((priceCop, i) => ({
       name: `Tipo ${i + 1}`,
       bedrooms: 2,

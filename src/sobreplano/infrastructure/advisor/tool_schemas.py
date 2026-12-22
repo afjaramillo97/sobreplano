@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from sobreplano.domain.catalog import Municipality
+from sobreplano.domain.catalog import HousingClass, Municipality
 from sobreplano.domain.finance import (
     DEFAULT_DOWN_PAYMENT_PCT,
     Affordability,
@@ -15,9 +15,11 @@ from sobreplano.domain.finance import (
 )
 from sobreplano.domain.listings import (
     DeveloperSummary,
+    FromPrice,
     PricePoint,
     ProjectDetail,
     ProjectListing,
+    ProjectStatus,
     PublicationStatus,
     UnitTypeListing,
 )
@@ -158,16 +160,39 @@ class UnitTypeOut(BaseModel):
         )
 
 
+class FromPriceOut(BaseModel):
+    """The project's own "from" price, tied to no unit type; current=false is the last seen."""
+
+    price_cop: int
+    price_observed_on: date
+    current: bool
+
+    @classmethod
+    def from_domain(cls, price: FromPrice | None) -> "FromPriceOut | None":
+        if price is None:
+            return None
+        return cls(
+            price_cop=price.price_cop, price_observed_on=price.observed_on, current=price.current
+        )
+
+
+def _advertised_as(housing_class: HousingClass) -> str | None:
+    """What the developer advertises; None when its page says nothing, so the model is not told."""
+    return None if housing_class is HousingClass.UNKNOWN else housing_class.value
+
+
 class ProjectOut(BaseModel):
     """A project with the unit types that matched; not_published if none is still published."""
 
     slug: str
     name: str
-    status: PublicationStatus
+    status: ProjectStatus
     developer: str
     municipality: str
     neighborhood: str | None = None
     source_url: str
+    project_from_price: FromPriceOut | None = None
+    advertised_as: str | None = None  # vis, vip, vis_vip or no_vis, as the developer says
     unit_types: list[UnitTypeOut]
 
     @classmethod
@@ -180,6 +205,8 @@ class ProjectOut(BaseModel):
             municipality=project.municipality.value,
             neighborhood=project.neighborhood,
             source_url=project.source_url,
+            project_from_price=FromPriceOut.from_domain(project.from_price),
+            advertised_as=_advertised_as(project.housing_class),
             unit_types=[UnitTypeOut.from_domain(unit) for unit in project.unit_types],
         )
 
@@ -253,6 +280,8 @@ class ProjectDetailOut(ProjectOut):
             municipality=project.municipality.value,
             neighborhood=project.neighborhood,
             source_url=project.source_url,
+            project_from_price=FromPriceOut.from_domain(project.from_price),
+            advertised_as=_advertised_as(project.housing_class),
             unit_types=units,
         )
 
@@ -273,6 +302,14 @@ class ComparisonRowOut(UnitTypeOut):
     source_url: str
 
 
+class ProjectPriceOut(BaseModel):
+    """A compared project's own "from" price, when it has one."""
+
+    project_slug: str
+    source_url: str
+    project_from_price: FromPriceOut
+
+
 class BestPricePerM2Out(BaseModel):
     """The current unit type with the lowest price per m² among the compared ones."""
 
@@ -285,6 +322,7 @@ class CompareProjectsOut(BaseModel):
     """Result of compare_projects."""
 
     rows: list[ComparisonRowOut]
+    project_from_prices: list[ProjectPriceOut] = []
     lowest_price_per_m2: BestPricePerM2Out | None = None
     not_found: list[str] = []
 

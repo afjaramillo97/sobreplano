@@ -9,6 +9,7 @@ import {
   mediaHostsFrom,
   preconnectOrigins,
   referralUrl,
+  whatsappUrl,
   safeLinkUrl,
   safeMediaUrl,
   sourceHosts,
@@ -178,8 +179,18 @@ describe("mediaHostsFrom", () => {
 
 describe("referralUrl", () => {
   it("adds the UTM tags and keeps the developer's own query", () => {
-    expect(referralUrl("https://londonogomez.com/proyecto/?x=1", "primavela")).toBe(
-      "https://londonogomez.com/proyecto/?x=1&utm_source=sobreplano&utm_medium=referral&utm_campaign=primavela",
+    expect(referralUrl("https://londonogomez.com/proyecto/?x=1", "primavela", "site")).toBe(
+      "https://londonogomez.com/proyecto/?x=1&utm_source=sobreplano&utm_medium=referral&utm_campaign=primavela&utm_content=site",
+    );
+  });
+});
+
+describe("whatsappUrl", () => {
+  it("opens the sales room's chat with a message that names Sobreplano", () => {
+    const url = new URL(whatsappUrl("573001112233", "Torre Ñ & Cía"));
+    expect(`${url.origin}${url.pathname}`).toBe("https://wa.me/573001112233");
+    expect(url.searchParams.get("text")).toBe(
+      "Hola, vi el proyecto Torre Ñ & Cía en Sobreplano (viviendasobreplano.com) y quiero más información.",
     );
   });
 });

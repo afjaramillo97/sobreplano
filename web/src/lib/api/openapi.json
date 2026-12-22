@@ -227,7 +227,7 @@
         "type": "object"
       },
       "DeveloperSummaryOut": {
-        "description": "A developer with its number of projects.",
+        "description": "A developer with its number of projects on sale.",
         "properties": {
           "name": {
             "title": "Name",
@@ -280,6 +280,41 @@
         "title": "DocumentStatus",
         "type": "string"
       },
+      "EventIn": {
+        "additionalProperties": false,
+        "description": "What was seen or clicked, and of which project.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/EventKind"
+          },
+          "project": {
+            "maxLength": 120,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "kind"
+        ],
+        "title": "EventIn",
+        "type": "object"
+      },
+      "EventKind": {
+        "description": "A view of a project's page, or a click on one of its links.",
+        "enum": [
+          "view",
+          "site",
+          "whatsapp",
+          "tour",
+          "video",
+          "plan",
+          "advisor_link"
+        ],
+        "title": "EventKind",
+        "type": "string"
+      },
       "FichaSourceOut": {
         "description": "A page a ficha cites, with the day it was read.",
         "properties": {
@@ -303,6 +338,31 @@
           "consulted_on"
         ],
         "title": "FichaSourceOut",
+        "type": "object"
+      },
+      "FromPriceOut": {
+        "description": "The project's own \"Desde\": the developer ties it to no unit type (SPEC 16).\n\ncurrent is false when it was last seen before the developer's publication window.",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "observed_on": {
+            "format": "date",
+            "title": "Observed On",
+            "type": "string"
+          },
+          "price_cop": {
+            "title": "Price Cop",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price_cop",
+          "observed_on",
+          "current"
+        ],
+        "title": "FromPriceOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -344,6 +404,18 @@
         ],
         "title": "HealthResponse",
         "type": "object"
+      },
+      "HousingClass": {
+        "description": "Whether the developer announces a project as VIS or VIP; its word, never a ruling.",
+        "enum": [
+          "vis",
+          "vip",
+          "vis_vip",
+          "no_vis",
+          "unknown"
+        ],
+        "title": "HousingClass",
+        "type": "string"
       },
       "IncomeBracket": {
         "description": "Household monthly income range, in minimum wages (SMMLV), as the profile stores it.",
@@ -649,6 +721,19 @@
           "developer": {
             "$ref": "#/components/schemas/DeveloperOut"
           },
+          "from_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FromPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "housing_class": {
+            "$ref": "#/components/schemas/HousingClass"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -689,6 +774,9 @@
             ],
             "title": "Neighborhood"
           },
+          "sale_status": {
+            "$ref": "#/components/schemas/SaleStatus"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -698,7 +786,7 @@
             "type": "string"
           },
           "status": {
-            "$ref": "#/components/schemas/PublicationStatus"
+            "$ref": "#/components/schemas/ProjectStatus"
           },
           "unit_types": {
             "items": {
@@ -706,6 +794,17 @@
             },
             "title": "Unit Types",
             "type": "array"
+          },
+          "whatsapp_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Number"
           }
         },
         "required": [
@@ -718,6 +817,10 @@
           "location",
           "source_url",
           "status",
+          "sale_status",
+          "housing_class",
+          "from_price",
+          "whatsapp_number",
           "cover_image_url",
           "media",
           "unit_types"
@@ -774,6 +877,19 @@
           "developer": {
             "$ref": "#/components/schemas/DeveloperOut"
           },
+          "from_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FromPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "housing_class": {
+            "$ref": "#/components/schemas/HousingClass"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -814,6 +930,9 @@
             ],
             "title": "Neighborhood"
           },
+          "sale_status": {
+            "$ref": "#/components/schemas/SaleStatus"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -823,7 +942,7 @@
             "type": "string"
           },
           "status": {
-            "$ref": "#/components/schemas/PublicationStatus"
+            "$ref": "#/components/schemas/ProjectStatus"
           },
           "unit_types": {
             "items": {
@@ -831,6 +950,17 @@
             },
             "title": "Unit Types",
             "type": "array"
+          },
+          "whatsapp_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Number"
           }
         },
         "required": [
@@ -843,6 +973,10 @@
           "location",
           "source_url",
           "status",
+          "sale_status",
+          "housing_class",
+          "from_price",
+          "whatsapp_number",
           "cover_image_url",
           "media",
           "unit_types"
@@ -859,10 +993,23 @@
         "title": "ProjectSort",
         "type": "string"
       },
+      "ProjectStatus": {
+        "description": "Where a project stands today; the first that applies, in this order (SPEC 16).",
+        "enum": [
+          "sold_out",
+          "withdrawn",
+          "current",
+          "not_published",
+          "no_price"
+        ],
+        "title": "ProjectStatus",
+        "type": "string"
+      },
       "PublicationStatus": {
-        "description": "Whether the developer still publishes a unit type's (or project's) price.",
+        "description": "Whether the developer still publishes a unit type's price.",
         "enum": [
           "current",
+          "sold",
           "not_published",
           "no_price"
         ],
@@ -965,6 +1112,18 @@
         ],
         "title": "RegulationDocumentOut",
         "type": "object"
+      },
+      "SaleStatus": {
+        "description": "What the developer's page says about the sale of a project (SPEC 16).",
+        "enum": [
+          "launch",
+          "selling",
+          "sold_out",
+          "not_housing",
+          "unknown"
+        ],
+        "title": "SaleStatus",
+        "type": "string"
       },
       "UnitTypeDetailOut": {
         "description": "A unit type with its whole price history, oldest first.",
@@ -1120,7 +1279,7 @@
         "type": "object"
       },
       "UnitTypeOut": {
-        "description": "A unit type with its latest and first price; areas are numbers, not strings.\n\nstatus says whether the developer still publishes it: not_published keeps the last\nprice seen, so read it as \"last seen on observed_on\", never as a current price.\nfloor_plan and tour_url are null without one, for a project the developer no longer\npublishes, and for a developer that asked to take its media down.",
+        "description": "A unit type with its latest and first price; areas are numbers, not strings.\n\nstatus says whether the developer still publishes it: not_published and sold keep the\nlast price seen, so read it as \"last seen on observed_on\", never as a current price.\nfloor_plan and tour_url are null without one, for a project the developer no longer\npublishes, and for a developer that asked to take its media down.",
         "properties": {
           "area_basis": {
             "$ref": "#/components/schemas/AreaBasis"
@@ -1479,6 +1638,41 @@
         ]
       }
     },
+    "/events": {
+      "post": {
+        "description": "Count one view or click of a project today (Bogotá); 404 when it does not exist.",
+        "operationId": "count_event_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Count Event",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "description": "Return 200 if the database answers SELECT 1, else 503 with the same body shape.",
@@ -1539,7 +1733,7 @@
     },
     "/projects": {
       "get": {
-        "description": "Search projects; one unit type must meet every price, bedroom and area filter at once.\n\nEach project carries only the unit types that meet them. Price filters and sort=price\nonly count current unit types; current_only also drops the rest, so a project without\none is left out. By default every project is listed: the site builds a page for each.\nA bad value, an unknown municipality, or a minimum above its maximum gives 422.",
+        "description": "Search projects; one unit type must meet every price, bedroom and area filter at once.\n\nEach project carries only the unit types that meet them. Price filters and sort=price\nonly count current unit types; current_only also drops the rest, and the projects sold\nout or withdrawn. A project with no current unit type counts by its current from_price\nand then carries no unit types. By default every project is listed: the site builds a\npage for each.\nA bad value, an unknown municipality, or a minimum above its maximum gives 422.",
         "operationId": "list_projects_projects_get",
         "parameters": [
           {
@@ -1676,13 +1870,13 @@
             }
           },
           {
-            "description": "Only unit types the developer still publishes",
+            "description": "Only projects on sale and unit types still published",
             "in": "query",
             "name": "current_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Only unit types the developer still publishes",
+              "description": "Only projects on sale and unit types still published",
               "title": "Current Only",
               "type": "boolean"
             }
@@ -1751,7 +1945,7 @@
     },
     "/projects/{slug}": {
       "get": {
-        "description": "Return a project with all its unit types and their price history; 404 if unknown.",
+        "description": "Return a project with all its unit types and their price history.\n\n404 if unknown; 410 if its page turned out not to be about housing.",
         "operationId": "get_project_projects__slug__get",
         "parameters": [
           {

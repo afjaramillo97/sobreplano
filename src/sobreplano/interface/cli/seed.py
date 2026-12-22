@@ -4,21 +4,23 @@ import argparse
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from sobreplano.application.record_price_observation import (
+    BOGOTA,
     RecordPriceObservation,
     RecordResult,
 )
-from sobreplano.domain.pricing import ObservationSource
+from sobreplano.domain.pricing import ObservationSource, ProjectPriceObservation
 from sobreplano.infrastructure.db.catalog_repository import SqlCatalogRepository
 from sobreplano.infrastructure.db.engine import create_db_engine, create_session_factory
 from sobreplano.infrastructure.db.price_observation_repository import (
     SqlPriceObservationRepository,
 )
+from sobreplano.infrastructure.db.project_price_repository import SqlProjectPriceRepository
 from sobreplano.interface.cli.seed_schema import SeedFile
 
 DEFAULT_SEED_PATH = Path("seeds/projects.json")
@@ -33,6 +35,7 @@ class SeedReport:
     unit_types_added: int = 0
     observations_recorded: int = 0
     media_saved: int = 0
+    project_prices_recorded: int = 0
 
 
 def load_seed(path: Path) -> SeedFile:
@@ -53,6 +56,7 @@ def run_seed(session: Session, seed: SeedFile) -> SeedReport:
     one without keeps what it has.
     """
     catalog = SqlCatalogRepository(session)
+    project_prices = SqlProjectPriceRepository(session)
     record = RecordPriceObservation(SqlPriceObservationRepository(session))
     report = SeedReport()
     for seed_project in seed.projects:
@@ -88,6 +92,19 @@ def run_seed(session: Session, seed: SeedFile) -> SeedReport:
                 )
                 if result is RecordResult.RECORDED:
                     report.observations_recorded += 1
+
+        if seed_project.from_price is not None:
+            price = seed_project.from_price
+            report.project_prices_recorded += project_prices.add(
+                ProjectPriceObservation(
+                    id=uuid4(),
+                    project_id=project.id,
+                    price_cop=price.price_cop,
+                    observed_at=price.observed_at,
+                    observed_on=price.observed_at.astimezone(BOGOTA).date(),
+                    source_url=price.source_url,
+                )
+            )
 
         if seed_project.has_media():
             media = seed_project.to_media(unit_type_ids)

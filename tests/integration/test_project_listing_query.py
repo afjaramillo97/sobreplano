@@ -8,23 +8,35 @@ import pytest
 from factories import (
     MUNICIPALITY,
     OTHER_MUNICIPALITY,
+    add_from_price,
     add_price,
     add_project,
+    add_run,
     add_unit_type,
 )
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from sobreplano.domain.catalog import Developer, GeoPoint, Municipality
+from sobreplano.domain.catalog import (
+    Developer,
+    GeoPoint,
+    HousingClass,
+    Municipality,
+    Project,
+    SaleStatus,
+)
 from sobreplano.domain.listings import (
     AreaBasis,
+    FromPrice,
     ProjectFilters,
     ProjectPage,
     ProjectSort,
+    ProjectStatus,
     PublicationStatus,
 )
 from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.pricing import ObservationSource
+from sobreplano.domain.scraping import ScrapeRunStatus
 from sobreplano.infrastructure.db.catalog_repository import SqlCatalogRepository
 from sobreplano.infrastructure.db.models import DeveloperRow
 from sobreplano.infrastructure.db.price_observation_repository import (
@@ -550,9 +562,9 @@ def publication(
     add_price(observations, later, 31, 400_000_000)
 
 
-def statuses(page: ProjectPage) -> dict[str, PublicationStatus]:
+def statuses(page: ProjectPage) -> dict[str, ProjectStatus | PublicationStatus]:
     """Status of each project and of each unit type, keyed "Project" and "Project/Unit"."""
-    result: dict[str, PublicationStatus] = {}
+    result: dict[str, ProjectStatus | PublicationStatus] = {}
     for item in page.items:
         result[item.name] = item.status
         for unit in item.unit_types:
@@ -834,3 +846,147 @@ def test_a_project_the_developer_no_longer_publishes_has_no_media(
     assert items["Retirado"].unit_types[0].floor_plan is None
     assert detail is not None and detail.project.media == ()
     assert items["Vigente"].cover_image_url == "https://example.com/a_mini.webp"
+
+
+# Catalog status (SPEC 16)
+
+
+def set_page(
+    catalog: SqlCatalogRepository, project: Project, sale_status: SaleStatus, listed_day: int
+) -> None:
+    catalog.update_project_page(
+        project.id,
+        sale_status=sale_status,
+        housing_class=HousingClass.VIS,
+        whatsapp_number="573001112233",
+        listed_on=date(2026, 10, listed_day),
+    )
+
+
+@pytest.fixture
+def market(
+    session: Session,
+    catalog: SqlCatalogRepository,
+    observations: SqlPriceObservationRepository,
+    developer: Developer,
+) -> dict[str, Project]:
+    """Runs on 25 to 29 Oct (28 failed), so the listing and the price cutoffs are 26 and 27 Oct.
+
+    - Normal:   A (2 bedrooms) at 400M today
+    - Velvet:   A (3 bedrooms, 60 m²) last priced on 20 Oct at 300M; "Desde" 350M today
+    - Viejo:    a "Desde" of 200M last seen on 25 Oct
+    - Vendido:  A sold, with a price of 100M today
+    - Retirado: A priced today at 90M, but out of the listing since 25 Oct
+    - Oficinas: not housing
+    """
+    for day in (25, 26, 27, 28, 29):
+        status = ScrapeRunStatus.FAILED if day == 28 else ScrapeRunStatus.SUCCEEDED
+        add_run(session, developer, day, status)
+    projects = {
+        name: add_project(catalog, developer, name)
+        for name in ("Normal", "Velvet", "Viejo", "Vendido", "Retirado", "Oficinas")
+    }
+    for name, project in projects.items():
+        sale_status = {
+            "Vendido": SaleStatus.SOLD_OUT,
+            "Oficinas": SaleStatus.NOT_HOUSING,
+        }.get(name, SaleStatus.SELLING)
+        set_page(catalog, project, sale_status, 25 if name == "Retirado" else 29)
+
+    normal = add_unit_type(catalog, projects["Normal"], "A")
+    for day in (27, 29):
+        add_price(observations, normal, day, 400_000_000)
+    velvet = add_unit_type(catalog, projects["Velvet"], "A", private_area_m2="60", bedrooms=3)
+    add_price(observations, velvet, 20, 300_000_000)
+    add_from_price(session, projects["Velvet"], 28, 349_000_000)
+    add_from_price(session, projects["Velvet"], 29, 350_000_000)
+    add_from_price(session, projects["Viejo"], 25, 200_000_000)
+    sold = add_unit_type(catalog, projects["Vendido"], "A")
+    add_price(observations, sold, 29, 100_000_000)
+    catalog.update_unit_type_sold_on(sold.id, date(2026, 10, 29))
+    add_price(observations, add_unit_type(catalog, projects["Retirado"], "A"), 29, 90_000_000)
+    return projects
+
+
+@pytest.mark.usefixtures("market")
+def test_project_status_follows_the_page_the_listing_and_the_from_price(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    page = search(query, developer)
+    assert {item.name: item.status for item in page.items} == {
+        "Normal": ProjectStatus.CURRENT,
+        "Velvet": ProjectStatus.CURRENT,
+        "Viejo": ProjectStatus.NOT_PUBLISHED,
+        "Vendido": ProjectStatus.SOLD_OUT,
+        "Retirado": ProjectStatus.WITHDRAWN,
+    }  # and never the offices
+    velvet = next(item for item in page.items if item.name == "Velvet")
+    assert velvet.from_price == FromPrice(350_000_000, date(2026, 10, 29), current=True)
+    assert (velvet.housing_class, velvet.whatsapp_number) == (HousingClass.VIS, "573001112233")
+    assert [unit.status for unit in velvet.unit_types] == [PublicationStatus.NOT_PUBLISHED]
+    sold = next(item for item in page.items if item.name == "Vendido")
+    assert [unit.status for unit in sold.unit_types] == [PublicationStatus.SOLD]
+
+
+@pytest.mark.usefixtures("market")
+@pytest.mark.parametrize(
+    ("filters", "expected"),
+    [
+        ({"current_only": True}, ["Normal", "Velvet"]),
+        ({"max_price": 360_000_000}, ["Retirado", "Velvet"]),
+        ({"max_price": 360_000_000, "current_only": True}, ["Velvet"]),
+        ({"max_price": 340_000_000, "current_only": True}, []),  # not its old 300M
+        ({"min_price": 360_000_000, "current_only": True}, ["Normal"]),
+        ({"min_bedrooms": 3, "current_only": True}, ["Velvet"]),
+        ({"min_bedrooms": 4, "current_only": True}, []),
+        ({"max_area": Decimal(55), "current_only": True}, ["Normal"]),
+    ],
+)
+def test_a_project_without_current_unit_types_is_found_by_its_from_price(
+    query: SqlProjectListingQuery,
+    developer: Developer,
+    filters: dict[str, int | Decimal | bool],
+    expected: list[str],
+) -> None:
+    page = search(query, developer, ProjectSort.NAME, **filters)
+    assert (names(page), page.total) == (expected, len(expected))
+    for item in page.items:
+        if item.name == "Velvet":
+            assert item.unit_types == []
+
+
+@pytest.mark.usefixtures("market")
+def test_the_from_price_sorts_a_project_without_current_unit_types(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    page = search(query, developer, sort=ProjectSort.PRICE, current_only=True)
+    assert names(page) == ["Velvet", "Normal"]
+
+
+@pytest.mark.usefixtures("market")
+def test_developers_count_only_what_is_on_the_market(
+    query: SqlProjectListingQuery, developer: Developer
+) -> None:
+    counts = {summary.slug: summary.projects for summary in query.list_developers()}
+    assert counts[developer.slug] == 3  # Normal, Velvet and Viejo
+
+
+def test_the_detail_of_a_page_that_is_not_housing_says_so(
+    query: SqlProjectListingQuery, market: dict[str, Project]
+) -> None:
+    detail = query.get_project(market["Oficinas"].slug)
+    assert detail is not None
+    assert detail.project.sale_status is SaleStatus.NOT_HOUSING
+
+
+def test_a_withdrawn_project_shows_no_media_and_a_sold_out_one_does(
+    query: SqlProjectListingQuery, catalog: SqlCatalogRepository, market: dict[str, Project]
+) -> None:
+    image = ProjectMedia(kind=MediaKind.IMAGE, url="https://example.com/a.jpg", position=0)
+    for name in ("Retirado", "Vendido"):
+        catalog.replace_project_media(market[name].id, [image])
+    shown = {name: query.get_project(market[name].slug) for name in ("Retirado", "Vendido")}
+    assert {name: len(d.project.media) for name, d in shown.items() if d} == {
+        "Retirado": 0,
+        "Vendido": 1,
+    }

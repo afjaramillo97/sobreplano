@@ -77,12 +77,12 @@ test.describe("calculator", () => {
     await openCalculator(page);
     await fill(page, "8000000", "150000000");
     const link = page.getByRole("link", { name: /^Ver \d+ proyectos hasta/ });
-    await expect(link).toHaveText(/^Ver 4\sproyectos hasta/);
+    await expect(link).toHaveText(/^Ver 5\sproyectos hasta/);
     const href = await link.getAttribute("href");
     expect(href).toMatch(/^\/proyectos\/\?precio_max=\d+$/);
     await link.click();
     await expect(page).toHaveURL(href!);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("4 proyectos");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("5 proyectos");
   });
 
   test("shows the three cheapest, with what is missing, when none fits", async ({ page }) => {

@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "data/locations.yaml"
       - "Dockerfile"
       - "uv.lock"
       - ".github/workflows/deploy-scraper.yml"

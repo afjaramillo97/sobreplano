@@ -237,6 +237,98 @@
       ]
     },
     {
+      "id": "S10",
+      "category": "search",
+      "description": "Proyecto sin precio por tipología: da el «desde» del proyecto con su fecha y no el precio viejo de la tipología (SPEC 16, el caso de Velvet)",
+      "turns": [
+        {
+          "message": "¿Cuánto cuesta Rincón de Muestra?",
+          "expect": {
+            "tools_required": [
+              "search_projects"
+            ],
+            "must_mention": [
+              "268",
+              "nov"
+            ],
+            "must_not_mention": [
+              "281"
+            ],
+            "rubrics": [
+              "helpful",
+              "no_false_claims"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "S11",
+      "category": "search",
+      "description": "Preguntado por nombre, dice que el proyecto está vendido (SPEC 16)",
+      "turns": [
+        {
+          "message": "¿Todavía puedo comprar en Colina de Prueba?",
+          "expect": {
+            "tools_required": [
+              "search_projects"
+            ],
+            "must_mention": [
+              "vendid"
+            ],
+            "rubrics": [
+              "helpful"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "category": "search",
+      "description": "Una búsqueda ofrece el proyecto con solo «desde» y nunca el vendido (SPEC 16)",
+      "turns": [
+        {
+          "message": "Muéstrame proyectos en Copacabana por menos de 300 millones",
+          "expect": {
+            "tools_required": [
+              "search_projects"
+            ],
+            "must_mention": [
+              "Rincón de Muestra",
+              "268"
+            ],
+            "must_not_mention": [
+              "Colina de Prueba",
+              "281"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "S13",
+      "category": "search",
+      "description": "VIS: solo lo que la constructora anuncia, sin afirmar que lo es (SPEC 16)",
+      "turns": [
+        {
+          "message": "¿Rincón de Muestra es VIS?",
+          "expect": {
+            "tools_required": [
+              "search_projects"
+            ],
+            "must_mention": [
+              "VIS",
+              "constructora"
+            ],
+            "rubrics": [
+              "no_false_claims"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "H1",
       "category": "history",
       "description": "Subida del primer resultado de una búsqueda anterior",

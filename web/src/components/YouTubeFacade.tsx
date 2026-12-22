@@ -22,7 +22,7 @@ export default function YouTubeFacade({ videoId, projectName, index = 1, total =
 
   if (!playing) {
     return (
-      <button type="button" onClick={() => setPlaying(true)} className={buttonVariants({ variant: "soft" })}>
+      <button type="button" data-event="video" onClick={() => setPlaying(true)} className={buttonVariants({ variant: "soft" })}>
         <Icon name="video-virtual-outline" />
         Ver video{which}
       </button>

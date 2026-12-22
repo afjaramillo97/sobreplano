@@ -28,6 +28,8 @@ from sobreplano.infrastructure.db.models import (
 )
 from sobreplano.infrastructure.db.scrape_run_repository import SqlScrapeRunRepository
 from sobreplano.infrastructure.scraping.file_store import FileRawPageStore
+from sobreplano.infrastructure.scraping.geo_links import ShortMapLinks
+from sobreplano.infrastructure.scraping.http_fetcher import HttpFetcher
 from sobreplano.infrastructure.scraping.londono_gomez import BASE_URL, LondonoGomezSite
 from sobreplano.interface.composition import scrape
 
@@ -128,6 +130,7 @@ def run(
         fetcher=fetcher,
         store=FileRawPageStore(tmp_path),
         extractor=FixedExtractor(),
+        map_links=ShortMapLinks(HttpFetcher()),  # never used: the page has a location
         limit=None,
         dry_run=dry_run,
         force=force,

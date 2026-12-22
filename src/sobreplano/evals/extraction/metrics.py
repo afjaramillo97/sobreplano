@@ -10,7 +10,7 @@ from sobreplano.evals.advisor.checks import normalize
 from sobreplano.evals.extraction.golden import ExpectedUnitType, ExtractionLabel
 
 AREA_TOLERANCE = Decimal("0.05")  # m²
-FIELDS_PER_UNIT_TYPE = 4  # total area, private area, bedrooms, bathrooms
+FIELDS_PER_UNIT_TYPE = 5  # total area, private area, bedrooms, bathrooms, sold
 
 # A model is eligible as the extractor only if it meets all three (SPEC 09).
 MIN_PRICE_ACCURACY = 0.98
@@ -81,7 +81,7 @@ class Metrics(BaseModel):
 
     @property
     def field_accuracy(self) -> float:
-        """Matched fields that are right: areas within 0.05 m², bedrooms and bathrooms equal."""
+        """Matched fields that are right: areas within 0.05 m², the rest equal."""
         total = self.matched * FIELDS_PER_UNIT_TYPE
         return self.fields_ok / total if total else 1.0
 
@@ -218,6 +218,7 @@ def _fields(want: ExpectedUnitType, got: ExtractedUnitType) -> list[tuple[str, b
         ("private_area_m2", _area_ok(want.private_area_m2, got.private_area_m2)),
         ("bedrooms", want.bedrooms == got.bedrooms),
         ("bathrooms", want.bathrooms == got.bathrooms),
+        ("sold", want.sold == got.sold),
     ]
 
 

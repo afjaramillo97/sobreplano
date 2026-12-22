@@ -6,7 +6,7 @@ from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
-from sobreplano.domain.catalog import GeoPoint, Municipality
+from sobreplano.domain.catalog import GeoPoint, Municipality, SaleStatus
 from sobreplano.domain.errors import DomainValidationError, PageParseError
 from sobreplano.domain.media import (
     MATTERPORT_HOST,
@@ -14,13 +14,20 @@ from sobreplano.domain.media import (
     ProjectMedia,
     media_from_candidates,
 )
-from sobreplano.domain.scraping import FetchedPage, ParsedProjectPage
+from sobreplano.domain.scraping import FetchedPage, ParsedProjectPage, valid_from_price
 from sobreplano.infrastructure.scraping.geo_links import location_from_links
 from sobreplano.infrastructure.scraping.media_links import (
     MediaSelectors,
     css_blocks,
     images_indexable,
     media_candidates,
+)
+from sobreplano.infrastructure.scraping.page_labels import (
+    head_texts,
+    housing_class,
+    link_hrefs,
+    names_other_use,
+    whatsapp_number,
 )
 from sobreplano.infrastructure.scraping.page_text import clean_text
 
@@ -98,10 +105,16 @@ MEDIA_SELECTORS = MediaSelectors(
     unit_blocks=css_blocks("#p_plantas .planta"),
     unit_plan='a[rel^="shadowbox[planta"]',
     unit_tour=".planta_r360 a[href]",
+    unit_name="p.destacado.torre",
     # Repeats every block's tour; the domain keeps those on their unit type only.
     project_tours="#p_recorridos_360 a[href]",
     videos="#p_videos iframe[src], #p_video_ultimo_avance iframe[src]",
 )
+
+# The page's header block: type, zone, the project's "Desde" and the sales line.
+LANDING = "#p_landing .resumen"
+FROM_PRICE = re.compile(r"Desde\s*\$\s*([\d.,]+)", re.IGNORECASE)
+SOLD_OUT = re.compile(r"totalmente\s+vendid", re.IGNORECASE)
 
 
 class ConstructoraCapitalSite:
@@ -167,6 +180,13 @@ class ConstructoraCapitalSite:
         # media also before the noise, which holds the latest construction progress video.
         location = _location(soup, slug, canonical_url)
         media = _media(soup, canonical_url)
+        sale_status, from_price = _sale(soup, canonical_url)
+        landing = soup.select_one("#p_landing")
+        # The header carries the "VIS" label; the price footnote names VIS on every page.
+        declared = housing_class(
+            [*head_texts(soup), landing.get_text(" ", strip=True) if landing else ""]
+        )
+        whatsapp = whatsapp_number(link_hrefs(soup, f"{LANDING} a[href]"))
         for noise in soup.select(", ".join(NOISE_SELECTORS)):
             noise.decompose()
         for usd in soup.select(".enDolares"):
@@ -179,6 +199,10 @@ class ConstructoraCapitalSite:
             location=location,
             text=clean_text(soup),
             media=media,
+            sale_status=sale_status,
+            housing_class=declared,
+            from_price_cop=from_price,
+            whatsapp_number=whatsapp,
         )
 
 
@@ -191,6 +215,23 @@ def _in_scope(zone: str, slug: str) -> bool:
         logger.warning("unknown Capital zone %r (%s): skipped, add it to CAPITAL_ZONES", zone, slug)
         return False
     return True
+
+
+def _sale(soup: BeautifulSoup, canonical_url: str) -> tuple[SaleStatus, int | None]:
+    """The header's sale status and its "Desde" price, tied to no floor plan."""
+    label = soup.select_one(f"{LANDING} p.precio")
+    if label is None:
+        logger.warning("no price label in the header of %s: did the site change?", canonical_url)
+        return SaleStatus.UNKNOWN, None
+    project_type = soup.select_one(f"{LANDING} .info h2")
+    if project_type is not None and names_other_use(project_type.get_text(" ", strip=True)):
+        return SaleStatus.NOT_HOUSING, None
+    text = label.get_text(" ", strip=True)
+    if SOLD_OUT.search(text):
+        return SaleStatus.SOLD_OUT, None
+    price = FROM_PRICE.search(text)
+    digits = re.sub(r"\D", "", price.group(1)) if price else ""
+    return SaleStatus.SELLING, valid_from_price(int(digits)) if digits else None
 
 
 def _media(soup: BeautifulSoup, canonical_url: str) -> tuple[ProjectMedia, ...]:

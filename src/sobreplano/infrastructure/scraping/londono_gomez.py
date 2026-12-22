@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
 
-from sobreplano.domain.catalog import GeoPoint, Municipality
+from sobreplano.domain.catalog import GeoPoint, Municipality, SaleStatus
 from sobreplano.domain.errors import DomainValidationError, PageParseError
 from sobreplano.domain.media import (
     MATTERPORT_HOST,
@@ -16,12 +16,20 @@ from sobreplano.domain.media import (
     media_from_candidates,
 )
 from sobreplano.domain.scraping import FetchedPage, ParsedProjectPage
-from sobreplano.infrastructure.scraping.geo_links import location_from_links
+from sobreplano.infrastructure.scraping.geo_links import location_from_links, short_map_link
 from sobreplano.infrastructure.scraping.media_links import (
     TOTAL_AREA,
     MediaSelectors,
     images_indexable,
     media_candidates,
+    says_sold,
+)
+from sobreplano.infrastructure.scraping.page_labels import (
+    head_texts,
+    housing_class,
+    link_hrefs,
+    names_other_use,
+    whatsapp_number,
 )
 from sobreplano.infrastructure.scraping.page_text import clean_text
 
@@ -63,6 +71,15 @@ MEDIA_POLICY = MediaPolicy(
     ),
     thumb_width=420,
 )
+BLOCK_TITLE = ".elementor-heading-title"
+# The badge next to the project's type, in the page's header (checked on 2026-12-21).
+SALE_BADGES = {
+    "lanzamiento": SaleStatus.LAUNCH,
+    "en venta": SaleStatus.SELLING,
+    "construcción y venta": SaleStatus.SELLING,
+    "entrega inmediata": SaleStatus.SELLING,
+    "completamente vendido": SaleStatus.SOLD_OUT,
+}
 PLAN_LINK = '.elementor-widget-image a[href*="/wp-content/uploads/"]'
 
 
@@ -88,6 +105,7 @@ MEDIA_SELECTORS = MediaSelectors(
     unit_blocks=unit_type_blocks,
     unit_plan=PLAN_LINK,
     unit_tour=None,  # no block has its own tour
+    unit_name=BLOCK_TITLE,
     project_tours=".video-360 iframe[src]",  # the page's other iframes are forms
     videos='img[src*="img.youtube.com/vi/"]',  # thumbnails only: no iframe in the HTML
     wordpress_sizes=True,
@@ -168,10 +186,15 @@ class LondonoGomezSite:
         for chrome in soup.select("header, footer"):
             chrome.decompose()
         location = self._location(soup, slug, canonical_url)
-        # The loop grids carry other projects' images: media after the noise, before the
-        # clean text, which removes the links from the soup.
+        # The loop grids carry other projects' images and sale badges: both after the noise,
+        # before the clean text, which removes the links from the soup.
         _drop_noise(soup)
+        sale_status = _sale_status(soup, canonical_url)
+        declared = housing_class(head_texts(soup))
+        whatsapp = whatsapp_number(link_hrefs(soup, "a[href]"))
+        map_link = short_map_link(soup) if location is None else None
         media = _media(soup, canonical_url)
+        _sold_marks_after_names(soup)
         return ParsedProjectPage(
             canonical_url=canonical_url,
             municipality=municipality,
@@ -179,6 +202,10 @@ class LondonoGomezSite:
             location=location,
             text=clean_text(soup),
             media=media,
+            sale_status=sale_status,
+            housing_class=declared,
+            whatsapp_number=whatsapp,
+            map_link=map_link,
         )
 
     def _location(self, soup: BeautifulSoup, slug: str, canonical_url: str) -> GeoPoint | None:
@@ -197,6 +224,51 @@ def municipality_from_name(name: str) -> Municipality | None:
         return Municipality(key)
     except ValueError:
         return None
+
+
+def _sale_status(soup: BeautifulSoup, canonical_url: str) -> SaleStatus:
+    """What the page's badge says, unless every unit type is marked as sold.
+
+    Graz keeps "Construcción y venta" with its six unit types sold (2026-12-21). A page with
+    neither badge nor unit types is NOT_HOUSING only if its title names another use, as
+    Vivaltta's: a redesign that breaks both selectors must not empty the catalog.
+    """
+    blocks = unit_type_blocks(soup)
+    badge = soup.select_one(".estado-badge")
+    if badge is None:
+        if not blocks and names_other_use(" ".join(head_texts(soup))):
+            return SaleStatus.NOT_HOUSING
+        logger.warning("no sale badge at %s: did the site change?", canonical_url)
+        return SaleStatus.UNKNOWN
+    header = badge.find_parent(class_="e-con-full")
+    project_type = header.select_one(BLOCK_TITLE) if header else None
+    if project_type is not None and names_other_use(project_type.get_text(" ", strip=True)):
+        return SaleStatus.NOT_HOUSING
+    if blocks and all(
+        any(says_sold(title.get_text(" ", strip=True)) for title in block.select(BLOCK_TITLE))
+        for block in blocks
+    ):
+        return SaleStatus.SOLD_OUT
+    label = badge.get_text(" ", strip=True)
+    status = SALE_BADGES.get(label.casefold())
+    if status is None:
+        logger.warning("unknown sale badge %r at %s", label[:40], canonical_url)
+        return SaleStatus.UNKNOWN
+    return status
+
+
+def _sold_marks_after_names(soup: BeautifulSoup) -> None:
+    """Put each block's "Vendido" right after its title instead of before it.
+
+    In plain text a mark before the title reads as the end of the previous unit type: the
+    model missed the seven sold ones of Atlántica (2026-12-21).
+    """
+    for block in unit_type_blocks(soup):
+        titles = block.select(BLOCK_TITLE)
+        marks = [title for title in titles if says_sold(title.get_text(" ", strip=True))]
+        names = [title for title in titles if title not in marks]
+        if marks and names:
+            names[0].insert_after(marks[0].extract())
 
 
 def _media(soup: BeautifulSoup, canonical_url: str) -> tuple[ProjectMedia, ...]:

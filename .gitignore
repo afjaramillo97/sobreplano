@@ -229,7 +229,9 @@ node_modules/
 *.tfstate.*
 *.tfvars
 # Scraped data: never commit
-data/
+data/*
+# Coordinates set by hand (SPEC 16); everything else in data/ is scraped or local.
+!data/locations.yaml
 # Except the site's versioned reference rate (SPEC 11d): a public average, not scraped data.
 # Only that file; anything else put in the folder stays ignored.
 !web/src/data/

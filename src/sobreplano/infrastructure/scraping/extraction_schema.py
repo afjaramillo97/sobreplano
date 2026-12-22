@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from sobreplano.domain import scraping
 
@@ -16,6 +16,15 @@ class ExtractedUnitType(BaseModel):
     private_area_m2: float | None
     bedrooms: int | None  # the minimum when the page gives a range
     bathrooms: int | None
+    sold: bool  # the block says "Vendido"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _older_payloads(cls, data: object) -> object:
+        # Extractions stored before SPEC 16 have no sold; the evals still read them.
+        if isinstance(data, dict) and "sold" not in data:
+            return {**data, "sold": False}  # pyright: ignore[reportUnknownVariableType]
+        return data  # pyright: ignore[reportUnknownVariableType]
 
 
 class ExtractedProject(BaseModel):
@@ -38,6 +47,7 @@ class ExtractedProject(BaseModel):
                     private_area_m2=_to_decimal(unit.private_area_m2),
                     bedrooms=unit.bedrooms,
                     bathrooms=unit.bathrooms,
+                    sold=unit.sold,
                 )
                 for unit in self.unit_types
             ),
@@ -57,6 +67,7 @@ class ExtractedProject(BaseModel):
                     private_area_m2=_to_float(unit.private_area_m2),
                     bedrooms=unit.bedrooms,
                     bathrooms=unit.bathrooms,
+                    sold=unit.sold,
                 )
                 for unit in project.unit_types
             ],

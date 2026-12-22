@@ -57,6 +57,12 @@ class Settings(BaseSettings):
     # Browser origins allowed to read the API (SPEC 11a), as a JSON list. Empty means no CORS
     # at all; never "*", since the detail route returns the protected price history.
     cors_allowed_origins: list[str] = []
+    # The owner's reports by email (SPEC 16), only in the maintenance Lambda. SES must know the
+    # sender's domain and, while in the sandbox, the recipient's address. Never in the repo.
+    report_email_to: str | None = None
+    report_email_from: str = "informes@viviendasobreplano.com"
+    # The monthly reports: a folder (git ignores data/) or "s3://bucket-name".
+    report_store: str = "data/reports"
     rate_limit_list_per_minute: int = Field(default=30, gt=0)
     rate_limit_list_per_day: int = Field(default=600, gt=0)
     # 40 a day is below the catalog's size: copying every history needs several IPs.
@@ -67,6 +73,9 @@ class Settings(BaseSettings):
     # Consent events are never deleted, so their writes are capped too (SPEC 15b).
     rate_limit_consent_per_minute: int = Field(default=10, gt=0)
     rate_limit_consent_per_day: int = Field(default=50, gt=0)
+    # POST /events has no Turnstile (a beacon cannot solve it): only this caps it (SPEC 16).
+    rate_limit_events_per_minute: int = Field(default=60, gt=0)
+    rate_limit_events_per_day: int = Field(default=1000, gt=0)
 
 
 def load_settings() -> Settings:

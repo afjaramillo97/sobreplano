@@ -1,13 +1,16 @@
 ---
 // The kit's price panel of the detail page (376 wide). "Desde" carries its
 // unit type, its date and the notice of what it may not include (rule 6). A project the developer
-// no longer publishes shows its last price seen instead, never as a "desde" (SPEC 13). Under the developer's
+// no longer publishes, or has sold, shows its last price seen instead, never as a "desde" (SPEC
+// 13 and 16). A price of the whole project says so: it belongs to no unit type. Under the developer's
 // link, the soft "Pregúntale al asesor" opens the advisor with this project (SPEC 11c), and
 // "Agregar al comparador" (SPEC 11d), a small island.
 import { buttonVariants } from "@/components/ui/button";
 import { formatDate, formatMillions } from "@/lib/format";
+import { referralUrl, whatsappUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
-import type { ProjectView } from "@/lib/projects";
+import { isOffered, type ProjectView, unpricedLabel } from "@/lib/projects";
+import Icon from "./Icon";
 import CompareButton from "./compare/CompareButton";
 import PriceChangeBadge from "./PriceChangeBadge";
 
@@ -17,7 +20,9 @@ interface Props {
 }
 
 const { project, class: className } = Astro.props;
-const { from, lastSeen } = project;
+const { from, lastSeen, projectFrom } = project;
+const sold = project.status === "sold-out";
+const withdrawn = project.status === "withdrawn";
 const observed = from?.observedOn ? formatDate(from.observedOn) : null;
 const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null;
 ---
@@ -56,6 +61,23 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
           parqueadero, cuarto útil, acabados ni gastos de escrituración.
         </p>
       </>
+    ) : projectFrom ? (
+      <>
+        <div class="flex flex-col gap-1">
+          <h2 id="precio-titulo" class="flex flex-wrap items-baseline gap-x-2">
+            <span class="text-body font-medium text-text-muted">Desde</span>
+            <span class="text-price-lg text-text-price">{formatMillions(projectFrom.priceCop)}</span>
+          </h2>
+          <p class="text-body-sm text-text-secondary">
+            Precio del proyecto, observado el {formatDate(projectFrom.observedOn)}; las tipologías no
+            publican precio.
+          </p>
+        </div>
+        <p class="text-body-sm font-regular text-text-muted">
+          {project.developer.name} no dice a qué tipología corresponde. Puede no incluir parqueadero,
+          cuarto útil, acabados ni gastos de escrituración.
+        </p>
+      </>
     ) : lastSeen?.lastPriceCop != null && lastSeenOn ? (
       <>
         <div class="flex flex-col gap-1">
@@ -64,37 +86,64 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
             <span class="text-price-lg text-text-price">{formatMillions(lastSeen.lastPriceCop)}</span>
           </h2>
           <p class="text-body-sm text-text-secondary">
-            {lastSeen.name}, observado el {lastSeenOn}
+            {lastSeen.name ?? "Precio del proyecto"}, observado el {lastSeenOn}
           </p>
         </div>
         <p class="text-body-sm font-regular text-text-muted">
-          {project.developer.name} ya no publica este proyecto: este precio no está vigente. Su
-          histórico sigue abajo.
+          {sold
+            ? "El proyecto está vendido"
+            : `${project.developer.name} ya no publica este proyecto`}: este precio no está vigente.
+          Su histórico sigue abajo.
         </p>
       </>
     ) : (
       <div class="flex flex-col gap-1">
-        <h2 id="precio-titulo" class="text-h3 text-text-primary">Sin precio publicado</h2>
+        <h2 id="precio-titulo" class="text-h3 text-text-primary">{unpricedLabel(project.status)}</h2>
         <p class="text-body-sm text-text-secondary">
-          {project.developer.name} no publica precios de este proyecto por ahora. Puedes
-          consultarlos en su sitio.
+          {sold
+            ? `${project.developer.name} lo marca como vendido. No le vimos ningún precio.`
+            : withdrawn
+              ? `${project.developer.name} ya no lo muestra en su sitio. No le vimos ningún precio.`
+              : `${project.developer.name} no publica precios de este proyecto por ahora. Puedes consultarlos en su sitio.`}
         </p>
       </div>
     )
   }
-  <a
-    href={project.sourceUrl}
-    target="_blank"
-    rel="noopener"
-    class={cn(
-      buttonVariants({ size: "lg" }),
-      // Developer names are long: the label wraps instead of overflowing.
-      "h-auto min-h-(--size-control-lg) w-full text-center whitespace-normal",
-    )}
-  >
-    Ver en el sitio de {project.developer.name}
-    <span class="sr-only">(se abre en otra pestaña)</span>
-  </a>
+  {
+    // A withdrawn project's page usually leads to the developer's general listing.
+    !withdrawn && (
+      <a
+        href={referralUrl(project.sourceUrl, project.slug, "site")}
+        data-event="site"
+        target="_blank"
+        rel="noopener"
+        class={cn(
+          buttonVariants({ size: "lg" }),
+          // Developer names are long: the label wraps instead of overflowing.
+          "h-auto min-h-(--size-control-lg) w-full text-center whitespace-normal",
+        )}
+      >
+        Ver en el sitio de {project.developer.name}
+        <span class="sr-only">(se abre en otra pestaña)</span>
+      </a>
+    )
+  }
+  {
+    // Only a project on offer: a sold one has no sales room to write to.
+    isOffered(project.status) && project.whatsappNumber && (
+      <a
+        href={whatsappUrl(project.whatsappNumber, project.name)}
+        data-event="whatsapp"
+        target="_blank"
+        rel="noopener"
+        class={cn(buttonVariants({ size: "lg", variant: "outline" }), "w-full")}
+      >
+        <Icon name="message-outline" />
+        Escribir por WhatsApp
+        <span class="sr-only">(se abre en otra pestaña)</span>
+      </a>
+    )
+  }
   <a
     href={`/asesor/?proyecto=${project.slug}`}
     class={cn(buttonVariants({ size: "lg", variant: "soft" }), "w-full")}

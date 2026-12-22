@@ -1,4 +1,4 @@
-# Frontend (SPEC 11a, 11b, 11c, 11d, 12, 13, 14)
+# Frontend (SPEC 11a, 11b, 11c, 11d, 12, 13, 14, 16)
 
 The site in `web/`: a static Astro 7 site with React islands (the price history, the search, the advisor, the calculator, "¿Me alcanza?" and the comparison), built from the read API. Its design rules (tokens, contrast, what CI rejects) are in [`web/DESIGN.md`](../web/DESIGN.md).
 
@@ -76,10 +76,48 @@ unknown `status` stops the build: it means the API is older than the site (`docs
 - **The advisor** gets every project too, so its cards (`ProjectCard`, `ProjectPanel`) can say
   "Ya no se publica" for a retired project it names.
 
+**Sold, withdrawn and priced as a whole (SPEC 16).**
+
+- `listed()` also leaves out `sold-out` and `withdrawn` projects. Their page stays: "Vendido" under
+  the title, a notice, the last price and the history. A withdrawn project's page has no link to the
+  developer's site, since it usually leads to a general listing.
+- `ProjectView.projectFrom` is the project's own "desde", only when no unit type has a current price.
+  Cards, page, comparison, panel and `og:image` say it is the project's. The search orders and filters
+  by it, but it never passes a room or area filter.
+- "Lanzamiento" shows on the card and the page.
+- Unit types no longer published go folded under the others (`UnitTypesTable.astro`), unless there are
+  no others.
+- `housing_class` sets the VIS or not VIS rate of "¿Me alcanza?", with a button to change it, and the
+  calculator's initial choice through `/calculadora/?vivienda=vis`. It is saved only if the person then
+  changes something there.
+
+The fictitious catalog has one project of each kind: Jardines de San Cristóbal (a VIS launch with only
+its own "desde") and Colinas de Barbosa (sold). `withdrawn` needs scraper runs, so only Vitest covers it.
+
 The fictitious catalog keeps one retired project, Portal de los Sauces (Altamira, last seen 3 Oct),
 and one retired unit type inside a current project, the Estudio of Distrito Laureles;
 `tests/unit/catalog.test.ts` and `tests/unit/evals/test_fictitious_catalogs.py` fail if another one
 appears by accident.
+
+## Views, clicks and links out (SPEC 16)
+
+- **What counts** is in the markup: `data-event="site|whatsapp|tour|video|plan|advisor_link"` on the
+  link or button, inside an element with `data-event-project={slug}`; `data-event-view` on that element
+  counts the page. A page that uses them calls `initEvents()` (`web/src/lib/events.ts`), which listens
+  on the document and works for islands too.
+- **How it is sent:** `navigator.sendBeacon` to `POST /events` with the project and the kind, once per
+  pair and browser session (`sessionStorage`, `sobreplano.eventos.v1`), only from a visible tab. A page
+  opened in a background tab counts when it is first looked at. An error never stops the click.
+- **Links to a developer** go through `referralUrl(url, slug, kind)`, which adds `utm_source=sobreplano`,
+  `utm_medium=referral`, `utm_campaign={slug}` and `utm_content={kind}`. The advisor's answers get them
+  too when the link is a project's own page. Images and the video player do not: nobody visits them.
+- **"Escribir por WhatsApp"** (`whatsappUrl`) shows on a project on offer whose developer publishes a
+  number. The attribution is in the message, which the person can edit.
+- **Structured data:** `web/src/lib/structured-data.ts` writes a schema.org `ApartmentComplex` on each
+  project page, without prices or offers.
+
+Playwright records the beacons instead of sending them (`web/tests/e2e/events.spec.ts`). Against a
+local API a beacon fails: it is a cross-origin request with credentials, which that API refuses.
 
 ## Developer media (SPEC 14)
 

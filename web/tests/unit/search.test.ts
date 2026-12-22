@@ -22,6 +22,7 @@ import {
   type SearchUnit,
   searchResults,
   serializeSearch,
+  shownPrice,
   splitByBounds,
   toSearchItem,
 } from "../../src/lib/search";
@@ -52,6 +53,8 @@ function item(name: string, units: SearchUnit[], extra: Partial<SearchItem> = {}
     status: units.length > 0 ? ("current" as const) : ("no-price" as const),
     lastObservedOn: units.length > 0 ? "2026-11-02" : null,
     coverImageUrl: null,
+    launch: false,
+    projectFrom: null,
     units: [...units].sort((a, b) => a.priceCop - b.priceCop),
     ...extra,
   };
@@ -98,9 +101,13 @@ describe("toSearchItem", () => {
     neighborhood: "San Antonio de Prado",
     location: null,
     sourceUrl: "https://example.com",
+    whatsappNumber: null,
     status: "current",
     lastObservedOn: "2026-11-02",
+    launch: false,
+    housingClass: "unknown",
     from: null,
+    projectFrom: null,
     lastSeen: null,
     unitTypes: [
       current("Tipo B", 400),
@@ -384,6 +391,32 @@ describe("pills", () => {
     );
     expect(pillLabel(torre, unit("A", 289_000_000))).toBe(`Torre, $${NBSP}289${NBSP}M: desde $${NBSP}289.000.000`);
     expect(pillLabel(torre, null)).toBe("Torre, sin precio publicado");
+  });
+});
+
+describe("a project with only its own desde (SPEC 16)", () => {
+  const velvet = item("Velvet", [], {
+    status: "current",
+    projectFrom: { priceCop: 600_000_000, observedOn: "2026-12-21" },
+  });
+  const items = [item("Cara", [unit("A", 700_000_000)]), velvet, item("Barata", [unit("A", 300_000_000)])];
+
+  it("is found and ordered by that price", () => {
+    expect(names(search(""), items)).toEqual(["Barata", "Velvet", "Cara"]);
+    expect(names(search("precio_min=500000000&precio_max=650000000"), items)).toEqual(["Velvet"]);
+    expect(names(search("precio_max=500000000"), items)).toEqual(["Barata"]);
+  });
+
+  it("never passes a filter only a unit type can answer", () => {
+    expect(names(search("alcobas=1"), items)).not.toContain("Velvet");
+    expect(names(search("area_min=1&precio_max=900000000"), items)).not.toContain("Velvet");
+  });
+
+  it("shows the price with no change, and counts in the price range", () => {
+    const [result] = searchResults([velvet], search(""));
+    expect(shownPrice(result!)).toEqual({ priceCop: 600_000_000, changePct: null });
+    expect(priceRange([velvet])).toMatchObject({ min: 600_000_000 });
+    expect(priceHistogram([velvet], search(""))?.bins[0]).toBe(1);
   });
 });
 

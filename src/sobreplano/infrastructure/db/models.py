@@ -31,8 +31,9 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from sobreplano.domain.catalog import Municipality
+from sobreplano.domain.catalog import HousingClass, Municipality, SaleStatus
 from sobreplano.domain.consent import ConsentChannel, PurposeStatus, SubjectKind
+from sobreplano.domain.events import EventKind
 from sobreplano.domain.media import MediaKind
 from sobreplano.domain.pricing import ObservationSource
 from sobreplano.domain.regulations import DocumentKind, DocumentStatus
@@ -110,6 +111,12 @@ class ProjectRow(IdMixin, TimestampsMixin, Base):
     """Row of `projects`."""
 
     __tablename__ = "projects"
+    __table_args__ = (
+        CheckConstraint(
+            "whatsapp_number IS NULL OR whatsapp_number ~ '^[0-9]{10,15}$'",
+            name="whatsapp_number_digits",
+        ),
+    )
 
     developer_id: Mapped[UUID] = mapped_column(ForeignKey("developers.id"), index=True)
     name: Mapped[str] = mapped_column(Text)
@@ -122,6 +129,15 @@ class ProjectRow(IdMixin, TimestampsMixin, Base):
         Geography(geometry_type="POINT", srid=4326)
     )
     source_url: Mapped[str] = mapped_column(Text)
+    # What the page says today (SPEC 16): rewritten on every read, unlike the prices.
+    sale_status: Mapped[SaleStatus] = mapped_column(
+        _str_enum(SaleStatus, "sale_status"), server_default=text("'unknown'")
+    )
+    housing_class: Mapped[HousingClass] = mapped_column(
+        _str_enum(HousingClass, "housing_class"), server_default=text("'unknown'")
+    )
+    last_listed_on: Mapped[date | None] = mapped_column(Date)
+    whatsapp_number: Mapped[str | None] = mapped_column(Text)
 
 
 class UnitTypeRow(IdMixin, TimestampsMixin, Base):
@@ -147,6 +163,7 @@ class UnitTypeRow(IdMixin, TimestampsMixin, Base):
     # Optional since migration 0002: some listings do not publish them.
     bedrooms: Mapped[int | None] = mapped_column(SmallInteger)
     bathrooms: Mapped[int | None] = mapped_column(SmallInteger)
+    sold_on: Mapped[date | None] = mapped_column(Date)  # first day its page said "Vendido"
 
 
 class PriceObservationRow(IdMixin, CreatedAtMixin, Base):
@@ -164,6 +181,34 @@ class PriceObservationRow(IdMixin, CreatedAtMixin, Base):
     observed_on: Mapped[date] = mapped_column(Date)
     source: Mapped[ObservationSource] = mapped_column(_str_enum(ObservationSource, "source"))
     source_url: Mapped[str] = mapped_column(Text)
+
+
+class ProjectPriceObservationRow(IdMixin, CreatedAtMixin, Base):
+    """Row of `project_price_observations`: a project's own "from" price on one day.
+
+    Append-only by the same trigger function as price_observations (migration 0014).
+    """
+
+    __tablename__ = "project_price_observations"
+    __table_args__ = (
+        UniqueConstraint("project_id", "observed_on"),
+        CheckConstraint("price_cop > 0", name="price_positive"),
+    )
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    price_cop: Mapped[int] = mapped_column(BigInteger)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    observed_on: Mapped[date] = mapped_column(Date)
+    source_url: Mapped[str] = mapped_column(Text)
+
+
+class CatalogSnapshotRow(CreatedAtMixin, Base):
+    """Row of `catalog_snapshots`: the catalog's state on the day of a health report (SPEC 16)."""
+
+    __tablename__ = "catalog_snapshots"
+
+    taken_on: Mapped[date] = mapped_column(Date, primary_key=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSONB)
 
 
 class ScrapeRunRow(IdMixin, TimestampsMixin, Base):
@@ -265,6 +310,21 @@ class RateLimitHitRow(Base):
     client_key: Mapped[str] = mapped_column(Text, primary_key=True)
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
     hits: Mapped[int] = mapped_column(Integer)
+
+
+class ProjectEventsDailyRow(Base):
+    """Row of `project_events_daily`: how many views or clicks a project had in a day (SPEC 16).
+
+    A total and nothing else: no IP, user agent, referrer nor identifier.
+    """
+
+    __tablename__ = "project_events_daily"
+    __table_args__ = (CheckConstraint("count > 0", name="count_positive"),)
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[EventKind] = mapped_column(_str_enum(EventKind, "event_kind"), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer)
 
 
 # https only, except the fictitious catalog's local file server (SPEC 14, step 9).

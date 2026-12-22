@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
 
-from sobreplano.domain.catalog import GeoPoint, Municipality
+from sobreplano.domain.catalog import GeoPoint, HousingClass, Municipality, SaleStatus
 from sobreplano.domain.errors import PageParseError
 from sobreplano.domain.media import MediaKind, ProjectMedia
-from sobreplano.domain.scraping import FetchedPage
+from sobreplano.domain.scraping import FetchedPage, ParsedProjectPage
 from sobreplano.infrastructure.scraping import constructora_capital
 from sobreplano.infrastructure.scraping.constructora_capital import (
     CAPITAL_ZONES,
@@ -283,3 +283,68 @@ def test_reading_media_leaves_the_clean_text_unchanged(monkeypatch: pytest.Monke
     assert with_media is not None and without_media is not None
     assert with_media.text == without_media.text
     assert "ÁREA TOTAL: 60.01" in with_media.text and "Octubre 2026" not in with_media.text
+
+
+# Catalog status (SPEC 16)
+
+
+def landing_page(
+    price: str = "Desde $619,800,000", label: str = "", kind: str = "APARTAMENTOS"
+) -> ParsedProjectPage:
+    html = f"""<html><head><title>Velvet</title><link rel="canonical" href="{AXIS}"/></head>
+    <body><div id="header"><a>Vivienda VIS</a></div>
+      <div id="p_landing"><div class="resumen"><div class="info"><p>{label}</p><h2>{kind}</h2>
+        <p class="precio">{price}</p></div>
+        <a href="https://api.whatsapp.com/send?phone=576041112233">WhatsApp</a></div></div>
+      <div id="p_otrosproyectos"><p class="precio">Desde $1,000</p></div>
+      <p>*Los precios de vivienda VIS están en salarios mínimos.</p></body></html>"""
+    page = FetchedPage(
+        url=AXIS, status=200, html=html, fetched_at=datetime(2026, 12, 21, tzinfo=UTC)
+    )
+    parsed = SITE.parse_project(page)
+    assert parsed is not None
+    return parsed
+
+
+@pytest.mark.parametrize(
+    ("price", "status", "from_price"),
+    [
+        ("Desde $619,800,000", SaleStatus.SELLING, 619_800_000),
+        ("Desde $0", SaleStatus.SELLING, None),
+        ("Éxito en Ventas. Totalmente vendido.", SaleStatus.SOLD_OUT, None),
+        ("Consultar precios", SaleStatus.SELLING, None),
+    ],
+)
+def test_the_header_gives_the_status_and_the_projects_own_price(
+    price: str, status: SaleStatus, from_price: int | None
+) -> None:
+    parsed = landing_page(price)
+    assert (parsed.sale_status, parsed.from_price_cop) == (status, from_price)
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("", HousingClass.UNKNOWN),  # the menu and the footnote name VIS on every page
+        ("VIS", HousingClass.VIS),
+        ("Aplica Subsidio VIS", HousingClass.VIS),
+        ("VIS y VIP", HousingClass.VIS_VIP),
+        ("No VIS", HousingClass.NO_VIS),
+        ("Zona VIP", HousingClass.UNKNOWN),
+    ],
+)
+def test_vis_comes_from_the_header_label(label: str, expected: HousingClass) -> None:
+    assert landing_page(label=label).housing_class is expected
+
+
+def test_the_header_names_the_use_and_the_sales_whatsapp() -> None:
+    assert landing_page(kind="OFICINAS").sale_status is SaleStatus.NOT_HOUSING
+    assert landing_page().whatsapp_number == "576041112233"
+
+
+def test_a_page_with_no_price_label_is_unknown(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level("WARNING"):
+        parsed = SITE.parse_project(project_page())
+    assert parsed is not None
+    assert parsed.sale_status is SaleStatus.UNKNOWN
+    assert "no price label" in caplog.text

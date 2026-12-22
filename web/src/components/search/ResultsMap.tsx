@@ -25,7 +25,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCount } from "@/lib/format";
 import { ATTRIBUTION, type MapColors, repaintStyle, STYLE_URL } from "@/lib/map-style";
-import { type Bounds, type MapView, pillLabel, pillText, type SearchResult } from "@/lib/search";
+import { type Bounds, type MapView, pillLabel, pillText, type SearchResult, shownPrice } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { cardUnit } from "./ResultCards";
 
@@ -296,8 +296,8 @@ export default function ResultsMap(props: Props) {
         element.className = PILL_CLASS;
         element.dataset.slug = properties.slug;
         delete element.dataset.cluster;
-        element.textContent = pillText(result.from);
-        element.setAttribute("aria-label", pillLabel(result.item, result.from));
+        element.textContent = pillText(shownPrice(result));
+        element.setAttribute("aria-label", pillLabel(result.item, shownPrice(result)));
         element.setAttribute("aria-expanded", String(selected === properties.slug));
         element.dataset.selected = String(selected === properties.slug);
         element.dataset.highlighted = String(highlighted === properties.slug);

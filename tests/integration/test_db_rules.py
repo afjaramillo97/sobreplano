@@ -23,6 +23,7 @@ TABLES = {
     "projects",
     "unit_types",
     "price_observations",
+    "project_price_observations",
     "alembic_version",
     "scrape_runs",
     "scraped_pages",
@@ -76,6 +77,29 @@ def test_delete_is_rejected(session: Session, observation: PriceObservation) -> 
 def test_truncate_is_rejected(session: Session, observation: PriceObservation) -> None:
     with pytest.raises(DBAPIError, match="append-only"):
         session.execute(text("TRUNCATE price_observations"))
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE project_price_observations SET price_cop = 1 WHERE project_id = :id",
+        "DELETE FROM project_price_observations WHERE project_id = :id",
+        "TRUNCATE project_price_observations",
+    ],
+)
+def test_project_prices_are_append_only_too(
+    session: Session, project: Project, statement: str
+) -> None:
+    session.execute(
+        text(
+            "INSERT INTO project_price_observations"
+            " (id, project_id, price_cop, observed_at, observed_on, source_url)"
+            " VALUES (:id, :project_id, 619800000, now(), current_date, 'https://example.com')"
+        ),
+        {"id": uuid4(), "project_id": project.id},
+    )
+    with pytest.raises(DBAPIError, match="project_price_observations is append-only"):
+        session.execute(text(statement), {"id": project.id} if ":id" in statement else {})
 
 
 def test_second_observation_on_the_same_day_is_rejected(

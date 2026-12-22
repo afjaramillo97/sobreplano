@@ -17,4 +17,5 @@ COPY --from=requirements /build/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt --target "${LAMBDA_TASK_ROOT}" \
     && rm /tmp/requirements.txt
 COPY src/sobreplano "${LAMBDA_TASK_ROOT}/sobreplano"
+COPY data/locations.yaml "${LAMBDA_TASK_ROOT}/data/locations.yaml"
 CMD ["sobreplano.interface.lambda_handler.handler"]

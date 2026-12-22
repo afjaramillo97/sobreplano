@@ -1,6 +1,6 @@
 """Ports: the repository interfaces that infrastructure implements."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -8,8 +8,18 @@ from typing import Protocol
 from uuid import UUID
 
 from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
-from sobreplano.domain.catalog import Developer, GeoPoint, Project, UnitType
+from sobreplano.domain.catalog import (
+    Developer,
+    GeoPoint,
+    HousingClass,
+    Project,
+    SaleStatus,
+    UnitType,
+)
+from sobreplano.domain.catalog_health import CatalogEntry, ProjectSnapshot
 from sobreplano.domain.consent import ConsentEvent, ConsentPurpose
+from sobreplano.domain.developer_report import DeveloperReport, Month
+from sobreplano.domain.events import EventKind
 from sobreplano.domain.listings import (
     DeveloperSummary,
     ProjectDetail,
@@ -17,8 +27,9 @@ from sobreplano.domain.listings import (
     ProjectPage,
     ProjectSort,
 )
+from sobreplano.domain.mail import Email
 from sobreplano.domain.media import ProjectMedia
-from sobreplano.domain.pricing import PriceObservation
+from sobreplano.domain.pricing import PriceObservation, ProjectPriceObservation
 from sobreplano.domain.rate_limit import ClientUsage, WindowCounts
 from sobreplano.domain.regulations import (
     LegalDocument,
@@ -62,7 +73,25 @@ class CatalogRepository(Protocol):
     def get_project_by_source_url(self, url: str) -> Project | None: ...
     def update_project_location(self, project_id: UUID, location: GeoPoint) -> None: ...
     def update_project_source_url(self, project_id: UUID, url: str) -> None: ...
+    # Sets last_listed_on for the developer's projects whose source_url is one of these.
+    def mark_projects_listed(
+        self, developer_id: UUID, source_urls: Sequence[str], day: date
+    ) -> None: ...
+    # What the page says today; it replaces what the last read stored.
+    def update_project_page(
+        self,
+        project_id: UUID,
+        *,
+        sale_status: SaleStatus,
+        housing_class: HousingClass,
+        whatsapp_number: str | None,
+        listed_on: date,
+    ) -> None: ...
     def add_unit_type(self, unit_type: UnitType) -> None: ...
+    def update_unit_type_sold_on(self, unit_type_id: UUID, sold_on: date | None) -> None: ...
+    def update_unit_type_rooms(
+        self, unit_type_id: UUID, *, bedrooms: int | None, bathrooms: int | None
+    ) -> None: ...
     def list_unit_types(self, project_id: UUID) -> list[UnitType]: ...
     # Deletes the project's media and inserts these in the same transaction; returns how
     # many rows it deleted. Unit type media must carry their unit_type_id.
@@ -75,6 +104,19 @@ class PriceObservationRepository(Protocol):
     def add(self, observation: PriceObservation) -> None: ...  # DuplicateObservationError
     def exists_for_day(self, unit_type_id: UUID, observed_on: date) -> bool: ...
     def list_by_unit_type(self, unit_type_id: UUID) -> list[PriceObservation]: ...
+
+
+class ProjectPriceRepository(Protocol):
+    """Append-only storage for projects' own "from" prices: add, never update or delete."""
+
+    # False, and nothing stored, if the project already has one that observed_on day.
+    def add(self, observation: ProjectPriceObservation) -> bool: ...
+
+
+class MapLinkResolver(Protocol):
+    """Finds the point behind a short map link, with one request and never an error."""
+
+    def resolve(self, url: str) -> GeoPoint | None: ...
 
 
 class ProjectListingQuery(Protocol):
@@ -283,6 +325,12 @@ class ConsentRepository(Protocol):
     def latest(self, subject_ref: UUID, purpose_code: str) -> ConsentEvent | None: ...
 
 
+class ProjectEventRepository(Protocol):
+    """Daily totals of views and clicks per project (SPEC 16). Flushes, never commits."""
+
+    def count(self, slug: str, kind: EventKind, day: date) -> bool: ...  # False: no such project
+
+
 class SubsidyBracketQuery(Protocol):
     """The caja subsidy brackets for new housing in force on a day, and the norm behind them
     (SPEC 15b)."""
@@ -338,3 +386,35 @@ class WageFinder(Protocol):
     def find(
         self, year: int, items: Sequence[WatchItem], request: WatchRequest
     ) -> list[WageFinding]: ...  # WatchSourceError if it cannot search at all
+
+
+class Mailer(Protocol):
+    """Sends an email to the owner; the addresses are configuration."""
+
+    def send(self, email: Email) -> None: ...  # MailError
+
+
+class DeveloperReportSource(Protocol):
+    """What the monthly report says of each developer (SPEC 16)."""
+
+    def reports(self, month: Month) -> list[DeveloperReport]: ...  # every developer, by name
+
+
+class ReportStore(Protocol):
+    """Keeps the monthly reports. A repeated key replaces the file."""
+
+    def save(self, key: str, content: str, media_type: str) -> str: ...  # where it is
+
+
+class CatalogHealthSource(Protocol):
+    """The catalog as the weekly health report reads it (SPEC 16)."""
+
+    def entries(self) -> list[CatalogEntry]: ...  # every housing project, in any status
+    def run_days(self) -> dict[str, list[date]]: ...  # succeeded runs, by developer slug
+
+
+class CatalogSnapshotRepository(Protocol):
+    """One snapshot of the catalog per report, to tell what changed since the last one."""
+
+    def latest_before(self, day: date) -> tuple[date, dict[str, ProjectSnapshot]] | None: ...
+    def save(self, day: date, snapshot: Mapping[str, ProjectSnapshot]) -> None: ...  # upsert

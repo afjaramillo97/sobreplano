@@ -78,6 +78,7 @@ describe("toCompareItem", () => {
     status: "current",
     lastObservedOn: "2026-11-02",
     from: current,
+    projectFrom: null,
     unitTypes: [current, view("B", null, "not-published")],
   } as unknown as ProjectView;
 
@@ -94,6 +95,16 @@ describe("toCompareItem", () => {
   it("has no desde without a current price", () => {
     const unpriced = { ...project, from: null, unitTypes: [view("B", null, "no-price")] };
     expect(toCompareItem(unpriced)).toMatchObject({ from: null, changePct: null, units: [] });
+  });
+
+  it("takes the project's own desde, without a unit type nor a change (SPEC 16)", () => {
+    const projectFrom = { priceCop: 619_800_000, observedOn: "2026-12-21" };
+    const own = { ...project, from: null, projectFrom, unitTypes: [view("B", null, "not-published")] };
+    expect(toCompareItem(own)).toMatchObject({
+      from: { name: null, ...projectFrom },
+      changePct: null,
+      units: [],
+    });
   });
 
   it("keeps a project the developer stopped publishing, with its status (SPEC 13)", () => {

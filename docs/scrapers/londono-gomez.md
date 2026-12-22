@@ -82,6 +82,52 @@ The originals are 16 times heavier than the crops and up to 5981 px wide: a card
 
 **Gallery on another host (2026-12-10).** On the 2026-12-10 run, Madero de los Bosques and Parc Avignon served their galleries from `live-lg-make-global.pantheonsite.io/wp-content/uploads/…`, the Pantheon environment their WordPress runs on, instead of `londonogomez.com` (107 and 184 such URLs in the HTML; none the day before). The host allowlist dropped them: 42 and 92 lines `media URL dropped … (not an image on an allowed host)` in the log. Both pages kept only the cover, which comes from the `og:image` on `londonogomez.com`; the other 21 pages were unaffected. The owner decided not to allow that host (2026-12-10): it is the hosting platform's domain, not the developer's, and allowing it would open the allowlist and the CSP's `img-src` to it. By 2026-12-15 the developer had fixed both pages, and they show 15 photos again. If a gallery drops to the cover alone, look for these log lines before touching the selectors.
 
+## Catalog status (SPEC 16, step 1, 2026-12-21)
+
+Read from the 23 project pages stored in S3 on 2026-12-21, the runs of 2026-12-14 to 2026-12-21 and Vivaltta's last page (2026-12-02), without visiting the site.
+
+| What | Where |
+| --- | --- |
+| Sale status | the first `.estado-badge` after removing `<header>`, `<footer>` and the loop grids (whose cards carry other projects' badges): "Lanzamiento", "En venta", "Construcción y venta", "Completamente vendido" |
+| Project type | the `.elementor-widget-heading` before the badge, in the same container: "Apartamentos", or "Suites" (M-Living) |
+| Sold unit type | an `.elementor-heading-title` inside the block that says "Vendido" (or "Totalmente vendido", Primavela tipo F). Those blocks have no price |
+| WhatsApp | `a[href*="api.whatsapp.com/send"]` after removing `<header>` and `<footer>`: one number per page, in `phone=`. The header and the footer link two company-wide numbers |
+| VIS | title and meta description. Only Verdeventura declares it ("Venta de Apartamentos VIS Verdeventura") |
+| Short map link | `a[href^="https://maps.app.goo.gl/"]` after removing `<header>` and `<footer>`: one per page |
+
+**Sold out.** Eight pages say "Completamente vendido": Mokana, Florencia, Ferrara, Costa Azul, Cristtali, Vittrio, Hacienda Niquía and **Bosque Alto**. **Graz does not**: its badge is "Construcción y venta", but its 6 unit types are all marked "Vendido". No other page without the sold-out badge has every block sold, so the rule "every unit type block is sold" gives `sold_out` to Graz only. Reserva de los Bosques is **not** sold out: "Lanzamiento", 0 of 5 blocks sold (its last price is from 2026-12-03).
+
+**Vivaltta** left the listing after 2026-12-02, so no run visits it any more. Its last page has no badge and no unit type block, and its title is "Vivaltta: oficinas y consultorios médicos en venta". The parser would call it `not_housing`, but it never sees the page: migration `0014` sets it once.
+
+**Primavela's rooms are not an extraction error.** The stored extraction of 2026-12-21 has them (1, 2, 2, 3, 2 and 3 bedrooms). Its six unit types were created on 2026-10-31, when the page gave no rooms, and the scraper never filled in a field that was stored empty. Since SPEC 16 an empty bedroom or bathroom count is filled when the page publishes it; a stored one is never overwritten. "1 o 2 habitaciones" is 1, the minimum of the range, as everywhere else (owner's decision, 2026-12-21).
+
+**Short galleries are the developer's.** Mazzi, Verdeventura and Reserva de los Bosques publish 7, 7 and 8 gallery images, and all of them are stored. No `media URL dropped` line for them in the 2026-12-21 run, and no `lh3.googleusercontent.com` URL on any of the three pages any more. Nothing to fix.
+
+**Floor plans: the page has one in every block** (143 blocks on 2026-12-08, the same on 2026-12-21). They were lost in the match by area: 134 `no single unit type with areas` lines in one run. Three causes: two unit types with the same area (Parc Avignon, River Park, Ezzenti), an area that changed in the decimals (Linz 91.00 → 91.02, Poblado Central 96.31 → 96), and blocks of sold unit types that were never stored. Since SPEC 16 the block's name decides when the area does not.
+
+**Short map links**, resolved by hand once on 2026-12-21 (one request each with the project user agent, the redirect read from `Location` and not followed; `maps.app.goo.gl/robots.txt` answers 400, so there are no rules):
+
+| Project | Point (`!3d…!4d…`) |
+| --- | --- |
+| Mazzi | 6.1904539, -75.5801972 |
+| Ventto del Río | 6.2198588, -75.5751532 |
+| Vittrio | 6.1719627, -75.5941007 |
+| Ezzenti | 6.2660625, -75.6096875 (it now publishes a map, so it needs no manual entry) |
+
+The `@lat,lon` of those URLs is the **centre of the view**, about 285 m west of the place in Mazzi, Vittrio and Ezzenti. The place itself is `!3d{lat}!4d{lon}`, so that comes first (owner's decision, 2026-12-21).
+
+How the scraper uses it (`londono_gomez.py`, `page_labels.py`):
+
+- The badge gives `sale_status`; every block "Vendido" also means `sold_out` (Graz).
+- `not_housing` needs a title or type that names offices, lots or another use. A page with no
+  badge and no such title is `unknown` with a warning: a redesign must not empty the catalog.
+- "Vendido" is moved after the block's title before the clean text, so the model reads it as
+  part of its own block. A stored unit type gets `sold_on`; one never stored is not added.
+- A floor plan goes to the unit type with its block's name and about its area, else its area.
+- With no coordinates in the page, the first `maps.app.goo.gl` link costs one request, whose
+  `Location` is read and not followed. Only `https://www.google.com/maps…` is accepted. A
+  project that has a location never spends it. `data/locations.yaml` wins over the page.
+
 ## Filters
 
 Before fetching a project page, from its URL: keep only `antioquia` with a municipality in `Municipality`, and skip slugs with "outlet" or "prueba". The cards' type ("Apartamentos", "Suites", "Lotes", "Mixto"…) is not used: Rionegro, El Retiro, La Ceja, Jericó and Barranquilla, where the lots and offices are, fall out by municipality.

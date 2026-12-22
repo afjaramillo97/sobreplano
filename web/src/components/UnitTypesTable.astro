@@ -1,128 +1,50 @@
 ---
-// All unit types of a project: its floor plan and tour, area with its basis, price, price per
-// m², change and status. A unit type that stopped being published shows since when, never a
-// price of today. The plan and the tour are the developer's own, on its site (SPEC 14). The plan
-// opens in a dialog on this page (lib/plan-viewer.ts); without JavaScript, in another tab.
+// All unit types of a project. The ones the developer no longer publishes go folded under the
+// others (SPEC 16), unless there are no others; a unit type without a current price never shows
+// a price of today. The plan opens in a dialog on this page (lib/plan-viewer.ts); without
+// JavaScript, in another tab.
 import Icon from "@/components/Icon";
-import ProjectImage from "@/components/ProjectImage";
 import { buttonVariants } from "@/components/ui/button-variants";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { formatArea, formatCop, formatDate, formatPct } from "@/lib/format";
-import { cardUrl, referralUrl } from "@/lib/media";
-import { cn } from "@/lib/utils";
-import type { ProjectView, UnitTypeView } from "@/lib/projects";
+import { referralUrl } from "@/lib/media";
+import type { ProjectView } from "@/lib/projects";
+import UnitTypesGroup from "./UnitTypesGroup.astro";
 
 interface Props {
   project: ProjectView;
 }
 
 const { project } = Astro.props;
-const basis = (unit: UnitTypeView) =>
-  unit.areaBasis === "private" ? "privada" : "construida";
-const status = (unit: UnitTypeView) =>
-  unit.status === "current"
-    ? "Vigente"
-    : unit.status === "not-published"
-      ? `No publicada desde el ${formatDate(unit.observedOn ?? "")}`
-      : "Sin precio publicado";
-const dash = "—";
+const retired = project.unitTypes.filter((unit) => unit.status === "not-published");
+const others = project.unitTypes.filter((unit) => unit.status !== "not-published");
+const fold = retired.length > 0 && others.length > 0;
 ---
 
-<!-- Cells tighter than the kit's 24 px (12), so the nine columns fit in 1120 px. -->
-<Table label={`Tipologías de ${project.name}`} className="tabular-nums [&_td]:px-3 [&_th]:px-3">
-  <TableCaption className="sr-only">
-    Tipologías de {project.name}, con su último precio publicado
-  </TableCaption>
-  <TableHeader>
-    <TableRow>
-      <TableHead>Tipología</TableHead>
-      <TableHead>Planta y recorrido</TableHead>
-      <TableHead>Alcobas</TableHead>
-      <TableHead>Baños</TableHead>
-      <TableHead>Área</TableHead>
-      <TableHead>Precio</TableHead>
-      <TableHead>Precio por m²</TableHead>
-      <TableHead>Variación</TableHead>
-      <TableHead>Estado</TableHead>
-    </TableRow>
-  </TableHeader>
-  <TableBody>
-    {
-      project.unitTypes.map((unit) => (
-        <TableRow>
-          <TableHead scope="row" className="h-auto font-bold">
-            {unit.name}
-          </TableHead>
-          <TableCell>
-            {unit.floorPlan === null && unit.tourUrl === null && dash}
-            {unit.floorPlan !== null && (
-              <a
-                href={unit.floorPlan.url}
-                target="_blank"
-                rel="noopener"
-                data-plan={unit.name}
-                data-plan-alt={`Planta de ${unit.name} en ${project.name}, publicada por ${project.developer.name}`}
-                aria-label={`Ver planta de ${unit.name}`}
-                class="group flex w-30 flex-col gap-1 rounded-md text-body-sm font-bold text-action-soft-text outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
-              >
-                <ProjectImage
-                  className="h-20 w-30 rounded-md bg-bg-subtle"
-                  src={cardUrl(unit.floorPlan)}
-                  width={120}
-                  height={80}
-                  fit="contain"
-                />
-                <span class="group-hover:underline">Ver planta</span>
-              </a>
-            )}
-            {unit.tourUrl !== null && (
-              <a
-                href={unit.tourUrl}
-                target="_blank"
-                rel="noopener"
-                aria-label={`Recorrido de ${unit.name} en el sitio de ${project.developer.name}`}
-                class={cn(buttonVariants({ variant: "soft", size: "sm" }), "mt-2")}
-              >
-                Recorrido ↗
-              </a>
-            )}
-          </TableCell>
-          <TableCell>{unit.bedrooms ?? dash}</TableCell>
-          <TableCell>{unit.bathrooms ?? dash}</TableCell>
-          <TableCell>
-            {formatArea(unit.areaM2)}
-            <span class="block text-caption text-text-muted">{basis(unit)}</span>
-          </TableCell>
-          <TableCell className="font-bold text-text-primary">
-            {unit.priceCop != null ? formatCop(unit.priceCop) : dash}
-          </TableCell>
-          <TableCell>
-            {unit.pricePerM2Cop != null ? (
-              <>
-                {formatCop(unit.pricePerM2Cop)}
-                <span class="block text-caption text-text-muted">
-                  sobre área {basis(unit)}
-                </span>
-              </>
-            ) : (
-              dash
-            )}
-          </TableCell>
-          <TableCell>{unit.changePct != null ? formatPct(unit.changePct) : dash}</TableCell>
-          <TableCell className="min-w-44 whitespace-normal">{status(unit)}</TableCell>
-        </TableRow>
-      ))
-    }
-  </TableBody>
-</Table>
+<UnitTypesGroup
+  project={project}
+  units={fold ? others : project.unitTypes}
+  label={`Tipologías de ${project.name}`}
+/>
+
+{
+  fold && (
+    <details class="rounded-md border-(length:--border-width-default) border-border p-4">
+      <summary class="cursor-pointer text-label text-action-soft-text">
+        Tipologías que ya no se publican ({retired.length})
+      </summary>
+      <div class="mt-4 flex flex-col gap-4">
+        <p class="text-body-sm text-text-secondary">
+          {project.developer.name} dejó de publicarlas o les cambió el nombre. Sus precios siguen en
+          el <a href="#historico" class="font-bold text-action-soft-text underline underline-offset-4 hover:text-action">histórico</a>.
+        </p>
+        <UnitTypesGroup
+          project={project}
+          units={retired}
+          label={`Tipologías de ${project.name} que ya no se publican`}
+        />
+      </div>
+    </details>
+  )
+}
 
 {
   project.unitTypes.some((unit) => unit.floorPlan !== null) && (
@@ -155,7 +77,8 @@ const dash = "—";
         <p class="mt-3 text-body-sm text-text-secondary">
           Imagen: {project.developer.name} ·{" "}
           <a
-            href={referralUrl(project.sourceUrl, project.slug)}
+            href={referralUrl(project.sourceUrl, project.slug, "site")}
+            data-event="site"
             rel="noopener"
             class="font-bold text-action-soft-text underline-offset-4 hover:underline"
           >

@@ -60,6 +60,7 @@ class MediaCandidate:
     variants: tuple[ImageVariant, ...] = ()  # smaller versions published on the page
     # (total, private) area of the unit type block; only a unit type's floor plan or tour
     unit_areas: Areas | None = None
+    unit_name: str | None = None  # the block's title, when the site has one
     # the page's og:image: the image the developer chose for the page, a cover candidate
     is_og_image: bool = False
 
@@ -71,7 +72,8 @@ class ProjectMedia:
     kind: MediaKind
     url: str  # already normalized and validated
     position: int  # order within its kind; image 0 is the cover
-    unit_areas: Areas | None = None  # resolved to unit_type_id by the application
+    unit_areas: Areas | None = None  # with unit_name, resolved to unit_type_id later
+    unit_name: str | None = None
     unit_type_id: UUID | None = None  # set only for a unit type's floor plan or tour
     thumb_url: str | None = None
     width: int | None = None
@@ -309,6 +311,7 @@ def _tours(
             url=url,
             position=len(project_tours) + index,
             unit_areas=candidate.unit_areas,
+            unit_name=candidate.unit_name,
         )
         for index, (url, candidate) in enumerate(unit_tours.items())
     ]
@@ -357,6 +360,7 @@ def _resolve_image(
         url=url,
         position=0,
         unit_areas=candidate.unit_areas,
+        unit_name=candidate.unit_name,
         thumb_url=thumb.url if thumb else None,
         width=width,
         thumb_width=thumb.width if thumb else None,

@@ -1,5 +1,6 @@
 """Unit tests for the scraping range rules, unit type name matching and deduplication."""
 
+from dataclasses import replace
 from decimal import Decimal
 from uuid import uuid4
 
@@ -15,6 +16,7 @@ from sobreplano.domain.scraping import (
     reject_price_outliers,
     screen_unit_types,
     unit_types_with_same_area,
+    valid_from_price,
     validate_text,
     validate_unit_type,
 )
@@ -428,3 +430,24 @@ def test_other_rejections_come_first_and_the_rest_keep_their_order() -> None:
     )
     assert [u.name for u in screening.accepted] == ["TIPO A", "TIPO B", "TIPO C"]
     assert [r.name for r in screening.rejected] == ["SIN PRECIO", "TIPO Z"]
+
+
+def test_a_sold_unit_type_is_neither_recorded_nor_rejected() -> None:
+    sold = replace(make_extracted(name="Tipo F"), price_cop=None, sold=True)
+    screening = screen_unit_types([make_extracted(), sold])
+
+    assert [unit.name for unit in screening.accepted] == ["TIPO B"]
+    assert screening.rejected == []
+    assert [unit.name for unit in screening.sold] == ["Tipo F"]
+
+
+def test_a_price_next_to_the_sold_mark_is_not_recorded() -> None:
+    screening = screen_unit_types([replace(make_extracted(), sold=True)])
+    assert screening.accepted == []
+    assert len(screening.sold) == 1
+
+
+def test_a_project_from_price_out_of_range_is_dropped() -> None:
+    assert valid_from_price(619_800_000) == 619_800_000
+    assert valid_from_price(0) is None  # "Desde $0", Bulevar Verde on 2026-12-08
+    assert valid_from_price(None) is None

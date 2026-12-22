@@ -99,6 +99,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count Event
+         * @description Count one view or click of a project today (Bogotá); 404 when it does not exist.
+         */
+        post: operations["count_event_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -154,8 +174,10 @@ export interface paths {
          * @description Search projects; one unit type must meet every price, bedroom and area filter at once.
          *
          *     Each project carries only the unit types that meet them. Price filters and sort=price
-         *     only count current unit types; current_only also drops the rest, so a project without
-         *     one is left out. By default every project is listed: the site builds a page for each.
+         *     only count current unit types; current_only also drops the rest, and the projects sold
+         *     out or withdrawn. A project with no current unit type counts by its current from_price
+         *     and then carries no unit types. By default every project is listed: the site builds a
+         *     page for each.
          *     A bad value, an unknown municipality, or a minimum above its maximum gives 422.
          */
         get: operations["list_projects_projects_get"];
@@ -176,7 +198,9 @@ export interface paths {
         };
         /**
          * Get Project
-         * @description Return a project with all its unit types and their price history; 404 if unknown.
+         * @description Return a project with all its unit types and their price history.
+         *
+         *     404 if unknown; 410 if its page turned out not to be about housing.
          */
         get: operations["get_project_projects__slug__get"];
         put?: never;
@@ -323,7 +347,7 @@ export interface components {
         };
         /**
          * DeveloperSummaryOut
-         * @description A developer with its number of projects.
+         * @description A developer with its number of projects on sale.
          */
         DeveloperSummaryOut: {
             /** Name */
@@ -348,6 +372,21 @@ export interface components {
          */
         DocumentStatus: "in_force" | "repealed" | "draft" | "announced";
         /**
+         * EventIn
+         * @description What was seen or clicked, and of which project.
+         */
+        EventIn: {
+            kind: components["schemas"]["EventKind"];
+            /** Project */
+            project: string;
+        };
+        /**
+         * EventKind
+         * @description A view of a project's page, or a click on one of its links.
+         * @enum {string}
+         */
+        EventKind: "view" | "site" | "whatsapp" | "tour" | "video" | "plan" | "advisor_link";
+        /**
          * FichaSourceOut
          * @description A page a ficha cites, with the day it was read.
          */
@@ -361,6 +400,23 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /**
+         * FromPriceOut
+         * @description The project's own "Desde": the developer ties it to no unit type (SPEC 16).
+         *
+         *     current is false when it was last seen before the developer's publication window.
+         */
+        FromPriceOut: {
+            /** Current */
+            current: boolean;
+            /**
+             * Observed On
+             * Format: date
+             */
+            observed_on: string;
+            /** Price Cop */
+            price_cop: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -383,6 +439,12 @@ export interface components {
              */
             status: "ok" | "degraded";
         };
+        /**
+         * HousingClass
+         * @description Whether the developer announces a project as VIS or VIP; its word, never a ruling.
+         * @enum {string}
+         */
+        HousingClass: "vis" | "vip" | "vis_vip" | "no_vis" | "unknown";
         /**
          * IncomeBracket
          * @description Household monthly income range, in minimum wages (SMMLV), as the profile stores it.
@@ -523,6 +585,8 @@ export interface components {
             /** Cover Image Url */
             cover_image_url: string | null;
             developer: components["schemas"]["DeveloperOut"];
+            from_price: components["schemas"]["FromPriceOut"] | null;
+            housing_class: components["schemas"]["HousingClass"];
             /**
              * Id
              * Format: uuid
@@ -536,13 +600,16 @@ export interface components {
             name: string;
             /** Neighborhood */
             neighborhood: string | null;
+            sale_status: components["schemas"]["SaleStatus"];
             /** Slug */
             slug: string;
             /** Source Url */
             source_url: string;
-            status: components["schemas"]["PublicationStatus"];
+            status: components["schemas"]["ProjectStatus"];
             /** Unit Types */
             unit_types: components["schemas"]["UnitTypeDetailOut"][];
+            /** Whatsapp Number */
+            whatsapp_number: string | null;
         };
         /**
          * ProjectListResponse
@@ -566,6 +633,8 @@ export interface components {
             /** Cover Image Url */
             cover_image_url: string | null;
             developer: components["schemas"]["DeveloperOut"];
+            from_price: components["schemas"]["FromPriceOut"] | null;
+            housing_class: components["schemas"]["HousingClass"];
             /**
              * Id
              * Format: uuid
@@ -579,13 +648,16 @@ export interface components {
             name: string;
             /** Neighborhood */
             neighborhood: string | null;
+            sale_status: components["schemas"]["SaleStatus"];
             /** Slug */
             slug: string;
             /** Source Url */
             source_url: string;
-            status: components["schemas"]["PublicationStatus"];
+            status: components["schemas"]["ProjectStatus"];
             /** Unit Types */
             unit_types: components["schemas"]["UnitTypeOut"][];
+            /** Whatsapp Number */
+            whatsapp_number: string | null;
         };
         /**
          * ProjectSort
@@ -594,11 +666,17 @@ export interface components {
          */
         ProjectSort: "name" | "price";
         /**
-         * PublicationStatus
-         * @description Whether the developer still publishes a unit type's (or project's) price.
+         * ProjectStatus
+         * @description Where a project stands today; the first that applies, in this order (SPEC 16).
          * @enum {string}
          */
-        PublicationStatus: "current" | "not_published" | "no_price";
+        ProjectStatus: "sold_out" | "withdrawn" | "current" | "not_published" | "no_price";
+        /**
+         * PublicationStatus
+         * @description Whether the developer still publishes a unit type's price.
+         * @enum {string}
+         */
+        PublicationStatus: "current" | "sold" | "not_published" | "no_price";
         /**
          * RegulationDocumentOut
          * @description A document of the regulations corpus, without its text (SPEC 15a). Its articles' versions
@@ -631,6 +709,12 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * SaleStatus
+         * @description What the developer's page says about the sale of a project (SPEC 16).
+         * @enum {string}
+         */
+        SaleStatus: "launch" | "selling" | "sold_out" | "not_housing" | "unknown";
         /**
          * UnitTypeDetailOut
          * @description A unit type with its whole price history, oldest first.
@@ -669,8 +753,8 @@ export interface components {
          * UnitTypeOut
          * @description A unit type with its latest and first price; areas are numbers, not strings.
          *
-         *     status says whether the developer still publishes it: not_published keeps the last
-         *     price seen, so read it as "last seen on observed_on", never as a current price.
+         *     status says whether the developer still publishes it: not_published and sold keep the
+         *     last price seen, so read it as "last seen on observed_on", never as a current price.
          *     floor_plan and tour_url are null without one, for a project the developer no longer
          *     publishes, and for a developer that asked to take its media down.
          */
@@ -843,6 +927,37 @@ export interface operations {
             };
         };
     };
+    count_event_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -907,7 +1022,7 @@ export interface operations {
                 min_area?: number | string | null;
                 /** @description m², private else built */
                 max_area?: number | string | null;
-                /** @description Only unit types the developer still publishes */
+                /** @description Only projects on sale and unit types still published */
                 current_only?: boolean;
                 sort?: components["schemas"]["ProjectSort"];
                 limit?: number;

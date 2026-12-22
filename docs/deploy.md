@@ -620,6 +620,45 @@ Measured on 2026-12-01: `/api/health` warm in 0.3 to 0.9 s (a new connection to 
 
 A turn slower than 60 s ends with an `error` event, not a cut: tested on 2026-12-01 through `wrangler dev` with a fake agent that never answers, the client got the `step`, a `: ping` every 15 s, and at 60 s `event: error` with `{"status":503,"detail":"advisor could not answer"}`.
 
+### The owner's reports by email (SPEC 16)
+
+The maintenance Lambda also runs `{"task": "catalog_health"}` on Mondays at 7:47 (schedules in
+`report_schedules`, `infra/variables.tf`). It emails what to look at in the catalog: projects still
+listed without a price on 2 or more runs, changes of sale status or VIS since the last report,
+galleries that lost more than half their photos, VIS projects over the cap, missing locations and
+rooms. With nothing to tell it says "Sin novedades". It publishes the count as the metric
+`Sobreplano/CatalogAnomalies` (embedded metric format, no permission needed).
+
+- **Addresses:** from `informes@viviendasobreplano.com` (the SES domain identity; nobody reads its
+  replies) to `REPORT_EMAIL_TO`, which Terraform sets to `alert_email`. While SES is in the sandbox
+  that address must be a verified identity.
+- **By hand:** `uv run --env-file .env.cloud python -m sobreplano.interface.cli.catalog_health` prints
+  the report and saves nothing; `--send` emails it and keeps the snapshot.
+- **If it fails**, `sobreplano-maintenance-errors` fires. The snapshot is saved after the email, so a
+  retry compares with the same week.
+
+**The developers' monthly reports.** `{"task": "developer_report"}`, on day 1 at 7:17, takes the month
+before. For each developer it stores `{YYYY-MM}/{slug}.html` and `.csv` in the private reports bucket
+(`REPORT_STORE`, `infra/storage.tf`) and sends one email with the HTML files attached, ready to forward.
+
+- **Another month:** invoke the Lambda with `{"task": "developer_report", "month": "2027-01"}`. It
+  replaces that month's files.
+- **From a laptop:** `uv run --env-file .env.cloud python -m
+  sobreplano.interface.cli.report_developer_clicks --developer constructora-capital --month 2027-01`
+  writes to `data/reports/` and prints the email; `--send` sends it.
+- "Clics hacia la constructora" are `site`, `whatsapp` and `tour`: the ones that leave for the
+  developer. A plan or a video opens on our page.
+
+### Rolling out SPEC 16 (with the owner's OK for each step)
+
+1. Migrate the cloud to `0015`, outside 5:45–6:45. The running code ignores the new columns and tables.
+2. `terraform apply`: the reports bucket, the two schedules, the SES and S3 permissions, and the
+   variables of the maintenance Lambda. The schedules only work with the new image, so do it close to
+   the merge.
+3. Merge: the scraper, the API and the site deploy. The new prompt extracts every page again once
+   (about 0.01 USD).
+4. After the next scraper run, check the statuses, then ask for a report by hand of each kind.
+
 ### Alarms
 
 | Alarm | When |

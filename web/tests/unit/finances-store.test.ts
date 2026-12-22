@@ -4,6 +4,7 @@ import { localStorageOrNull } from "../../src/lib/browser-storage";
 import {
   clearFinances,
   EMPTY_FINANCES,
+  housingFromUrl,
   FINANCES_KEY,
   rateEaPct,
   readFinances,
@@ -93,6 +94,15 @@ describe("readFinances and writeFinances", () => {
     expect(readFinances(stored(bad))).toEqual(EMPTY_FINANCES);
     const decimals = { incomeCop: 1.5, years: 20.5, monthsToDelivery: 0, rate: "custom" };
     expect(readFinances(stored(decimals))).toEqual(EMPTY_FINANCES);
+  });
+});
+
+describe("housingFromUrl", () => {
+  it("reads only what a project page writes", () => {
+    expect(housingFromUrl("?vivienda=vis")).toBe("vis");
+    expect(housingFromUrl("?vivienda=no-vis")).toBe("no-vis");
+    expect(housingFromUrl("?vivienda=vip")).toBeNull();
+    expect(housingFromUrl("")).toBeNull();
   });
 });
 

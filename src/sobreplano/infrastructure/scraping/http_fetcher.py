@@ -92,6 +92,18 @@ class HttpFetcher:
             fetched_at=datetime.now(UTC),
         )
 
+    def redirect_target(self, url: str) -> str | None:
+        """Where url redirects to, from its Location header; the target is never requested.
+
+        None when it does not redirect.
+
+        Raises:
+            FetchError: on a network error, a timeout, or a URL robots.txt disallows.
+        """
+        self._ensure_allowed(url)
+        response = self._get(url, follow_redirects=False)
+        return response.headers.get("location") if response.is_redirect else None
+
     def allows(self, url: str) -> bool:
         """Whether robots.txt lets SobreplanoBot fetch url. Never requests url itself.
 
@@ -141,10 +153,10 @@ class HttpFetcher:
             self._robots.setdefault(_origin(str(response.url)), parser)
         return self._robots[origin]
 
-    def _get(self, url: str) -> httpx.Response:
+    def _get(self, url: str, *, follow_redirects: bool = True) -> httpx.Response:
         self._wait_for_turn()
         try:
-            return self._client.get(url)
+            return self._client.get(url, follow_redirects=follow_redirects)
         except httpx.HTTPError as error:
             raise FetchError(f"GET {url} failed: {error}") from error
         finally:

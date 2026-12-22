@@ -5,7 +5,7 @@ import re
 import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -13,8 +13,14 @@ from statistics import median
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sobreplano.domain.catalog import GeoPoint, Municipality, UnitType
-from sobreplano.domain.media import ProjectMedia
+from sobreplano.domain.catalog import (
+    GeoPoint,
+    HousingClass,
+    Municipality,
+    SaleStatus,
+    UnitType,
+)
+from sobreplano.domain.media import Areas, ProjectMedia, unit_type_for_areas
 
 MIN_PRICE_COP = 50_000_000
 MAX_PRICE_COP = 20_000_000_000
@@ -22,6 +28,7 @@ MIN_AREA_M2 = Decimal(15)
 MAX_AREA_M2 = Decimal(1000)
 MAX_ROOMS = 10
 CENT = Decimal("0.01")
+AREA_DRIFT_M2 = Decimal(1)  # how far an area may move for the same named unit type
 MAX_PROJECT_NAME_LENGTH = 80
 MAX_NEIGHBORHOOD_LENGTH = 60
 MAX_UNIT_TYPE_NAME_LENGTH = 60
@@ -91,6 +98,13 @@ class ParsedProjectPage:
     location: GeoPoint | None  # None when the page has no map link nor manual entry
     text: str  # clean text sent to the extractor
     media: tuple[ProjectMedia, ...] = ()  # URLs only, read before the text is cleaned
+    # Fixed labels of the site's template, so the parser reads them and not the model (SPEC 16).
+    sale_status: SaleStatus = SaleStatus.UNKNOWN
+    housing_class: HousingClass = HousingClass.UNKNOWN
+    from_price_cop: int | None = None  # the project's own "Desde", tied to no unit type
+    whatsapp_number: str | None = None
+    # A short map link, whose point takes one more request; only when location is None.
+    map_link: str | None = None
 
 
 @dataclass(frozen=True)
@@ -131,6 +145,7 @@ class ExtractedUnitType:
     private_area_m2: Decimal | None
     bedrooms: int | None  # the minimum when the page gives a range ("2 o 3 alcobas")
     bathrooms: int | None
+    sold: bool = False  # its block says "Vendido"
 
 
 @dataclass(frozen=True)
@@ -164,6 +179,17 @@ class ValidUnitType:
     bedrooms: int | None
     bathrooms: int | None
     warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SoldUnitType:
+    """A unit type its page marks as sold: enough to find the stored one, never to add it."""
+
+    name: str
+    built_area_m2: Decimal | None
+    private_area_m2: Decimal | None
+    bedrooms: int | None = None
+    bathrooms: int | None = None
 
 
 @dataclass(frozen=True)
@@ -238,6 +264,7 @@ class UnitTypeScreening:
     accepted: list[ValidUnitType]
     rejected: list[RejectedUnitType]
     merged_duplicates: int  # unit types the page listed twice, kept once
+    sold: list[SoldUnitType] = field(default_factory=list[SoldUnitType])
 
 
 def screen_unit_types(extracted: Iterable[ExtractedUnitType]) -> UnitTypeScreening:
@@ -245,11 +272,24 @@ def screen_unit_types(extracted: Iterable[ExtractedUnitType]) -> UnitTypeScreeni
 
     The one place that decides what a page's unit types are worth storing, so the scraper
     and the evals cannot disagree. Order is kept; rejected lists every refusal, in the order
-    each rule applied.
+    each rule applied. A unit type marked as sold is neither: it goes to sold, and a price
+    next to the mark is not recorded.
     """
+    sold: list[SoldUnitType] = []
     accepted: list[ValidUnitType] = []
     rejected: list[RejectedUnitType] = []
     for unit_type in extracted:
+        if unit_type.sold:
+            sold.append(
+                SoldUnitType(
+                    name=unit_type.name,
+                    built_area_m2=unit_type.total_area_m2,
+                    private_area_m2=unit_type.private_area_m2,
+                    bedrooms=_rooms_in_range("bedrooms", unit_type.bedrooms, []),
+                    bathrooms=_rooms_in_range("bathrooms", unit_type.bathrooms, []),
+                )
+            )
+            continue
         checked = validate_unit_type(unit_type)
         if isinstance(checked, RejectedUnitType):
             rejected.append(checked)
@@ -258,7 +298,7 @@ def screen_unit_types(extracted: Iterable[ExtractedUnitType]) -> UnitTypeScreeni
     # Before the outlier rule: a unit type listed twice must not weigh twice in the median.
     deduped = dedupe_unit_types(accepted)
     kept, outliers = reject_price_outliers(deduped)
-    return UnitTypeScreening(kept, [*rejected, *outliers], len(accepted) - len(deduped))
+    return UnitTypeScreening(kept, [*rejected, *outliers], len(accepted) - len(deduped), sold)
 
 
 def reject_price_outliers(
@@ -361,7 +401,16 @@ def dedupe_unit_types(valid: list[ValidUnitType]) -> list[ValidUnitType]:
     return deduped
 
 
-def unit_types_with_same_area(valid: ValidUnitType, stored: Iterable[UnitType]) -> list[UnitType]:
+def valid_from_price(price_cop: int | None) -> int | None:
+    """A project's "Desde" if it is in the accepted price range, else None ("Desde $0")."""
+    if price_cop is None or not MIN_PRICE_COP <= price_cop <= MAX_PRICE_COP:
+        return None
+    return price_cop
+
+
+def unit_types_with_same_area(
+    valid: ValidUnitType | SoldUnitType, stored: Iterable[UnitType]
+) -> list[UnitType]:
     """Stored unit types with the same built or the same private area, to two decimals.
 
     Lets a page that renames a unit type ("Planta Apartamento 60.01 m2" for the seed's
@@ -374,6 +423,45 @@ def unit_types_with_same_area(valid: ValidUnitType, stored: Iterable[UnitType]) 
         if _same_area(unit_type.built_area_m2, valid.built_area_m2)
         or _same_area(unit_type.private_area_m2, valid.private_area_m2)
     ]
+
+
+def unit_type_named(name: str, areas: Areas, stored: Iterable[UnitType]) -> UnitType | None:
+    """The one stored unit type with this name and about the same area, else None.
+
+    About: within AREA_DRIFT_M2, since a page may round an area it gave before (Linz went
+    from 91.00 to 91.02). Two unit types may share a name on one page, never both.
+    """
+    key = normalize_unit_type_name(name)
+    total, private = areas
+    matches = [
+        unit_type
+        for unit_type in stored
+        if normalize_unit_type_name(unit_type.name) == key
+        and (
+            _close_area(unit_type.built_area_m2, total)
+            or _close_area(unit_type.private_area_m2, private)
+        )
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def stored_unit_type_of(item: ProjectMedia, stored: Sequence[UnitType]) -> UnitType | None:
+    """The stored unit type a floor plan or tour belongs to: by name, else by area, else None.
+
+    The name of its block settles what the area cannot: Parc Avignon repeats every area in
+    two towers.
+    """
+    if item.unit_areas is None:
+        return None
+    if item.unit_name is not None:
+        named = unit_type_named(item.unit_name, item.unit_areas, stored)
+        if named is not None:
+            return named
+    return unit_type_for_areas(item.unit_areas, stored)
+
+
+def _close_area(a: Decimal | None, b: Decimal | None) -> bool:
+    return a is not None and b is not None and abs(a - b) <= AREA_DRIFT_M2
 
 
 def _same_area(a: Decimal | None, b: Decimal | None) -> bool:

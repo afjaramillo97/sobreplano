@@ -39,3 +39,25 @@ class PriceObservation:
             raise DomainValidationError(f"price_cop must be > 0, got {self.price_cop}")
         if self.observed_at.tzinfo is None:
             raise DomainValidationError("observed_at must be timezone-aware")
+
+
+@dataclass(frozen=True)
+class ProjectPriceObservation:
+    """A project's own "Desde" seen on one day; the developer ties it to no unit type.
+
+    Raises:
+        DomainValidationError: if price_cop is not > 0 or observed_at has no timezone.
+    """
+
+    id: UUID
+    project_id: UUID
+    price_cop: int
+    observed_at: datetime
+    observed_on: date
+    source_url: str
+
+    def __post_init__(self) -> None:
+        if self.price_cop <= 0:
+            raise DomainValidationError(f"price_cop must be > 0, got {self.price_cop}")
+        if self.observed_at.tzinfo is None:
+            raise DomainValidationError("observed_at must be timezone-aware")

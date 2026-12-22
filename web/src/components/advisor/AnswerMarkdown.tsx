@@ -18,6 +18,8 @@ function components(policy: LinkPolicy): Components {
       return link.external ? (
         <a
           href={link.href}
+          data-event-project={link.project}
+          data-event="site"
           target="_blank"
           rel="noopener noreferrer"
           className="font-bold text-action-soft-text underline underline-offset-2 hover:text-action"
@@ -28,6 +30,8 @@ function components(policy: LinkPolicy): Components {
       ) : (
         <a
           href={link.href}
+          data-event-project={link.project}
+          data-event="advisor_link"
           className="font-bold text-action-soft-text underline underline-offset-2 hover:text-action"
         >
           {children}

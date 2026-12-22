@@ -1,0 +1,12 @@
+# Project coordinates set by hand, by project slug (SPEC 16). Only for a page that publishes
+# no usable map: a point here is used instead of the page's, and a location already stored is
+# never overwritten. Each entry says where the point was checked and when:
+#
+#   some-project:
+#     lat: 6.2731
+#     lon: -75.5871
+#     source: "Calle 1 # 2-3, address published by the developer"
+#     reviewed_on: 2026-12-21
+#
+# Empty on 2026-12-21: Ezzenti, the last page without a map, now links one.
+locations: {}

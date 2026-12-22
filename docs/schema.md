@@ -1,6 +1,6 @@
 # Database schema
 
-Postgres (Supabase, local via `supabase db start`) with PostGIS. Alembic is the only owner of the schema: see `migrations/versions/` (`0001` schema v1, `0002` scraping, … `0010` project media). The models live in `src/sobreplano/infrastructure/db/models.py`.
+Postgres (Supabase, local via `supabase db start`) with PostGIS. Alembic is the only owner of the schema: see `migrations/versions/` (`0001` schema v1, `0002` scraping, … `0014` catalog status, `0015` project events). The models live in `src/sobreplano/infrastructure/db/models.py`.
 
 ```mermaid
 erDiagram
@@ -10,6 +10,8 @@ erDiagram
     developers ||--o{ scrape_runs : "is scraped by"
     scrape_runs ||--o{ scraped_pages : fetches
     projects ||--o{ project_media : shows
+    projects ||--o{ project_price_observations : "publishes its own from price"
+    projects ||--o{ project_events_daily : "is viewed and clicked"
     unit_types |o--o{ project_media : "floor plan and tour"
 
     developers {
@@ -30,6 +32,10 @@ erDiagram
         text neighborhood "nullable"
         geography location "POINT, 4326, GIST index, nullable"
         text source_url
+        varchar sale_status "CHECK: launch, selling, sold_out, not_housing, unknown; since 0014"
+        varchar housing_class "CHECK: vis, vip, vis_vip, no_vis, unknown; what the developer declares"
+        date last_listed_on "nullable, last day in the developer's listing"
+        text whatsapp_number "nullable, CHECK: 10 to 15 digits"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -41,6 +47,7 @@ erDiagram
         numeric built_area_m2 "nullable, 7.2"
         smallint bedrooms "nullable since 0002"
         smallint bathrooms "nullable since 0002"
+        date sold_on "nullable, first day its page said Vendido"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -109,6 +116,26 @@ erDiagram
         smallint thumb_width "nullable"
         timestamptz created_at
     }
+    project_price_observations {
+        uuid id PK
+        uuid project_id FK
+        bigint price_cop "whole pesos, > 0"
+        timestamptz observed_at
+        date observed_on "unique per project"
+        text source_url
+        timestamptz created_at
+    }
+    project_events_daily {
+        uuid project_id PK "FK"
+        date day PK "in America/Bogota"
+        varchar kind PK "CHECK: view, site, whatsapp, tour, video, plan, advisor_link"
+        int count "> 0"
+    }
+    catalog_snapshots {
+        date taken_on PK
+        jsonb payload "slug: sale status, VIS class, images"
+        timestamptz created_at
+    }
     advisor_threads {
         uuid id PK
         int turns ">= 0"
@@ -125,7 +152,7 @@ A unit test fails if a new library version adds migrations.
 
 ## Rules the database enforces
 
-- **Price observations are append-only** (constitution, principle 2). A trigger on `price_observations` rejects `UPDATE` and `DELETE` per row, and `TRUNCATE` per statement, with `price_observations is append-only`. The table has no `updated_at`.
+- **Price observations are append-only** (constitution, principle 2). A trigger on `price_observations` (and on `project_price_observations`) rejects `UPDATE` and `DELETE` per row, and `TRUNCATE` per statement, with `… is append-only`. The table has no `updated_at`.
 - **One observation per unit type per day:** unique (`unit_type_id`, `observed_on`). Because the table is append-only, a duplicate could not be removed later, so the use case checks first and a retry is not an error.
 - **A unit type needs at least one area**, and any given area is greater than 0.
 - **Row-level security is on** for every table, `alembic_version` included, with no policies. The Supabase REST API gets no access; the application connects as the table owner and is unaffected.
@@ -161,10 +188,32 @@ or a unit type missed for one or two runs; a unit type really withdrawn turns `n
 third good run without it. The rule reads `price_observations`, not `scrape_runs`, so it works the
 same on the fictitious catalogs, which have no runs.
 
+### Sale status and withdrawal (SPEC 16)
+
+- **Project status**, the first that applies: `sold_out` (its page says so), `withdrawn` (missing from
+  its developer's listing on the last 3 days with a succeeded run, by `projects.last_listed_on`),
+  `current`, `not_published`, `no_price`. A `sold_out` or `withdrawn` project is out of the listing, the
+  map and the advisor, except in a search by name. A `not_housing` page is in no list, and its detail
+  answers `410`.
+- **A project's own "Desde"** (`project_price_observations`, append-only, one per project and day) also
+  counts for the window and makes its project `current`. In the API it is `from_price`, with its date.
+  It never belongs to a unit type: price filters match a project by it only when no unit type is
+  current, and room or area filters then need an unsold unit type.
+- **Unit type status** adds `sold`, from `unit_types.sold_on`.
+- `catalog_snapshots` keeps the sale status, VIS class and gallery size of every project on the day of
+  each health report (`docs/deploy.md`), to tell what changed since the last one.
+
 **Nothing is deleted.** Observations stay append-only (constitution, principle 2): a retired unit
 type keeps its whole history, and the API keeps returning its last price with `status:
 not_published`. The history is what the site offers, the advisor needs the last price to answer
 "¿cuánto valía?", and shared links to a retired project keep working.
+
+## Views and clicks (SPEC 16)
+
+`project_events_daily` holds one total per project, day and kind, raised by an upsert in
+`POST /events`. There is no row per visit, and no column for an IP, a user agent, a referrer or an
+identifier: it cannot say who came, nor whether two clicks were the same person
+(`tests/integration/test_api_events.py` checks the columns). It is not append-only: a total grows.
 
 ## Project media (SPEC 14)
 
@@ -235,4 +284,4 @@ Migration `0012` (and `0013`, which replaced the v1 notice's hashes after a corr
 
 ## Not in the schema yet
 
-Users (SPEC 17: `subject_kind` gets `user`) and saved projects, VIS/VIP classification, project stage, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.
+Users (SPEC 17: `subject_kind` gets `user`) and saved projects, construction progress, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.

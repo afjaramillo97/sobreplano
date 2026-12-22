@@ -1,11 +1,13 @@
 """The maintenance Lambda (SPEC 12) with fake cleanups: no database, no SSM."""
 
+import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 
 import pytest
 
+from sobreplano.domain.errors import MailError
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface import maintenance_handler
 from sobreplano.interface.maintenance_handler import (
@@ -13,6 +15,8 @@ from sobreplano.interface.maintenance_handler import (
     Cleanup,
     MaintenanceFailedError,
     handle,
+    handle_health,
+    handle_report,
     handle_task,
 )
 
@@ -125,3 +129,65 @@ def deleted_any(seen: list[str]) -> Cleanup:
         return 0
 
     return cleanup
+
+
+# --- The weekly health report (SPEC 16) -------------------------------------------------------
+
+
+def test_the_health_task_publishes_its_findings_as_a_metric(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def send_report(settings: Settings, now: datetime) -> int:
+        assert settings is SETTINGS
+        return 4
+
+    monkeypatch.setattr(maintenance_handler, "_cold_start_settings", lambda: SETTINGS)
+    monkeypatch.setattr(maintenance_handler.catalog_health, "send_report", send_report)
+    result = maintenance_handler.handler({"task": "catalog_health"}, None)
+    assert result == {"task": "catalog_health", "findings": 4}
+    # The embedded metric format needs the whole line to be the JSON.
+    line = json.loads(capsys.readouterr().out)
+    assert line["CatalogAnomalies"] == 4
+    [metric] = line["_aws"]["CloudWatchMetrics"]
+    assert metric["Metrics"] == [{"Name": "CatalogAnomalies"}]
+
+
+def test_a_report_that_cannot_be_sent_fails_the_invocation() -> None:
+    def report(settings: Settings, now: datetime) -> int:
+        raise MailError("REPORT_EMAIL_TO is not set")
+
+    with pytest.raises(MailError):
+        handle_health(lambda: SETTINGS, report, NOW)
+
+
+# --- The developers' monthly reports (SPEC 16) ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("event", "month"),
+    [
+        ({"task": "developer_report"}, None),
+        ({"task": "developer_report", "month": "2026-12"}, "2026-12"),
+    ],
+)
+def test_the_report_task_passes_the_month_it_is_given(
+    monkeypatch: pytest.MonkeyPatch, event: dict[str, str], month: str | None
+) -> None:
+    asked: list[str | None] = []
+
+    def send_reports(settings: Settings, now: datetime, month: str | None) -> list[str]:
+        asked.append(month)
+        return ["a.html", "a.csv"]
+
+    monkeypatch.setattr(maintenance_handler, "_cold_start_settings", lambda: SETTINGS)
+    monkeypatch.setattr(maintenance_handler.report_developer_clicks, "send_reports", send_reports)
+    assert maintenance_handler.handler(event, None) == {"task": "developer_report", "files": 2}
+    assert asked == [month]
+
+
+def test_a_month_that_is_not_text_is_refused() -> None:
+    def report(settings: Settings, now: datetime, month: str | None) -> list[str]:
+        raise AssertionError("must not run")
+
+    with pytest.raises(ValueError, match="YYYY-MM"):
+        handle_report(lambda: SETTINGS, {"month": 202612}, report, NOW)

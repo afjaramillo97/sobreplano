@@ -35,7 +35,7 @@ test.describe("gallery", () => {
     const link = gallery.getByRole("link", { name: "Ver el proyecto en su sitio ↗" });
     await expect(link).toHaveAttribute(
       "href",
-      "https://example.com/altamira/mirador-de-los-guaduales?utm_source=sobreplano&utm_medium=referral&utm_campaign=mirador-de-los-guaduales",
+      "https://example.com/altamira/mirador-de-los-guaduales?utm_source=sobreplano&utm_medium=referral&utm_campaign=mirador-de-los-guaduales&utm_content=site",
     );
     await expect(gallery.getByText("Imágenes y renders de referencia publicados por la constructora.")).toBeVisible();
     await expect(gallery.getByRole("img", { name: "Imagen 1 de Mirador de los Guaduales, publicada por Altamira Constructores" })).toBeVisible();
@@ -212,7 +212,7 @@ test("the unit types table has the plan and the tour in their row, and fits in 1
   const tipoA = table.getByRole("row", { name: /^Tipo A/ });
   const plan = tipoA.getByRole("link", { name: "Ver planta de Tipo A" });
   await expect(plan).toHaveAttribute("target", "_blank");
-  await expect(plan).toHaveAttribute("href", "http://127.0.0.1:4410/planta.png?tipo=a");
+  await expect(plan).toHaveAttribute("href", /^http:\/\/127\.0\.0\.1:4410\/planta\.png\?tipo=a&utm_source=sobreplano/);
   await expect(tipoA.getByRole("link", { name: "Recorrido de Tipo A en el sitio de Altamira Constructores" })).toHaveAttribute(
     "target",
     "_blank",
@@ -275,7 +275,7 @@ test.describe("floor plan viewer", () => {
     await page.getByRole("link", { name: "Ver planta de Tipo A" }).click({ modifiers: ["ControlOrMeta"] });
     const opened = await tab;
     await opened.waitForLoadState();
-    expect(opened.url()).toBe("http://127.0.0.1:4410/planta.png?tipo=a");
+    expect(opened.url()).toMatch(/^http:\/\/127\.0\.0\.1:4410\/planta\.png\?tipo=a&utm_source=sobreplano/);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 

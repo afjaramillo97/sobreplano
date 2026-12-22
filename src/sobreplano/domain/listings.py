@@ -8,7 +8,7 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from sobreplano.domain.catalog import GeoPoint, Municipality
+from sobreplano.domain.catalog import GeoPoint, HousingClass, Municipality, SaleStatus
 from sobreplano.domain.errors import DomainValidationError
 from sobreplano.domain.media import MediaKind, ProjectMedia
 from sobreplano.domain.pricing import ObservationSource
@@ -28,19 +28,35 @@ PUBLICATION_WINDOW_DAYS = 3
 
 
 class PublicationStatus(StrEnum):
-    """Whether the developer still publishes a unit type's (or project's) price."""
+    """Whether the developer still publishes a unit type's price."""
 
+    CURRENT = "current"
+    SOLD = "sold"
+    NOT_PUBLISHED = "not_published"
+    NO_PRICE = "no_price"
+
+
+class ProjectStatus(StrEnum):
+    """Where a project stands today; the first that applies, in this order (SPEC 16)."""
+
+    SOLD_OUT = "sold_out"
+    WITHDRAWN = "withdrawn"  # no longer in the developer's listing
     CURRENT = "current"
     NOT_PUBLISHED = "not_published"
     NO_PRICE = "no_price"
+
+
+# Kept with their page and history, but out of the listing, the map and the advisor.
+OFF_THE_MARKET = frozenset({ProjectStatus.SOLD_OUT, ProjectStatus.WITHDRAWN})
 
 
 def publication_cutoff(days: Iterable[date]) -> date | None:
     """The oldest day of a developer's publication window, or None without observations.
 
     The window is the developer's PUBLICATION_WINDOW_DAYS most recent distinct days with at
-    least one price observation; with fewer days, the cutoff is the oldest of them. Days
-    without observations (a scraper outage) do not count, so they never age a price.
+    least one price observation, of a unit type or of a project; with fewer days, the cutoff
+    is the oldest of them. Days without observations (a scraper outage) do not count, so they
+    never age a price.
     """
     distinct = sorted(set(days), reverse=True)
     if not distinct:
@@ -48,13 +64,40 @@ def publication_cutoff(days: Iterable[date]) -> date | None:
     return distinct[min(len(distinct), PUBLICATION_WINDOW_DAYS) - 1]
 
 
-def unit_type_status(latest: LatestPrice | None, cutoff: date | None) -> PublicationStatus:
-    """NO_PRICE without a price; CURRENT if seen on or after the cutoff, or with no cutoff."""
+def is_withdrawn(last_listed_on: date | None, listing_cutoff: date | None) -> bool:
+    """Whether a project has been missing from its developer's listing for the whole window.
+
+    listing_cutoff is publication_cutoff over the days of the developer's succeeded runs. A
+    project no run has seen in a listing (loaded by hand) is not withdrawn.
+    """
+    if last_listed_on is None or listing_cutoff is None:
+        return False
+    return last_listed_on < listing_cutoff
+
+
+def unit_type_status(
+    latest: LatestPrice | None, cutoff: date | None, *, sold: bool = False
+) -> PublicationStatus:
+    """SOLD if its page says so; NO_PRICE without a price; CURRENT if seen since the cutoff.
+
+    With no cutoff a price is CURRENT.
+    """
+    if sold:
+        return PublicationStatus.SOLD
     if latest is None:
         return PublicationStatus.NO_PRICE
     if cutoff is None or latest.observed_on >= cutoff:
         return PublicationStatus.CURRENT
     return PublicationStatus.NOT_PUBLISHED
+
+
+@dataclass(frozen=True)
+class FromPrice:
+    """A project's own "Desde": the developer ties it to no unit type (SPEC 16)."""
+
+    price_cop: int
+    observed_on: date
+    current: bool  # seen since the publication cutoff
 
 
 @dataclass(frozen=True)
@@ -151,6 +194,11 @@ class ProjectListing:
     unit_types: list[UnitTypeListing]
     # The project's own media: images (cover first), then tours, then videos (SPEC 14).
     media: tuple[ProjectMedia, ...] = ()
+    sale_status: SaleStatus = SaleStatus.UNKNOWN
+    housing_class: HousingClass = HousingClass.UNKNOWN
+    from_price: FromPrice | None = None  # the latest one observed
+    withdrawn: bool = False  # see is_withdrawn
+    whatsapp_number: str | None = None
 
     @property
     def cover_image_url(self) -> str | None:
@@ -161,17 +209,28 @@ class ProjectListing:
         return cover.thumb_url or cover.url
 
     @property
-    def status(self) -> PublicationStatus:
-        """CURRENT if a unit type is current, else NOT_PUBLISHED if one has a price, else NO_PRICE.
+    def status(self) -> ProjectStatus:
+        """SOLD_OUT, else WITHDRAWN, else CURRENT, else NOT_PUBLISHED, else NO_PRICE.
 
-        Computed from the unit types this listing carries, which a filter may have narrowed.
+        CURRENT with a current unit type or a current "from" price; NOT_PUBLISHED when one
+        of them has an older price. Computed from the unit types this listing carries, which
+        a filter may have narrowed.
         """
-        statuses = {unit_type.status for unit_type in self.unit_types}
-        if PublicationStatus.CURRENT in statuses:
-            return PublicationStatus.CURRENT
-        if PublicationStatus.NOT_PUBLISHED in statuses:
-            return PublicationStatus.NOT_PUBLISHED
-        return PublicationStatus.NO_PRICE
+        if self.sale_status is SaleStatus.SOLD_OUT:
+            return ProjectStatus.SOLD_OUT
+        if self.withdrawn:
+            return ProjectStatus.WITHDRAWN
+        if any(unit.status is PublicationStatus.CURRENT for unit in self.unit_types) or (
+            self.from_price is not None and self.from_price.current
+        ):
+            return ProjectStatus.CURRENT
+        if self.from_price is not None or any(
+            unit.status is PublicationStatus.NOT_PUBLISHED
+            or (unit.status is PublicationStatus.SOLD and unit.latest_price is not None)
+            for unit in self.unit_types
+        ):
+            return ProjectStatus.NOT_PUBLISHED
+        return ProjectStatus.NO_PRICE
 
 
 @dataclass(frozen=True)
@@ -223,7 +282,9 @@ class ProjectFilters:
     Price and area apply to the latest price and the base area (private if known, else built)
     of a unit type; a project matches when one unit type meets all of them at once.
     Price filters only count CURRENT unit types (see unit_type_status), and current_only
-    keeps only CURRENT ones, so a project with none is left out.
+    keeps only CURRENT ones. A project with none counts by its current "from" price: that
+    price must meet the price filters, and an unsold unit type the others. current_only also
+    leaves out OFF_THE_MARKET projects.
 
     Raises:
         DomainValidationError: if a number is not > 0, a minimum is above its maximum, or

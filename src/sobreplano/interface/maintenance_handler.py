@@ -1,12 +1,15 @@
-"""AWS Lambda entry point of the daily cleanups (SPEC 12) and of the corpus ingestion (SPEC 15c).
+"""AWS Lambda entry point of the cleanups, the corpus ingestion and the owner's reports.
 
 Without a task the event runs the cleanups: old rate limit windows and chats. The event
 {"task": "ingest_regulations", "apply": false|true} runs the ingestion of the corpus baked
 into the image (a dry run, or --apply) and returns its plan, for the regulations-ingest
-workflow.
+workflow. {"task": "catalog_health"} emails the weekly health report of the catalog, and
+{"task": "developer_report", "month": "2027-01"} the developers' monthly reports (without a
+month, the last whole one).
 """
 
 import functools
+import json
 import logging
 import os
 from collections.abc import Callable, Mapping
@@ -17,7 +20,7 @@ from typing import Any
 import boto3
 
 from sobreplano.infrastructure.settings import Settings
-from sobreplano.interface.cli import ingest_regulations
+from sobreplano.interface.cli import catalog_health, ingest_regulations, report_developer_clicks
 from sobreplano.interface.cli.advisor_cleanup import delete_inactive
 from sobreplano.interface.cli.prune_rate_limits import prune
 from sobreplano.interface.ssm_settings import SsmClient, settings_from_ssm
@@ -29,6 +32,9 @@ Cleanup = Callable[[Settings, datetime], int]
 # Settings, apply, where its lines go -> the ingestion's exit code.
 Ingest = Callable[[Settings, bool, Callable[[str], None]], int]
 INGEST_TASK = "ingest_regulations"
+HEALTH_TASK = "catalog_health"
+REPORT_TASK = "developer_report"
+METRIC = "CatalogAnomalies"
 # Dockerfile.api copies corpus/ next to the package.
 CORPUS = Path(os.environ.get("LAMBDA_TASK_ROOT", ".")) / "corpus"
 
@@ -87,6 +93,47 @@ def handle_task(
     return {"task": task, "apply": apply, "exit_code": code, "lines": lines}
 
 
+def handle_health(
+    load: Callable[[], Settings], report: Callable[[Settings, datetime], int], now: datetime
+) -> dict[str, Any]:
+    """Send the health report and publish how many findings it has as CatalogAnomalies.
+
+    Raises whatever the report raises, so Lambda counts an error and the alarm fires.
+    """
+    findings = report(load(), now)
+    # Embedded metric format: CloudWatch reads the metric from this line, with no permission
+    # nor call. It needs the bare JSON, so not the logger.
+    metric: dict[str, Any] = {
+        "Namespace": "Sobreplano",
+        "Dimensions": [[]],
+        "Metrics": [{"Name": METRIC}],
+    }
+    aws: dict[str, Any] = {"Timestamp": int(now.timestamp() * 1000), "CloudWatchMetrics": [metric]}
+    print(json.dumps({"_aws": aws, METRIC: findings}))
+    return {"task": HEALTH_TASK, "findings": findings}
+
+
+def handle_report(
+    load: Callable[[], Settings],
+    event: Mapping[str, Any],
+    report: Callable[[Settings, datetime, str | None], list[str]],
+    now: datetime,
+) -> dict[str, Any]:
+    """Store and send the developers' reports; returns how many files it stored.
+
+    Raises whatever the report raises, so Lambda counts an error and the alarm fires.
+
+    Raises:
+        ValueError: if month is not text, or not YYYY-MM.
+    """
+    month = event.get("month")
+    if month is not None and not isinstance(month, str):
+        raise ValueError(f"month must be YYYY-MM, got {month!r}")
+    stored = report(load(), now, month)
+    logger.info("maintenance %s month=%s files=%s", REPORT_TASK, month, len(stored))
+    return {"task": REPORT_TASK, "files": len(stored)}
+
+
 def _ingest(settings: Settings, apply: bool, out: Callable[[str], None]) -> int:
     return ingest_regulations.run(settings, CORPUS, apply=apply, out=out, null_pool=True)
 
@@ -106,8 +153,14 @@ def _cold_start_settings() -> Settings:
 
 
 def handler(event: Mapping[str, Any] | None, context: object) -> dict[str, Any]:
-    """Lambda entry point (sobreplano.interface.maintenance_handler.handler): the ingestion if
-    the event names its task, else the daily cleanups (the scheduler's event has no task)."""
+    """Lambda entry point (sobreplano.interface.maintenance_handler.handler): the task the
+    event names, else the daily cleanups (the scheduler's event has no task)."""
+    if isinstance(event, Mapping) and event.get("task") == HEALTH_TASK:
+        return handle_health(_cold_start_settings, catalog_health.send_report, datetime.now(UTC))
+    if isinstance(event, Mapping) and event.get("task") == REPORT_TASK:
+        return handle_report(
+            _cold_start_settings, event, report_developer_clicks.send_reports, datetime.now(UTC)
+        )
     if isinstance(event, Mapping) and "task" in event:
         return handle_task(_cold_start_settings, event, _ingest)
     return dict(handle(_cold_start_settings, CLEANUPS, datetime.now(UTC)))

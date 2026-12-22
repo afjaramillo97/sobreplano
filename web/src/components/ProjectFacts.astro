@@ -1,10 +1,11 @@
 ---
 // The kit's fact sheet (784 wide): the "desde" unit type's rooms and area, the number of unit
-// types, and whether the project has a current price. The kit's "delivery" and "status" cells
-// would need data the API does not have, so they are not invented (DESIGN.md, rule 5).
+// types, and its state: a launch, sold, no longer published, or whether it has a current price.
+// The kit's "delivery" cell would need data the API does not have, so it is not invented
+// (DESIGN.md, rule 5).
 import { formatArea } from "@/lib/format";
 import type { IconName } from "@/lib/icons";
-import type { ProjectView } from "@/lib/projects";
+import { type ProjectView, unpricedLabel } from "@/lib/projects";
 import Icon from "./Icon";
 
 interface Props {
@@ -14,6 +15,12 @@ interface Props {
 const { project } = Astro.props;
 const unit = project.from ?? project.unitTypes[0] ?? null;
 const dash = "—";
+const state =
+  project.status !== "current"
+    ? unpricedLabel(project.status)
+    : project.launch
+      ? "Lanzamiento"
+      : "Precio vigente";
 const facts: { icon: IconName; label: string; value: string }[] = [
   { icon: "bed-outline", label: "Alcobas", value: unit?.bedrooms != null ? String(unit.bedrooms) : dash },
   { icon: "bath-outline", label: "Baños", value: unit?.bathrooms != null ? String(unit.bathrooms) : dash },
@@ -30,7 +37,7 @@ const facts: { icon: IconName; label: string; value: string }[] = [
   {
     icon: "check-circle-outline",
     label: "Estado",
-    value: project.from ? "Precio vigente" : "Sin precio publicado",
+    value: state,
   },
 ];
 ---

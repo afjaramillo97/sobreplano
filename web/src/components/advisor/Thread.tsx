@@ -95,7 +95,13 @@ function AdvisorMessage({
           >
             {projects.map((item) => (
               <li key={item.slug}>
-                <ProjectCard project={cardProject(item)} size="sm" className="h-full" />
+                <ProjectCard
+                  project={cardProject(item)}
+                  size="sm"
+                  className="h-full"
+                  data-event-project={item.slug}
+                  data-event="advisor_link"
+                />
               </li>
             ))}
           </ul>

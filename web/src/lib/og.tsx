@@ -11,7 +11,7 @@ import satori from "satori";
 import { flatten, indexTokens, resolve } from "../../scripts/build-tokens.mjs";
 import tree from "../../tokens/sobreplano.tokens.json";
 import { formatChange, formatDate, formatMillions } from "./format";
-import { MUNICIPALITY_NAMES, type ProjectView } from "./projects";
+import { MUNICIPALITY_NAMES, type ProjectView, unpricedLabel } from "./projects";
 
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
@@ -41,7 +41,7 @@ function loadFonts() {
 
 /** The PNG of a project's og:image. */
 export async function renderOgImage(project: ProjectView): Promise<Uint8Array<ArrayBuffer>> {
-  const { from } = project;
+  const { from, projectFrom } = project;
   const place = [MUNICIPALITY_NAMES[project.municipality], project.neighborhood]
     .filter(Boolean)
     .join(", ");
@@ -105,9 +105,18 @@ export async function renderOgImage(project: ProjectView): Promise<Uint8Array<Ar
             {`${from.name}, precio observado el ${formatDate(from.observedOn)}`}
           </div>
         </div>
+      ) : projectFrom ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", fontSize: 52, fontWeight: 800, letterSpacing: -1, color: color("text.price") }}>
+            {`Desde ${formatMillions(projectFrom.priceCop)}`}
+          </div>
+          <div style={{ display: "flex", fontSize: 26, fontWeight: 700, color: color("text.secondary") }}>
+            {`Precio del proyecto, observado el ${formatDate(projectFrom.observedOn)}`}
+          </div>
+        </div>
       ) : (
         <div style={{ display: "flex", fontSize: 44, fontWeight: 800, color: color("text.secondary") }}>
-          Sin precio publicado
+          {unpricedLabel(project.status)}
         </div>
       )}
       </div>

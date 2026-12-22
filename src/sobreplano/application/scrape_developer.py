@@ -12,23 +12,25 @@ from sobreplano.application.record_price_observation import (
     RecordPriceObservation,
     RecordResult,
 )
-from sobreplano.domain.catalog import Developer, GeoPoint, Project, UnitType
+from sobreplano.domain.catalog import Developer, GeoPoint, Project, SaleStatus, UnitType
 from sobreplano.domain.errors import (
     DomainValidationError,
     ExtractionError,
     FetchError,
     PageParseError,
 )
-from sobreplano.domain.media import ProjectMedia, allowed_media, unit_type_for_areas
+from sobreplano.domain.media import ProjectMedia, allowed_media
 from sobreplano.domain.ports import (
     CatalogRepository,
     DeveloperSite,
+    MapLinkResolver,
     PageFetcher,
     ProjectPageExtractor,
+    ProjectPriceRepository,
     RawPageStore,
     ScrapeRunRepository,
 )
-from sobreplano.domain.pricing import ObservationSource
+from sobreplano.domain.pricing import ObservationSource, ProjectPriceObservation
 from sobreplano.domain.scraping import (
     MAX_NEIGHBORHOOD_LENGTH,
     MAX_PROJECT_NAME_LENGTH,
@@ -37,11 +39,14 @@ from sobreplano.domain.scraping import (
     ParsedProjectPage,
     ScrapedPage,
     ScrapeRunStatus,
+    SoldUnitType,
     ValidUnitType,
     content_sha256,
     normalize_unit_type_name,
     screen_unit_types,
+    stored_unit_type_of,
     text_sha256,
+    unit_type_named,
     unit_types_with_same_area,
     validate_text,
 )
@@ -78,6 +83,8 @@ class ScrapeReport:
     pages_with_price: int = 0
     media_saved: int = 0  # media URLs stored (never the files)
     media_unassigned: int = 0  # unit type plans and tours with no single unit type
+    project_prices_recorded: int = 0  # projects' own "Desde"
+    unit_types_sold: int = 0  # stored unit types newly marked as sold
     failures: list[str] = field(default_factory=list[str])
 
 
@@ -95,6 +102,8 @@ class ScrapeDeveloper:
     runs: ScrapeRunRepository
     catalog: CatalogRepository
     record: RecordPriceObservation
+    project_prices: ProjectPriceRepository
+    map_links: MapLinkResolver
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
 
     def execute(self, limit: int | None = None, *, force: bool = False) -> ScrapeReport:
@@ -103,8 +112,9 @@ class ScrapeDeveloper:
         Before any request the run ends SKIPPED if another run of this developer holds
         the lock, or if one already succeeded today (Bogotá); force skips only the
         second check. A page that fails is counted and logged, and the run goes on. The
-        run ends SUCCEEDED if at least one page has a price for today, recorded now or
-        earlier the same day; otherwise FAILED, with the reason in scrape_runs.error.
+        run ends SUCCEEDED if at least one page has a price for today, of a unit type or of
+        the project, recorded now or earlier the same day; otherwise FAILED, with the reason
+        in scrape_runs.error.
         """
         report = ScrapeReport()
         developer = self._developer()
@@ -116,7 +126,7 @@ class ScrapeDeveloper:
             report.status, report.error = ScrapeRunStatus.SKIPPED, skip_reason
             logger.info("run skipped: %s", skip_reason)
         else:
-            self._scrape(developer, run.id, limit, report)
+            self._scrape(developer, run.id, limit, today, report)
 
         self.runs.finish(
             replace(
@@ -140,7 +150,12 @@ class ScrapeDeveloper:
         return None
 
     def _scrape(
-        self, developer: Developer, run_id: UUID, limit: int | None, report: ScrapeReport
+        self,
+        developer: Developer,
+        run_id: UUID,
+        limit: int | None,
+        today: date,
+        report: ScrapeReport,
     ) -> None:
         try:
             urls = self._listing_urls()
@@ -151,12 +166,14 @@ class ScrapeDeveloper:
                 # A 200 listing with no links is a redesign, not a quiet day.
                 report.status, report.error = ScrapeRunStatus.FAILED, NO_PROJECT_LINKS
                 return
+            # The whole listing, before the limit: a project whose page fails is still listed.
+            self.catalog.mark_projects_listed(developer.id, urls, today)
             urls = urls if limit is None else urls[:limit]
             report.pages_listed = len(urls)
             seen: set[str] = set()
             for url in urls:
                 try:
-                    self._scrape_page(url, developer, run_id, seen, report)
+                    self._scrape_page(url, developer, run_id, today, seen, report)
                 except PAGE_ERRORS as error:
                     report.pages_failed += 1
                     report.failures.append(f"{url}: {error}")
@@ -207,6 +224,7 @@ class ScrapeDeveloper:
         url: str,
         developer: Developer,
         run_id: UUID,
+        today: date,
         seen: set[str],
         report: ScrapeReport,
     ) -> None:
@@ -220,6 +238,10 @@ class ScrapeDeveloper:
             report.pages_out_of_scope += 1
             return
         seen.add(parsed.canonical_url)
+        if parsed.sale_status is SaleStatus.NOT_HOUSING:
+            self._leave_the_catalog(parsed, developer, today)
+            report.pages_out_of_scope += 1
+            return
 
         text_hash = text_sha256(parsed.text)
         self.runs.record_page(
@@ -237,10 +259,58 @@ class ScrapeDeveloper:
 
         extraction = self._extraction(text_hash, parsed.text, report)
         project = self._project(developer, parsed, extraction, report)
-        if self._record_prices(project, page, parsed, extraction, report):
+        self._update_page(project, parsed, today)
+        priced = self._record_prices(project, page, parsed, extraction, report)
+        project_priced = self._record_project_price(project, page, parsed, today, report)
+        if priced or project_priced:
             report.pages_with_price += 1
         # After the prices, so the page's unit types are already stored.
         self._save_media(project, parsed, report)
+
+    def _leave_the_catalog(
+        self, parsed: ParsedProjectPage, developer: Developer, today: date
+    ) -> None:
+        """Mark a stored project whose page is not about housing; a new one is never added."""
+        logger.info("not housing: %s", parsed.canonical_url)
+        project = self.catalog.get_project_by_slug(parsed.slug)
+        if project is not None and project.developer_id == developer.id:
+            self._update_page(project, parsed, today)
+
+    def _update_page(self, project: Project, parsed: ParsedProjectPage, today: date) -> None:
+        if project.sale_status is not parsed.sale_status:
+            logger.info(
+                "sale status of %s: %s -> %s", project.slug, project.sale_status, parsed.sale_status
+            )
+        self.catalog.update_project_page(
+            project.id,
+            sale_status=parsed.sale_status,
+            housing_class=parsed.housing_class,
+            whatsapp_number=parsed.whatsapp_number,
+            listed_on=today,
+        )
+
+    def _record_project_price(
+        self,
+        project: Project,
+        page: FetchedPage,
+        parsed: ParsedProjectPage,
+        today: date,
+        report: ScrapeReport,
+    ) -> bool:
+        """Record the project's own "Desde", if the page has one; True if it does."""
+        if parsed.from_price_cop is None:
+            return False
+        observation = ProjectPriceObservation(
+            id=uuid4(),
+            project_id=project.id,
+            price_cop=parsed.from_price_cop,
+            observed_at=page.fetched_at,
+            observed_on=page.fetched_at.astimezone(BOGOTA).date(),
+            source_url=parsed.canonical_url,
+        )
+        if self.project_prices.add(observation):
+            report.project_prices_recorded += 1
+        return True
 
     def _extraction(self, text_hash: str, text: str, report: ScrapeReport) -> ExtractionResult:
         # Same clean text, model and prompt: reuse, so an unchanged page costs no tokens.
@@ -285,8 +355,11 @@ class ScrapeDeveloper:
                 slug=parsed.slug,
                 municipality=parsed.municipality,
                 neighborhood=neighborhood,
-                location=parsed.location,
+                location=self._location(parsed),
                 source_url=parsed.canonical_url,
+                sale_status=parsed.sale_status,
+                housing_class=parsed.housing_class,
+                whatsapp_number=parsed.whatsapp_number,
             )
             self.catalog.add_project(project)
             report.projects_added += 1
@@ -295,10 +368,17 @@ class ScrapeDeveloper:
             raise DomainValidationError(f"slug {parsed.slug} belongs to another developer")
         else:
             project = self._refresh_source_url(project, parsed.canonical_url)
-            project = self._refresh_location(project, parsed.location, parsed.canonical_url)
+            # A stored location needs no extra request for a short map link.
+            found = self._location(parsed) if project.location is None else parsed.location
+            project = self._refresh_location(project, found, parsed.canonical_url)
         if project.location is None:
             logger.warning("no location for %s: no map link nor manual entry", parsed.canonical_url)
         return project
+
+    def _location(self, parsed: ParsedProjectPage) -> GeoPoint | None:
+        if parsed.location is None and parsed.map_link is not None:
+            return self.map_links.resolve(parsed.map_link)
+        return parsed.location
 
     def _refresh_source_url(self, project: Project, url: str) -> Project:
         """Point the project at the page's current canonical URL, when the site moved it."""
@@ -365,7 +445,46 @@ class ScrapeDeveloper:
             else:
                 report.observations_already_recorded += 1
             priced = True
+        self._mark_sold(project, screening.sold, unit_types, page, report)
         return priced
+
+    def _mark_sold(
+        self,
+        project: Project,
+        sold: list[SoldUnitType],
+        on_sale: list[UnitType],
+        page: FetchedPage,
+        report: ScrapeReport,
+    ) -> None:
+        """Mark the stored unit types the page now calls sold; one never stored is not added."""
+        taken = {unit_type.id for unit_type in on_sale}
+        day = page.fetched_at.astimezone(BOGOTA).date()
+        for item in sold:
+            stored = [u for u in self.catalog.list_unit_types(project.id) if u.id not in taken]
+            areas = (item.built_area_m2, item.private_area_m2)
+            unit_type = unit_type_named(item.name, areas, stored)
+            if unit_type is None:
+                same_area = unit_types_with_same_area(item, stored)
+                unit_type = same_area[0] if len(same_area) == 1 else None
+            if unit_type is None:
+                logger.info("sold unit type %r of %s is not stored", item.name, project.slug)
+                continue
+            taken.add(unit_type.id)
+            self._fill_rooms(unit_type, item)
+            if unit_type.sold_on is None:
+                self.catalog.update_unit_type_sold_on(unit_type.id, day)
+                report.unit_types_sold += 1
+                logger.info("unit type %r of %s is sold", unit_type.name, project.slug)
+
+    def _fill_rooms(self, unit_type: UnitType, page: ValidUnitType | SoldUnitType) -> None:
+        """Store a room count the page did not give before; a stored one is never changed."""
+        bedrooms = unit_type.bedrooms if unit_type.bedrooms is not None else page.bedrooms
+        bathrooms = unit_type.bathrooms if unit_type.bathrooms is not None else page.bathrooms
+        if (bedrooms, bathrooms) != (unit_type.bedrooms, unit_type.bathrooms):
+            self.catalog.update_unit_type_rooms(
+                unit_type.id, bedrooms=bedrooms, bathrooms=bathrooms
+            )
+            logger.info("rooms of %r filled in: %s, %s", unit_type.name, bedrooms, bathrooms)
 
     def _save_media(
         self, project: Project, parsed: ParsedProjectPage, report: ScrapeReport
@@ -373,25 +492,28 @@ class ScrapeDeveloper:
         """Replace the project's media with the page's: URLs only, never a file.
 
         Images robots.txt forbids are dropped. A floor plan or tour goes to the one stored
-        unit type with its block's area; with none or several, or when two blocks land on
-        the same unit type, it is dropped and logged: no plan beats another unit type's.
+        unit type with its block's name, else with its area; with none or several, or when two
+        blocks land on the same unit type, it is dropped and logged: no plan beats another
+        unit type's.
         """
         url = parsed.canonical_url
         media = allowed_media(parsed.media, self._robots_allows)
+        # A sold unit type keeps its plan, so every stored one is a candidate.
         stored = self.catalog.list_unit_types(project.id)
         resolved: list[ProjectMedia] = []
         for item in media:
             if item.unit_areas is None:
                 resolved.append(item)
                 continue
-            unit_type = unit_type_for_areas(item.unit_areas, stored)
+            unit_type = stored_unit_type_of(item, stored)
             if unit_type is None:
                 report.media_unassigned += 1
                 logger.info(
-                    "%s %s at %s: no single unit type with areas %s",
+                    "%s %s at %s: no single unit type for %r with areas %s",
                     item.kind,
                     item.url,
                     url,
+                    item.unit_name,
                     item.unit_areas,
                 )
                 continue
@@ -443,6 +565,10 @@ class ScrapeDeveloper:
                     project, valid, has_others=bool(stored), url=url, report=report
                 )
                 claimed.add(unit_type.id)
+            self._fill_rooms(unit_type, valid)
+            if unit_type.sold_on is not None:
+                self.catalog.update_unit_type_sold_on(unit_type.id, None)
+                logger.info("unit type %r at %s is on sale again", unit_type.name, url)
             result.append(unit_type)
         return result
 

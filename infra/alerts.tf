@@ -102,7 +102,7 @@ locals {
     "sobreplano-maintenance-errors" = {
       function    = aws_lambda_function.maintenance.function_name
       metric      = "Errors"
-      description = "A daily cleanup failed (rate limit windows or advisor conversations). See docs/deploy.md."
+      description = "A daily cleanup or a report by email failed. See docs/deploy.md."
     }
     "sobreplano-maintenance-throttles" = {
       function    = aws_lambda_function.maintenance.function_name

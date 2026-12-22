@@ -22,3 +22,9 @@ https://www.constructoracapital.com/proyecto/1/medellin-y-alrededores/envigado/2
 https://www.constructoracapital.com/proyecto/1/medellin-y-alrededores/envigado/193/artiko
 https://www.constructoracapital.com/proyecto/1/medellin-y-alrededores/itagui/204/velvet
 https://www.constructoracapital.com/proyecto/1/medellin-y-alrededores/san-antonio-de-prado/264/tropico
+#
+# SPEC 16: the same pages after the developers changed them, pinned to one day's read. Rooms
+# as "1 o 2 habitaciones", unit types marked "Vendido", every price "Consultar precios".
+https://londonogomez.com/proyecto-vivienda/antioquia/bello/primavela/ 2026-12-21
+https://londonogomez.com/proyecto-vivienda/antioquia/bello/atlantica/ 2026-12-21
+https://www.constructoracapital.com/proyecto/1/medellin-y-alrededores/itagui/204/velvet 2026-12-21

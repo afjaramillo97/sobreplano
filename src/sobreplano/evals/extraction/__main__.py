@@ -29,6 +29,7 @@ from sobreplano.evals.extraction.golden import (
     push,
     read_pages,
     save_cache,
+    split_page,
 )
 from sobreplano.evals.extraction.runner import run_extraction_evals
 from sobreplano.evals.report import (
@@ -109,9 +110,10 @@ def _build(s3: "S3Client", bucket: str, pages: Path) -> int:
     engine = create_db_engine(null_pool=True)
     try:
         with Session(engine) as session:
-            for url in read_pages(pages):
+            for line in read_pages(pages):
                 try:
-                    label, text = build_case(session, s3, bucket, SITES, url)
+                    url, day = split_page(line)
+                    label, text = build_case(session, s3, bucket, SITES, url, day)
                 except GoldenBuildError as error:
                     errors.append(str(error))
                     continue

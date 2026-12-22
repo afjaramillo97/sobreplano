@@ -1,6 +1,7 @@
 """Integration tests for SqlCatalogRepository."""
 
 from dataclasses import replace
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -8,9 +9,19 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from sobreplano.domain.catalog import Developer, GeoPoint, Municipality, Project, UnitType
+from sobreplano.domain.catalog import (
+    Developer,
+    GeoPoint,
+    HousingClass,
+    Municipality,
+    Project,
+    SaleStatus,
+    UnitType,
+)
 from sobreplano.domain.media import MediaKind, ProjectMedia
+from sobreplano.domain.pricing import ProjectPriceObservation
 from sobreplano.infrastructure.db.catalog_repository import SqlCatalogRepository
+from sobreplano.infrastructure.db.project_price_repository import SqlProjectPriceRepository
 
 pytestmark = pytest.mark.integration
 
@@ -158,3 +169,55 @@ def test_a_unit_type_gets_one_floor_plan(
     ]
     with pytest.raises(IntegrityError), session.begin_nested():
         catalog.replace_project_media(project.id, plans)
+
+
+def test_page_status_and_listing_day_are_updated(
+    catalog: SqlCatalogRepository, project: Project
+) -> None:
+    catalog.update_project_page(
+        project.id,
+        sale_status=SaleStatus.LAUNCH,
+        housing_class=HousingClass.VIS_VIP,
+        whatsapp_number="573001112233",
+        listed_on=date(2026, 12, 20),
+    )
+    expected = replace(
+        project,
+        sale_status=SaleStatus.LAUNCH,
+        housing_class=HousingClass.VIS_VIP,
+        whatsapp_number="573001112233",
+        last_listed_on=date(2026, 12, 20),
+    )
+    assert catalog.get_project_by_slug(project.slug) == expected
+
+    today = date(2026, 12, 21)
+    catalog.mark_projects_listed(project.developer_id, ["https://example.com/other"], today)
+    catalog.mark_projects_listed(uuid4(), [project.source_url], today)
+    assert catalog.get_project_by_slug(project.slug) == expected
+    catalog.mark_projects_listed(project.developer_id, [project.source_url], today)
+    assert catalog.get_project_by_slug(project.slug) == replace(expected, last_listed_on=today)
+
+
+def test_sold_day_and_rooms_of_a_unit_type_are_updated(
+    catalog: SqlCatalogRepository, unit_type: UnitType
+) -> None:
+    catalog.update_unit_type_sold_on(unit_type.id, date(2026, 12, 21))
+    catalog.update_unit_type_rooms(unit_type.id, bedrooms=1, bathrooms=None)
+    assert catalog.list_unit_types(unit_type.project_id) == [
+        replace(unit_type, sold_on=date(2026, 12, 21), bedrooms=1, bathrooms=None)
+    ]
+
+
+def test_a_project_has_one_price_a_day(session: Session, project: Project) -> None:
+    prices = SqlProjectPriceRepository(session)
+    price = ProjectPriceObservation(
+        id=uuid4(),
+        project_id=project.id,
+        price_cop=619_800_000,
+        observed_at=datetime(2026, 12, 21, 11, tzinfo=UTC),
+        observed_on=date(2026, 12, 21),
+        source_url="https://example.com/velvet",
+    )
+    assert prices.add(price)
+    assert not prices.add(replace(price, id=uuid4(), price_cop=1))
+    assert prices.add(replace(price, id=uuid4(), observed_on=date(2026, 12, 22)))

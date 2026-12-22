@@ -47,9 +47,17 @@ resource_usage:
     request_duration_ms: 1300
 
   aws_lambda_function.maintenance:
-    # One run a day at 3:00 Bogotá: 30 a month, a few seconds each (two DELETEs).
-    monthly_requests: 30
+    # One run a day at 3:00 Bogotá, plus 4 or 5 health reports and one monthly report (SPEC 16):
+    # 36 a month, a few seconds each.
+    monthly_requests: 36
     request_duration_ms: 5000
+
+  aws_s3_bucket.reports:
+    standard:
+      # Estimate: one HTML and one CSV per developer a month, a few KB each.
+      storage_gb: 0.001
+      monthly_tier_1_requests: 4
+      monthly_tier_2_requests: 0
 
   aws_cloudwatch_log_group.api:
     # About 3 lines of 150 bytes per request (access log, app log, Lambda's REPORT) plus the

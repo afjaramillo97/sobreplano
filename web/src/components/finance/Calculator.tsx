@@ -68,7 +68,9 @@ type Props = { items: SearchItem[]; reference: ReferenceRate };
 
 export default function Calculator({ items, reference }: Props) {
   const [texts, setTexts] = useState<Texts>(() => textsOf(EMPTY_FINANCES));
-  const { finances, memoryOnly, update, forget } = useFinances((saved) => setTexts(textsOf(saved)));
+  const { finances, memoryOnly, update, forget } = useFinances((saved) => setTexts(textsOf(saved)), {
+    readHousing: true,
+  });
   // Bumped by "Olvidar mis datos", so the fields start over without their old errors.
   const [formKey, setFormKey] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -479,7 +481,7 @@ function Projects({ result }: { result: CalculatorResult }) {
               {project.name}
             </a>
             <span className="text-text-secondary">
-              Desde {formatMillions(project.priceCop)} · {project.unitName}
+              Desde {formatMillions(project.priceCop)} · {project.unitName ?? "precio del proyecto"}
               {project.observedOn && `, observado el ${formatDate(project.observedOn)}`}
             </span>
             <span className="font-bold text-text-primary">

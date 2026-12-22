@@ -7,19 +7,22 @@ from uuid import uuid4
 
 import pytest
 
-from sobreplano.domain.catalog import Municipality
+from sobreplano.domain.catalog import Municipality, SaleStatus
 from sobreplano.domain.errors import DomainValidationError
 from sobreplano.domain.listings import (
     ACCENTED,
     PLAIN,
     PUBLICATION_WINDOW_DAYS,
     AreaBasis,
+    FromPrice,
     LatestPrice,
     PricePoint,
     ProjectFilters,
     ProjectListing,
+    ProjectStatus,
     PublicationStatus,
     UnitTypeListing,
+    is_withdrawn,
     normalize_name,
     publication_cutoff,
     unit_type_status,
@@ -253,22 +256,112 @@ def test_unit_type_with_price_and_no_cutoff_is_current() -> None:
     [
         (
             [PublicationStatus.NOT_PUBLISHED, PublicationStatus.CURRENT],
-            PublicationStatus.CURRENT,
+            ProjectStatus.CURRENT,
         ),
         (
             [PublicationStatus.NO_PRICE, PublicationStatus.CURRENT],
-            PublicationStatus.CURRENT,
+            ProjectStatus.CURRENT,
         ),
         (
             [PublicationStatus.NOT_PUBLISHED, PublicationStatus.NO_PRICE],
-            PublicationStatus.NOT_PUBLISHED,
+            ProjectStatus.NOT_PUBLISHED,
         ),
-        ([PublicationStatus.NOT_PUBLISHED], PublicationStatus.NOT_PUBLISHED),
-        ([PublicationStatus.NO_PRICE], PublicationStatus.NO_PRICE),
-        ([], PublicationStatus.NO_PRICE),
+        ([PublicationStatus.NOT_PUBLISHED], ProjectStatus.NOT_PUBLISHED),
+        ([PublicationStatus.NO_PRICE], ProjectStatus.NO_PRICE),
+        ([], ProjectStatus.NO_PRICE),
     ],
 )
 def test_project_status_follows_its_unit_types(
-    statuses: list[PublicationStatus], expected: PublicationStatus
+    statuses: list[PublicationStatus], expected: ProjectStatus
 ) -> None:
     assert make_project(*statuses).status == expected
+
+
+CUTOFF = date(2026, 12, 19)
+
+
+def make_listing(
+    *statuses: PublicationStatus,
+    sale_status: SaleStatus = SaleStatus.SELLING,
+    from_price: FromPrice | None = None,
+    withdrawn: bool = False,
+) -> ProjectListing:
+    units = [
+        replace(
+            make_unit_type(
+                "50", None, None if status is PublicationStatus.NO_PRICE else 300_000_000
+            ),
+            status=status,
+        )
+        for status in statuses
+    ]
+    return ProjectListing(
+        id=uuid4(),
+        slug="velvet",
+        name="Velvet",
+        developer_name="Constructora",
+        developer_slug="constructora",
+        municipality=Municipality.ITAGUI,
+        neighborhood=None,
+        location=None,
+        source_url="https://example.com",
+        unit_types=units,
+        sale_status=sale_status,
+        from_price=from_price,
+        withdrawn=withdrawn,
+    )
+
+
+SEEN_TODAY = FromPrice(619_800_000, date(2026, 12, 21), current=True)
+SEEN_LONG_AGO = FromPrice(619_800_000, date(2026, 12, 1), current=False)
+
+
+def test_sold_out_comes_before_every_other_status() -> None:
+    listing = make_listing(
+        PublicationStatus.CURRENT,
+        sale_status=SaleStatus.SOLD_OUT,
+        from_price=SEEN_TODAY,
+        withdrawn=True,
+    )
+    assert listing.status is ProjectStatus.SOLD_OUT
+
+
+def test_withdrawn_comes_before_a_current_price() -> None:
+    assert make_listing(PublicationStatus.CURRENT, withdrawn=True).status is ProjectStatus.WITHDRAWN
+
+
+def test_a_current_from_price_keeps_a_project_current_without_unit_prices() -> None:
+    # Velvet, 2026-12-18: every plan says "Consultar precios" and only the header has a price.
+    listing = make_listing(PublicationStatus.NOT_PUBLISHED, from_price=SEEN_TODAY)
+    assert listing.status is ProjectStatus.CURRENT
+    assert make_listing(from_price=SEEN_TODAY).status is ProjectStatus.CURRENT
+
+
+@pytest.mark.parametrize(
+    ("listing", "expected"),
+    [
+        (make_listing(from_price=SEEN_LONG_AGO), ProjectStatus.NOT_PUBLISHED),
+        (make_listing(PublicationStatus.SOLD), ProjectStatus.NOT_PUBLISHED),
+        (make_listing(PublicationStatus.NO_PRICE), ProjectStatus.NO_PRICE),
+        (make_listing(sale_status=SaleStatus.UNKNOWN), ProjectStatus.NO_PRICE),
+        (
+            make_listing(PublicationStatus.SOLD, PublicationStatus.CURRENT),
+            ProjectStatus.CURRENT,
+        ),
+    ],
+)
+def test_the_rest_of_the_project_statuses(listing: ProjectListing, expected: ProjectStatus) -> None:
+    assert listing.status is expected
+
+
+def test_a_sold_unit_type_is_sold_whatever_its_price() -> None:
+    today = LatestPrice(300_000_000, date(2026, 12, 21), ObservationSource.SCRAPER)
+    assert unit_type_status(today, CUTOFF, sold=True) is PublicationStatus.SOLD
+    assert unit_type_status(None, CUTOFF, sold=True) is PublicationStatus.SOLD
+
+
+def test_withdrawn_at_the_edges_of_the_window() -> None:
+    assert not is_withdrawn(CUTOFF, CUTOFF)  # listed on the oldest day of the window
+    assert is_withdrawn(date(2026, 12, 18), CUTOFF)
+    assert not is_withdrawn(None, CUTOFF)  # loaded by hand, never seen in a listing
+    assert not is_withdrawn(date(2026, 12, 18), None)  # the developer has no runs

@@ -384,6 +384,73 @@
           ]
         }
       ]
+    },
+    {
+      "developer": {
+        "name": "Constructora Ejemplo Norte",
+        "slug": "constructora-ejemplo-norte",
+        "website_url": "https://example.com/norte"
+      },
+      "name": "Rincón de Muestra",
+      "slug": "rincon-de-muestra",
+      "municipality": "copacabana",
+      "lat": 6.349,
+      "lon": -75.508,
+      "source_url": "https://example.com/proyectos/rincon-de-muestra",
+      "sale_status": "selling",
+      "housing_class": "vis",
+      "from_price": {
+        "price_cop": 268000000,
+        "observed_at": "2026-11-02T10:00:00-05:00",
+        "source_url": "https://example.com/proyectos/rincon-de-muestra"
+      },
+      "unit_types": [
+        {
+          "name": "Tipo 1",
+          "private_area_m2": 52,
+          "bedrooms": 3,
+          "bathrooms": 2,
+          "observation": {
+            "price_cop": 281000000,
+            "observed_at": "2026-08-03T10:00:00-05:00",
+            "source_url": "https://example.com/proyectos/rincon-de-muestra"
+          }
+        },
+        {
+          "name": "Tipo 2",
+          "private_area_m2": 61,
+          "bedrooms": 3,
+          "bathrooms": 2
+        }
+      ]
+    },
+    {
+      "developer": {
+        "name": "Constructora Ejemplo Norte",
+        "slug": "constructora-ejemplo-norte",
+        "website_url": "https://example.com/norte"
+      },
+      "name": "Colina de Prueba",
+      "slug": "colina-de-prueba",
+      "municipality": "copacabana",
+      "lat": 6.351,
+      "lon": -75.509,
+      "source_url": "https://example.com/proyectos/colina-de-prueba",
+      "sale_status": "sold_out",
+      "unit_types": [
+        {
+          "name": "Tipo 1",
+          "private_area_m2": 55,
+          "bedrooms": 2,
+          "bathrooms": 2,
+          "sold_on": "2026-10-20",
+          "observation": {
+            "price_cop": 255000000,
+            "observed_at": "2026-08-03T10:00:00-05:00",
+            "source_url": "https://example.com/proyectos/colina-de-prueba"
+          }
+        }
+      ]
     }
   ]
 }

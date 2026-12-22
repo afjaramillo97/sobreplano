@@ -1,5 +1,7 @@
-# Only pyproject.toml, uv.lock, src/ and (in the maintenance image) corpus/ go into the images.
-data/
+# Only pyproject.toml, uv.lock, src/, data/locations.yaml (scraper) and corpus/ (maintenance)
+# go into the images.
+data/*
+!data/locations.yaml
 .venv/
 tests/
 .env

@@ -34,7 +34,11 @@ function view(name: string, price: number | null, change: number | null = null, 
     neighborhood: null,
     location: null,
     sourceUrl: "https://example.com",
-    status: unit.status,
+    whatsappNumber: null,
+    status: price === null ? "no-price" : "current",
+    launch: false,
+    housingClass: "unknown",
+    projectFrom: null,
     lastObservedOn: price === null ? null : last,
     from: price === null ? null : unit,
     lastSeen: null,
@@ -51,12 +55,25 @@ describe("sortByFrom", () => {
   });
 });
 
+describe("sortByFrom with a project's own desde", () => {
+  it("orders it by that price", () => {
+    const own: ProjectView = {
+      ...view("Propio", null),
+      projectFrom: { priceCop: 400, observedOn: "2026-11-02" },
+    };
+    const sorted = sortByFrom([view("Beta", 500), own, view("Gama", 300)]);
+    expect(sorted.map((p) => p.name)).toEqual(["Gama", "Propio", "Beta"]);
+  });
+});
+
 describe("listed", () => {
-  it("leaves out only the projects the developer no longer publishes (SPEC 13)", () => {
+  it("leaves out the projects no longer published, sold or withdrawn (SPEC 13 and 16)", () => {
     const current = view("Vigente", 400_000_000);
     const unpriced = view("Sin precio", null);
     const gone: ProjectView = { ...view("Retirado", null), status: "not-published" };
-    expect(listed([current, gone, unpriced]).map((p) => p.name)).toEqual(["Vigente", "Sin precio"]);
+    const sold: ProjectView = { ...view("Vendido", null), status: "sold-out" };
+    const withdrawn: ProjectView = { ...view("Ausente", null), status: "withdrawn" };
+    expect(listed([current, gone, sold, withdrawn, unpriced]).map((p) => p.name)).toEqual(["Vigente", "Sin precio"]);
   });
 });
 

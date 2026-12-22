@@ -24,6 +24,7 @@ test("a unit type that stopped being published shows since when and is not the d
   await expect(priceCard).toContainText("536");
   await expect(priceCard).toContainText("Tipo 2");
   await expect(priceCard).not.toContainText("Estudio");
+  await page.getByText("Tipologías que ya no se publican (1)").click();
   const row = page.getByRole("row", { name: /Estudio/ });
   await expect(row).toContainText("No publicada desde el 3 oct 2026");
 });
@@ -52,6 +53,45 @@ test("a project the developer no longer publishes keeps its page, with a notice 
   // The history stays: it is the value of the page.
   await loadHistory(page);
   await expect(page.locator("section[aria-labelledby=historico]").getByRole("tab", { name: "Tipo A" })).toBeVisible();
+});
+
+test("a launch priced as a whole says the price is the project's, with its VIS rate", async ({ page }) => {
+  await page.goto("/proyectos/jardines-de-san-cristobal/");
+  await expect(page.getByTestId("sale-label")).toHaveText("Lanzamiento");
+  const priceCard = page.locator("section[aria-labelledby=precio-titulo]");
+  await expect(priceCard.getByRole("heading", { level: 2 })).toContainText("Desde");
+  await expect(priceCard).toContainText("268");
+  await expect(priceCard).toContainText(
+    "Precio del proyecto, observado el 2 nov 2026; las tipologías no publican precio.",
+  );
+  // The unit type without a current price goes folded, under the others.
+  const folded = page.locator("details", { hasText: "Tipologías que ya no se publican (1)" });
+  await expect(folded.getByRole("table")).toBeHidden();
+  await folded.locator("summary").click();
+  await expect(folded.getByRole("row", { name: /Tipo 1/ })).toContainText("Sin precio desde el 1 ago 2026");
+
+  const block = page.getByRole("region", { name: "¿Me alcanza?" });
+  await block.scrollIntoViewIfNeeded();
+  await expect(block).toContainText("La constructora lo anuncia como VIS.");
+  await block.getByRole("button", { name: "Usar la tasa no VIS" }).click();
+  await expect(block.getByRole("button", { name: "Usar la tasa VIS" })).toBeVisible();
+  await block.getByRole("link", { name: /en la calculadora/ }).click();
+  await expect(page.getByRole("radio", { name: "VIS", exact: true })).toBeChecked();
+});
+
+test("a sold project says so, keeps its history, and is not in the listing", async ({ page }) => {
+  await page.goto("/proyectos/colinas-de-barbosa/");
+  await expect(page.getByTestId("sale-label")).toHaveText("Vendido");
+  await expect(page.getByTestId("retired-notice")).toHaveText(
+    "Ceiba Urbana marca este proyecto como vendido. Último precio visto el 1 ago 2026.",
+  );
+  await expect(page.getByRole("row", { name: /Tipo 1/ })).toContainText("Vendida");
+  await expect(page.getByRole("heading", { name: "¿Me alcanza?" })).toHaveCount(0);
+  await page.goto(PAGES.listing);
+  await expect(page.getByRole("link", { name: /Jardines de San Cristóbal/ })).toContainText(
+    "precio del proyecto, del 2 nov 2026; las tipologías no publican precio",
+  );
+  await expect(page.getByRole("link", { name: /Colinas de Barbosa/ })).toHaveCount(0);
 });
 
 test("a 429 shows when the chart comes back, keeps the price, and is not retried", async ({ page }) => {
@@ -120,4 +160,16 @@ test("the unit type tabs work with the keyboard alone, with a visible focus", as
   await expect(next).toHaveAttribute("aria-selected", "true");
   const outline = await next.evaluate((el) => getComputedStyle(el).outlineStyle);
   expect(outline).not.toBe("none");
+});
+
+test("a project page describes itself to search engines, without an offer", async ({ page }) => {
+  await page.goto("/proyectos/mirador-de-los-guaduales/");
+  const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? "");
+  expect(data).toMatchObject({
+    "@type": "ApartmentComplex",
+    name: "Mirador de los Guaduales",
+    address: { addressRegion: "Antioquia", addressCountry: "CO" },
+    subjectOf: { publisher: { "@type": "Organization", name: "Altamira Constructores" } },
+  });
+  expect(JSON.stringify(data)).not.toMatch(/offer|price/i);
 });

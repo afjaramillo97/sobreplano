@@ -20,8 +20,17 @@ export const API_PREFIX = "/api";
 export const STREAM_PATH = "/advisor/chat/stream";
 export const CHAT_PATH = "/advisor/chat";
 export const CONSENTS_PATH = "/consents";
+export const EVENTS_PATH = "/events";
 export const TURNSTILE_HEADER = "x-turnstile-token";
 export const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+/** What POST /events counts (SPEC 16); the API's EventKind. */
+export const EVENT_KINDS = ["view", "site", "whatsapp", "tour", "video", "plan", "advisor_link"] as const;
+export const MAX_EVENT_BYTES = 256;
+const PROJECT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Crawlers, link previews, monitors and scripts that say what they are. One that lies passes:
+// the limit per IP is what stops it. Cubot makes phones.
+const BOT_AGENT =
+  /(?<!cu)bot(?:\b|_)|crawl|spider|slurp|preview|facebookexternalhit|whatsapp\/|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python|httpx|go-http-client|java\/|okhttp|axios|node-fetch|undici/i;
 // Turnstile's documented maximum; a longer one is refused without asking Cloudflare.
 const MAX_TOKEN_LENGTH = 2048;
 // The only client headers the API needs; cookies and the rest never leave the edge.
@@ -47,7 +56,7 @@ export function apiPath(pathname: string): string | null {
 /** Whether the bridge lets this method through to this API path. */
 export function isAllowed(method: string, path: string): boolean {
   if (method === "GET" || method === "HEAD") return true;
-  return method === "POST" && (path === STREAM_PATH || path === CHAT_PATH || path === CONSENTS_PATH);
+  return method === "POST" && [STREAM_PATH, CHAT_PATH, CONSENTS_PATH, EVENTS_PATH].includes(path);
 }
 
 /** The headers sent to the API: two of the client's, plus the origin secret and its IP. */
@@ -101,6 +110,27 @@ export async function verifyTurnstile(
   }
 }
 
+/** Whether a user agent says it is not a person's browser; a missing one counts as a bot. */
+export function isBot(userAgent: string | null): boolean {
+  return !userAgent || BOT_AGENT.test(userAgent);
+}
+
+/** The event of a body, rebuilt with only its two fields; null if it is too long or not one. */
+export function parseEvent(body: string): string | null {
+  if (new TextEncoder().encode(body).length > MAX_EVENT_BYTES) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (typeof value !== "object" || value === null || !("project" in value) || !("kind" in value)) return null;
+  const { project, kind } = value;
+  if (typeof project !== "string" || !PROJECT_SLUG.test(project)) return null;
+  const known = EVENT_KINDS.find((name) => name === kind);
+  return known === undefined ? null : JSON.stringify({ project, kind: known });
+}
+
 /** The API's response headers without AWS's own (x-amzn-*, x-amz-*), and with our Cache-Control. */
 export function responseHeaders(upstream: Headers, cache: string): Headers {
   const headers = new Headers();
@@ -132,7 +162,16 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
   if (request.method === "POST" && path === CHAT_PATH) return json(403, "forbidden");
 
   const clientIp = request.headers.get("cf-connecting-ip") ?? "";
-  if (request.method === "POST") {
+  let body: BodyInit | null = request.method === "POST" ? request.body : null;
+  if (request.method === "POST" && path === EVENTS_PATH) {
+    // No Turnstile: a beacon cannot solve one. A declared length over the limit is not read.
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_EVENT_BYTES) return json(413, "body too large");
+    const event = parseEvent(await request.text());
+    if (event === null) return json(422, "invalid event");
+    // Answered like a counted one: a crawler that runs the page has nothing to retry.
+    if (isBot(request.headers.get("user-agent"))) return new Response(null, { status: 204 });
+    body = event;
+  } else if (request.method === "POST") {
     const token = request.headers.get(TURNSTILE_HEADER);
     if (!(await verifyTurnstile(token, clientIp, env.TURNSTILE_SECRET_KEY, fetchFn))) {
       return json(403, "turnstile failed");
@@ -146,7 +185,7 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
       // FastAPI answers HEAD with 405 on its GET routes: ask with GET, return only the headers.
       method: head ? "GET" : request.method,
       headers: forwardHeaders(request.headers, env.ORIGIN_SECRET, clientIp),
-      body: request.method === "POST" ? request.body : null,
+      body,
       redirect: "manual",
     });
   } catch {

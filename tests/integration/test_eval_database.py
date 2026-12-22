@@ -39,14 +39,14 @@ def test_prepare_loads_the_catalog_into_its_own_database(engine: Engine, eval_ur
 
     report = prepare(eval_url)
 
-    assert (report.developers_added, report.projects_added) == (2, 10)
-    assert report.observations_recorded == 25
+    assert (report.developers_added, report.projects_added) == (2, 12)
+    assert report.observations_recorded == 27
     assert count_projects(engine) == before
     assert make_url(eval_url).database == TEST_DATABASE
 
     eval_engine = create_db_engine(eval_url)
     try:
-        assert count_projects(eval_engine) == 10
+        assert count_projects(eval_engine) == 12
         with Session(eval_engine) as session:
             query = SqlProjectListingQuery(session)
             page = query.list_projects(
@@ -74,4 +74,4 @@ def test_prepare_loads_the_catalog_into_its_own_database(engine: Engine, eval_ur
 
 def test_prepare_twice_starts_from_scratch(eval_url: str) -> None:
     prepare(eval_url)
-    assert prepare(eval_url).projects_added == 10
+    assert prepare(eval_url).projects_added == 12

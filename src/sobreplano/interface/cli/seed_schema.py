@@ -1,5 +1,6 @@
 """Pydantic schema of seeds/projects.json, validated before anything touches the database."""
 
+from datetime import date
 from decimal import Decimal
 from itertools import pairwise
 from typing import Annotated, Self
@@ -7,7 +8,15 @@ from uuid import UUID, uuid4
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from sobreplano.domain.catalog import Developer, GeoPoint, Municipality, Project, UnitType
+from sobreplano.domain.catalog import (
+    Developer,
+    GeoPoint,
+    HousingClass,
+    Municipality,
+    Project,
+    SaleStatus,
+    UnitType,
+)
 from sobreplano.domain.media import MAX_MEDIA_URL_LENGTH, MediaKind, ProjectMedia
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
@@ -73,6 +82,7 @@ class SeedUnitType(_Strict):
     # The developer's plan and tour of this unit type (SPEC 14).
     floor_plan: MediaUrl | None = None
     tour_url: MediaUrl | None = None
+    sold_on: date | None = None
 
     @model_validator(mode="after")
     def _build_once_to_validate(self) -> Self:
@@ -105,6 +115,7 @@ class SeedUnitType(_Strict):
             built_area_m2=self.built_area_m2,
             bedrooms=self.bedrooms,
             bathrooms=self.bathrooms,
+            sold_on=self.sold_on,
         )
 
 
@@ -123,6 +134,11 @@ class SeedProject(_Strict):
     unit_types: Annotated[list[SeedUnitType], Field(min_length=1)]
     # Images (the first is the cover), tours and videos, in order within each kind.
     media: list[SeedMedia] = []
+    # What the developer's page declares, and its own "Desde" (SPEC 16).
+    sale_status: SaleStatus = SaleStatus.UNKNOWN
+    housing_class: HousingClass = HousingClass.UNKNOWN
+    whatsapp_number: str | None = None
+    from_price: SeedObservation | None = None
 
     @model_validator(mode="after")
     def _validate_location_and_names(self) -> Self:
@@ -201,6 +217,9 @@ class SeedProject(_Strict):
             neighborhood=self.neighborhood,
             location=self.location(),
             source_url=self.source_url,
+            sale_status=self.sale_status,
+            housing_class=self.housing_class,
+            whatsapp_number=self.whatsapp_number,
         )
 
 

@@ -76,6 +76,26 @@ The selectors above were fixed from the 27 project pages stored on 2026-11-04 an
 - No `mini_` reaches `THUMB_MIN_WIDTH` (640), so the rule picks the `mini_` as the widest of the smaller variants. A card (352 px) shows a 350 px file, a little soft on a 2x screen.
 - `THUMB_BUDGET_KB = 60` for both developers (owner's decision, 2026-12-08): the average gallery `mini_` here is 16.0 KB, the heaviest 20.7 KB.
 
+## Catalog status (SPEC 16, step 1, 2026-12-21)
+
+Read from the 28 project pages stored in S3 on 2026-12-21 and from `page_extractions`, without visiting the site.
+
+| What | Where |
+| --- | --- |
+| Project "from" price | `#p_landing .resumen p.precio`: `Desde $619,800,000`. The dollar reference is a separate `p.enDolares` and is ignored. `Desde $0` (Bulevar Verde on 2026-12-08) means no price |
+| Sold out | the same `p.precio`: `Éxito en Ventas. Totalmente vendido.` (Acento and Villa Vento) |
+| Project type | `#p_landing .resumen .info h2`: `APARTAMENTOS` on every page |
+| VIS | an extra label before the type in `#p_landing` ("VIS", "Aplica Subsidio VIS"), plus title and meta description. The price footnote ("precio en pesos en VIS") and the menu mention VIS on **every** page and are never read |
+| VIS and VIP | Trópico only: "Apartamentos con VIS y VIP" in the title and the description |
+| WhatsApp | `#p_landing a[href*="api.whatsapp.com/send"]`, in `phone=`: `576044487440` on every page. It is the company's line, not one per project |
+
+**Why Velvet and Puerto Vallarta were retired: no error, a change of the page.** The runs of 2026-12-18 to 2026-12-21 succeeded and extracted both pages well. Velvet's clean text changed on 2026-12-18: its two priced plans (67.71 m² at $576,300,000 and 73.04 m² at $637,300,000) now say "Consultar precios y disponibilidad con Sala de Ventas", so every unit type came back without a price. Puerto Vallarta did the same that day; on 2026-12-16 it had already had no price for one day. With no price there is no observation, and after 3 days the SPEC 13 rule marked them `not_published`. Both pages kept the header's "Desde" all along.
+
+**Trópico's gallery is short because the page has 8 images** (two tabs), all stored. No `media URL dropped` line for it.
+
+The scraper stores the header's "Desde" once a day in `project_price_observations`, tied to no
+unit type. A page with only that price counts as priced, so the run does not fail.
+
 ## What the pages contain (Axis and Acento, 2026-11-02)
 
 - **Prices:** comma thousands separator (`$ 710,200,000`), each followed by a dollar reference (`(223,124 US)`). Footnotes about VIS prices in pesos, SMMLV and dollar prices repeat on every page.

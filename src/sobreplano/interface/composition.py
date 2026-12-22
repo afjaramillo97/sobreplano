@@ -8,6 +8,7 @@ from sobreplano.application.record_price_observation import RecordPriceObservati
 from sobreplano.application.scrape_developer import ScrapeDeveloper, ScrapeReport
 from sobreplano.domain.ports import (
     DeveloperSite,
+    MapLinkResolver,
     PageFetcher,
     ProjectPageExtractor,
     RawPageStore,
@@ -18,9 +19,11 @@ from sobreplano.infrastructure.db.engine import create_db_engine, create_session
 from sobreplano.infrastructure.db.price_observation_repository import (
     SqlPriceObservationRepository,
 )
+from sobreplano.infrastructure.db.project_price_repository import SqlProjectPriceRepository
 from sobreplano.infrastructure.db.scrape_run_repository import SqlScrapeRunRepository
 from sobreplano.infrastructure.llm.providers import build_extractor, estimate_cost_usd
 from sobreplano.infrastructure.scraping.constructora_capital import ConstructoraCapitalSite
+from sobreplano.infrastructure.scraping.geo_links import ShortMapLinks
 from sobreplano.infrastructure.scraping.http_fetcher import HttpFetcher
 from sobreplano.infrastructure.scraping.londono_gomez import LondonoGomezSite
 from sobreplano.infrastructure.scraping.raw_store import build_raw_page_store
@@ -43,6 +46,7 @@ def scrape(
     fetcher: PageFetcher,
     store: RawPageStore,
     extractor: ProjectPageExtractor,
+    map_links: MapLinkResolver,
     limit: int | None,
     dry_run: bool,
     force: bool = False,
@@ -61,6 +65,8 @@ def scrape(
             runs=SqlScrapeRunRepository(session),
             catalog=SqlCatalogRepository(session),
             record=RecordPriceObservation(SqlPriceObservationRepository(session)),
+            project_prices=SqlProjectPriceRepository(session),
+            map_links=map_links,
         )
         report = use_case.execute(limit=limit, force=force)
         if dry_run:
@@ -105,6 +111,7 @@ def run_scrape(
                 fetcher=fetcher,
                 store=store,
                 extractor=extractor,
+                map_links=ShortMapLinks(fetcher),
                 limit=limit,
                 dry_run=dry_run,
                 force=force,
@@ -126,6 +133,8 @@ def format_summary(report: ScrapeReport, model: str, *, dry_run: bool) -> str:
         f"unit types: {report.unit_types_valid} valid, {report.unit_types_rejected} rejected",
         f"observations: {report.observations_recorded} recorded,"
         f" {report.observations_already_recorded} already recorded today",
+        f"project prices: {report.project_prices_recorded} recorded,"
+        f" unit types sold: {report.unit_types_sold}",
         f"extractions: {report.extractions_new} new, {report.extractions_reused} reused",
         f"media: {report.media_saved} saved, {report.media_unassigned} unassigned",
         f"tokens ({model}): {report.input_tokens} input, {report.output_tokens} output",

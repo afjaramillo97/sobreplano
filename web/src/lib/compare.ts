@@ -28,8 +28,8 @@ export type CompareItem = {
   /** A saved project may stop being published: the table says so instead of dropping it. */
   status: ProjectStatus;
   lastObservedOn: string | null;
-  /** The cheapest current unit type; null without a current price. */
-  from: { name: string; priceCop: number; observedOn: string | null } | null;
+  /** The cheapest current unit type, or the project's own "desde" with a null name (SPEC 16). */
+  from: { name: string | null; priceCop: number; observedOn: string | null } | null;
   /** The change of the "desde" since its first price. */
   changePct: number | null;
   firstObservedOn: string | null;
@@ -41,7 +41,7 @@ export type CompareItem = {
 
 /** Copies only what the table shows: never the history, which stays out of the static site. */
 export function toCompareItem(project: ProjectView): CompareItem {
-  const { from } = project;
+  const { from, projectFrom } = project;
   const units: CompareUnit[] = [];
   for (const unit of project.unitTypes) {
     if (unit.status !== "current" || unit.priceCop === null) continue;
@@ -65,7 +65,7 @@ export function toCompareItem(project: ProjectView): CompareItem {
     from:
       from?.priceCop != null
         ? { name: from.name, priceCop: from.priceCop, observedOn: from.observedOn }
-        : null,
+        : projectFrom && { name: null, ...projectFrom },
     changePct: from?.changePct ?? null,
     firstObservedOn: from?.firstPrice?.observedOn ?? null,
     units,

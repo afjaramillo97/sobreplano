@@ -79,7 +79,7 @@ test.describe("filters", () => {
       if (message.type() === "error") errors.push(message.text());
     });
     await page.goto("/proyectos/?alcobas=abc&municipio=narnia");
-    await expect(heading(page)).toHaveText("14 proyectos");
+    await expect(heading(page)).toHaveText("15 proyectos");
     await page.getByRole("button", { name: /Ordenar/ }).click();
     await page.locator("label", { hasText: "Nombre" }).click();
     await expect(page).toHaveURL("/proyectos/?orden=nombre");
@@ -92,18 +92,19 @@ test.describe("filters", () => {
     await expect(page.getByRole("button", { name: "Quitar filtro: “narnia”" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Quitar filtro: 2+ alcobas" })).toBeVisible();
     await page.getByRole("button", { name: "Limpiar todo" }).first().click();
-    await expect(heading(page)).toHaveText("14 proyectos");
+    await expect(heading(page)).toHaveText("15 proyectos");
     await expect(page).toHaveURL("/proyectos/");
   });
 
   test("open in the 'Más filtros' panel with a live count", async ({ page }) => {
     await page.goto("/proyectos/");
+    await hydrated(page);
     await page.getByRole("button", { name: "Más filtros" }).click();
     const sheet = page.getByRole("dialog", { name: "Más filtros" });
     await expect(sheet).toBeVisible();
     await sheet.getByLabel("Constructora").selectOption("ceiba-urbana");
-    await expect(sheet.getByRole("button", { name: /^Ver \d+ proyectos?$/ })).toHaveText("Ver 5 proyectos");
-    await sheet.getByRole("button", { name: "Ver 5 proyectos" }).click();
+    await expect(sheet.getByRole("button", { name: /^Ver \d+ proyectos?$/ })).toHaveText("Ver 6 proyectos");
+    await sheet.getByRole("button", { name: "Ver 6 proyectos" }).click();
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL("/proyectos/?constructora=ceiba-urbana");
   });
@@ -119,9 +120,9 @@ test.describe("map", () => {
     const grouped = (await page.locator(".maplibregl-marker button[data-cluster]").allTextContents())
       .map(Number)
       .reduce((a, b) => a + b, 0);
-    // 13 of the 14 projects have coordinates; the fit shows them all.
-    expect(pills + grouped).toBe(13);
-    expect(await zoneCount(page)).toBe(13);
+    // 14 of the 15 projects have coordinates; the fit shows them all.
+    expect(pills + grouped).toBe(14);
+    expect(await zoneCount(page)).toBe(14);
   });
 
   test("keeps projects without coordinates, apart, while it filters the list", async ({ page }) => {
@@ -173,10 +174,10 @@ test.describe("map", () => {
 
     await page.locator("label", { hasText: "Buscar al mover el mapa" }).click();
     await expect(page).toHaveURL(/[?&]mover=0$/);
-    await expect(heading(page)).toHaveText("14 proyectos");
+    await expect(heading(page)).toHaveText("15 proyectos");
     await zoomWithKeys(page, "Equal");
     await expect.poll(() => zoneCount(page)).toBeLessThan(after);
-    await expect(heading(page)).toHaveText("14 proyectos");
+    await expect(heading(page)).toHaveText("15 proyectos");
   });
 
   test("groups the two nearby projects and parts them on a click", async ({ page }) => {
@@ -193,7 +194,7 @@ test.describe("map", () => {
     await page.route(MAP_HOST, (route) => route.fulfill({ status: 503, body: "" }));
     await page.goto("/proyectos/");
     await expect(page.getByText("No pudimos cargar el mapa. La lista sigue funcionando.")).toBeVisible();
-    await expect(heading(page)).toHaveText("14 proyectos");
+    await expect(heading(page)).toHaveText("15 proyectos");
     await expect(page.locator("section[aria-labelledby=sin-ubicacion]")).toHaveCount(0);
   });
 
@@ -230,7 +231,7 @@ test.describe("without JavaScript", () => {
 
   test("the listing shows the whole catalog and no controls that would not work", async ({ page }) => {
     await page.goto("/proyectos/?municipio=itagui");
-    await expect(page.locator("#resultados a h2")).toHaveCount(14);
+    await expect(page.locator("#resultados a h2")).toHaveCount(15);
     await expect(page.getByRole("searchbox")).toBeHidden();
     await expect(page.getByRole("button", { name: "Ver mapa" })).toBeHidden();
   });

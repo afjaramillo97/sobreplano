@@ -123,7 +123,7 @@ function History({ slug }: Props) {
         </Notice>
       );
     }
-    if (error instanceof ApiError && error.status === 404) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 410)) {
       return <Notice>Este proyecto ya no está en el catálogo, así que no hay histórico que mostrar.</Notice>;
     }
     return (

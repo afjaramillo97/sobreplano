@@ -18,7 +18,9 @@ export function cardProject(item: SearchItem): CardProject {
     developer: item.developer,
     municipality: item.municipality,
     neighborhood: item.neighborhood,
-    retired: item.status === "not-published",
+    status: item.status,
+    launch: item.launch,
+    projectFrom: item.projectFrom,
     from: cheapest
       ? {
           name: cheapest.name,

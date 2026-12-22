@@ -2,8 +2,8 @@
 // A project page: header, the developer's photos (SPEC 14), fact sheet, price card, "¿Me
 // alcanza?" (SPEC 11d), price history, unit types, location and source. Built from GET
 // /projects; the history is fetched by the browser and never written into this HTML (SPEC 11a
-// §8). A project the developer no longer publishes keeps its page, with a notice on top and its
-// last price (SPEC 13), and no photos.
+// §8). A project the developer sold, took down or no longer publishes keeps its page, with a
+// notice on top and its last price (SPEC 13 and 16).
 import AffordabilityBlock from "@/components/finance/AffordabilityBlock";
 import HistoryChart from "@/components/HistoryChart";
 import Icon from "@/components/Icon";
@@ -21,9 +21,11 @@ import {
   imgSrcDirective,
   mediaHostsFrom,
   preconnectOrigins,
+  referralUrl,
   YOUTUBE_FRAME_ORIGIN,
 } from "@/lib/media";
-import { MUNICIPALITY_NAMES, type ProjectView } from "@/lib/projects";
+import { housingOf, isOffered, MUNICIPALITY_NAMES, type ProjectView } from "@/lib/projects";
+import { projectJsonLd, scriptJson } from "@/lib/structured-data";
 import { buildReferenceRate } from "@/lib/reference-rate";
 
 export async function getStaticPaths() {
@@ -37,17 +39,21 @@ interface Props {
 
 const { project } = Astro.props;
 const reference = await buildReferenceRate();
-const { from, location } = project;
+const { from, location, projectFrom } = project;
 const place = [MUNICIPALITY_NAMES[project.municipality], project.neighborhood]
   .filter(Boolean)
   .join(", ");
 const hasPrices = project.unitTypes.some((unit) => unit.status !== "no-price");
-const retired = project.status === "not-published";
-const description = from?.priceCop
-  ? `${project.name}, de ${project.developer.name} en ${place}: desde ${formatMillions(from.priceCop)} y su histórico de precios día a día.`
-  : retired
-    ? `${project.name}, de ${project.developer.name} en ${place}: la constructora ya no lo publica; su último precio y su histórico.`
+const sold = project.status === "sold-out";
+const withdrawn = project.status === "withdrawn";
+const gone = !isOffered(project.status);
+const price = from?.priceCop ?? projectFrom?.priceCop ?? null;
+const description = price
+  ? `${project.name}, de ${project.developer.name} en ${place}: desde ${formatMillions(price)} y su histórico de precios día a día.`
+  : gone
+    ? `${project.name}, de ${project.developer.name} en ${place}: ${sold ? "vendido" : "la constructora ya no lo publica"}; su último precio y su histórico.`
     : `${project.name}, de ${project.developer.name} en ${place}: tipologías y fuente del proyecto.`;
+const siteUrl = referralUrl(project.sourceUrl, project.slug, "site");
 const mapsQuery = location ? `${location.lat},${location.lon}` : null;
 const { images, tours, videoIds } = project.media;
 const hasPhotos = images.length > 0;
@@ -70,7 +76,14 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
   image={{ path: `/og/${project.slug}.png`, alt: `${project.name}: precio desde y su cambio` }}
   mediaHosts={mediaHosts}
 >
-  <div class="page py-8 lg:py-12">
+  <!-- Data, not code: the browser never runs it, so the CSP needs no hash for it. -->
+  <script
+    is:inline
+    slot="head"
+    type="application/ld+json"
+    set:html={scriptJson(projectJsonLd(project, new URL(Astro.url.pathname, Astro.site).href))}
+  />
+  <div class="page py-8 lg:py-12" data-event-project={project.slug} data-event-view>
     <nav aria-label="Migas de pan">
       <ol class="flex min-w-0 items-center gap-2 text-body-sm">
         <li><a href="/proyectos/" class="text-text-muted hover:text-text-primary">Proyectos</a></li>
@@ -81,18 +94,30 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
 
     <header class="mt-4 flex flex-col gap-2">
       <h1 class="text-h1 text-text-primary">{project.name}</h1>
+      {(project.launch || sold) && (
+        <p
+          data-testid="sale-label"
+          class="self-start rounded-sm bg-action-soft px-2 text-caption font-bold text-action-soft-text"
+        >
+          {sold ? "Vendido" : "Lanzamiento"}
+        </p>
+      )}
       <p class="text-title text-text-secondary">{project.developer.name} · {place}</p>
       {!location && <p class="text-body text-text-muted">Sin ubicación publicada</p>}
     </header>
 
     {
-      retired && (
+      gone && (
         <p
           data-testid="retired-notice"
           class="mt-6 rounded-md border-(length:--border-width-default) border-border-input bg-bg-subtle p-6 text-body text-text-secondary"
         >
           <span class="font-bold text-text-primary">
-            {project.developer.name} ya no publica precios de este proyecto.
+            {sold
+              ? `${project.developer.name} marca este proyecto como vendido.`
+              : withdrawn
+                ? `${project.developer.name} ya no muestra este proyecto en su sitio.`
+                : `${project.developer.name} ya no publica precios de este proyecto.`}
           </span>{" "}
           {project.lastObservedOn && `Último precio visto el ${formatDate(project.lastObservedOn)}.`}
         </p>
@@ -123,6 +148,19 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
               priceCop={from.priceCop}
               unitName={from.name}
               observedOn={from.observedOn}
+              declaredHousing={housingOf(project.housingClass)}
+              reference={reference}
+            />
+          )
+        }
+        {
+          projectFrom && (
+            <AffordabilityBlock
+              client:visible
+              priceCop={projectFrom.priceCop}
+              unitName={null}
+              observedOn={projectFrom.observedOn}
+              declaredHousing={housingOf(project.housingClass)}
               reference={reference}
             />
           )
@@ -136,12 +174,17 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
               <figure class="flex flex-col gap-3">
                 <ProjectImage className="aspect-video w-full rounded-md" priority />
                 <figcaption class="text-body-sm text-text-muted">
-                  Imagen ilustrativa. Aún no tenemos fotos de este proyecto. Puedes verlas en el{" "}
-                  <a href={project.sourceUrl} target="_blank" rel="noopener" class={linkClass}>
-                    sitio de {project.developer.name}
-                    <span class="sr-only"> (se abre en otra pestaña)</span>
-                  </a>
-                  .
+                  Imagen ilustrativa. Aún no tenemos fotos de este proyecto.
+                  {!withdrawn && (
+                    <>
+                      {" "}Puedes verlas en el{" "}
+                      <a href={siteUrl} data-event="site" target="_blank" rel="noopener" class={linkClass}>
+                        sitio de {project.developer.name}
+                        <span class="sr-only"> (se abre en otra pestaña)</span>
+                      </a>
+                      .
+                    </>
+                  )}
                 </figcaption>
               </figure>
               {hasLinks && <MediaLinks project={project} />}
@@ -212,14 +255,26 @@ const linkClass = "font-bold text-action-soft-text underline underline-offset-4 
       <section aria-labelledby="fuente" class={sectionClass}>
         <h2 id="fuente" class="text-h3 text-text-primary">Fuente</h2>
         <p class="text-body text-text-secondary">
-          Los precios y las tipologías salen de la{" "}
-          <a href={project.sourceUrl} target="_blank" rel="noopener" class={linkClass}>
-            ficha del proyecto en el sitio de {project.developer.name}<span class="sr-only">
-              (se abre en otra pestaña)</span
-            ></a
-          >.
+          {withdrawn ? (
+            `Los precios y las tipologías salieron de la ficha del proyecto en el sitio de ${project.developer.name}, que ya no está.`
+          ) : (
+            <>
+              Los precios y las tipologías salen de la{" "}
+              <a href={siteUrl} data-event="site" target="_blank" rel="noopener" class={linkClass}>
+                ficha del proyecto en el sitio de {project.developer.name}
+                <span class="sr-only"> (se abre en otra pestaña)</span>
+              </a>
+              .
+            </>
+          )}
         </p>
       </section>
     </div>
   </div>
 </BaseLayout>
+
+<script>
+  import { initEvents } from "@/lib/events";
+
+  initEvents();
+</script>

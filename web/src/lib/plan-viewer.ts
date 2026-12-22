@@ -42,7 +42,8 @@ export function initPlanViewer(doc: Document = document): void {
     frame.hidden = false;
     delete image.dataset.state;
     frame.setAttribute("aria-busy", "true");
-    image.src = link.href;
+    // Without the link's UTM tags: an image request is not a visit.
+    image.src = link.dataset.planSrc ?? link.href;
     // The same plan again is already loaded: no load event will come.
     const state = settledState(image);
     if (state !== null) markImage(image, state);

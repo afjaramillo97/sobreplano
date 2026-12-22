@@ -83,6 +83,8 @@ type Props = {
   items: SearchItem[];
   /** Hosts of the developers' sites, the only external links an answer may keep. */
   allowedHosts: string[];
+  /** Which project each page of a developer's site is about (projectPages). */
+  pages: Record<string, string>;
   privacy: PrivacyTexts;
 };
 
@@ -96,9 +98,9 @@ const API_URL = import.meta.env.PUBLIC_API_URL as string | undefined;
 /** Without it (local development against the API) messages go without a Turnstile token. */
 const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined;
 
-export default function AdvisorPage({ items, allowedHosts, privacy: texts }: Props) {
+export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts }: Props) {
   const catalog = useMemo(() => new Map(items.map((item) => [item.slug, item])), [items]);
-  const policy = useMemo(() => linkPolicy(allowedHosts), [allowedHosts]);
+  const policy = useMemo(() => linkPolicy(allowedHosts, pages), [allowedHosts, pages]);
   // Turnstile renders here, empty unless a challenge needs a click (SPEC 12 §4).
   const turnstileRef = useRef<HTMLDivElement>(null);
   // One fresh token per POST: every message and every consent event.

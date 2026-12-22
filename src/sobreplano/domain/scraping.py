@@ -20,7 +20,7 @@ from sobreplano.domain.catalog import (
     SaleStatus,
     UnitType,
 )
-from sobreplano.domain.media import ProjectMedia
+from sobreplano.domain.media import Areas, ProjectMedia, unit_type_for_areas
 
 MIN_PRICE_COP = 50_000_000
 MAX_PRICE_COP = 20_000_000_000
@@ -28,6 +28,7 @@ MIN_AREA_M2 = Decimal(15)
 MAX_AREA_M2 = Decimal(1000)
 MAX_ROOMS = 10
 CENT = Decimal("0.01")
+AREA_DRIFT_M2 = Decimal(1)  # how far an area may move for the same named unit type
 MAX_PROJECT_NAME_LENGTH = 80
 MAX_NEIGHBORHOOD_LENGTH = 60
 MAX_UNIT_TYPE_NAME_LENGTH = 60
@@ -102,6 +103,8 @@ class ParsedProjectPage:
     housing_class: HousingClass = HousingClass.UNKNOWN
     from_price_cop: int | None = None  # the project's own "Desde", tied to no unit type
     whatsapp_number: str | None = None
+    # A short map link, whose point takes one more request; only when location is None.
+    map_link: str | None = None
 
 
 @dataclass(frozen=True)
@@ -185,6 +188,8 @@ class SoldUnitType:
     name: str
     built_area_m2: Decimal | None
     private_area_m2: Decimal | None
+    bedrooms: int | None = None
+    bathrooms: int | None = None
 
 
 @dataclass(frozen=True)
@@ -276,7 +281,13 @@ def screen_unit_types(extracted: Iterable[ExtractedUnitType]) -> UnitTypeScreeni
     for unit_type in extracted:
         if unit_type.sold:
             sold.append(
-                SoldUnitType(unit_type.name, unit_type.total_area_m2, unit_type.private_area_m2)
+                SoldUnitType(
+                    name=unit_type.name,
+                    built_area_m2=unit_type.total_area_m2,
+                    private_area_m2=unit_type.private_area_m2,
+                    bedrooms=_rooms_in_range("bedrooms", unit_type.bedrooms, []),
+                    bathrooms=_rooms_in_range("bathrooms", unit_type.bathrooms, []),
+                )
             )
             continue
         checked = validate_unit_type(unit_type)
@@ -412,6 +423,45 @@ def unit_types_with_same_area(
         if _same_area(unit_type.built_area_m2, valid.built_area_m2)
         or _same_area(unit_type.private_area_m2, valid.private_area_m2)
     ]
+
+
+def unit_type_named(name: str, areas: Areas, stored: Iterable[UnitType]) -> UnitType | None:
+    """The one stored unit type with this name and about the same area, else None.
+
+    About: within AREA_DRIFT_M2, since a page may round an area it gave before (Linz went
+    from 91.00 to 91.02). Two unit types may share a name on one page, never both.
+    """
+    key = normalize_unit_type_name(name)
+    total, private = areas
+    matches = [
+        unit_type
+        for unit_type in stored
+        if normalize_unit_type_name(unit_type.name) == key
+        and (
+            _close_area(unit_type.built_area_m2, total)
+            or _close_area(unit_type.private_area_m2, private)
+        )
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def stored_unit_type_of(item: ProjectMedia, stored: Sequence[UnitType]) -> UnitType | None:
+    """The stored unit type a floor plan or tour belongs to: by name, else by area, else None.
+
+    The name of its block settles what the area cannot: Parc Avignon repeats every area in
+    two towers.
+    """
+    if item.unit_areas is None:
+        return None
+    if item.unit_name is not None:
+        named = unit_type_named(item.unit_name, item.unit_areas, stored)
+        if named is not None:
+            return named
+    return unit_type_for_areas(item.unit_areas, stored)
+
+
+def _close_area(a: Decimal | None, b: Decimal | None) -> bool:
+    return a is not None and b is not None and abs(a - b) <= AREA_DRIFT_M2
 
 
 def _same_area(a: Decimal | None, b: Decimal | None) -> bool:

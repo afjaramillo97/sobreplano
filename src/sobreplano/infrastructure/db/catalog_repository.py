@@ -1,13 +1,21 @@
 """SQLAlchemy implementation of CatalogRepository."""
 
 from collections.abc import Sequence
+from datetime import date
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.orm import Session
 
-from sobreplano.domain.catalog import Developer, GeoPoint, Project, UnitType
+from sobreplano.domain.catalog import (
+    Developer,
+    GeoPoint,
+    HousingClass,
+    Project,
+    SaleStatus,
+    UnitType,
+)
 from sobreplano.domain.media import ProjectMedia
 from sobreplano.infrastructure.db.geo import LAT, LON, to_geo_point, to_wkt_point
 from sobreplano.infrastructure.db.models import (
@@ -38,6 +46,10 @@ def _to_project(row: ProjectRow, lat: float | None, lon: float | None) -> Projec
         neighborhood=row.neighborhood,
         location=to_geo_point(lat, lon),
         source_url=row.source_url,
+        sale_status=row.sale_status,
+        housing_class=row.housing_class,
+        last_listed_on=row.last_listed_on,
+        whatsapp_number=row.whatsapp_number,
     )
 
 
@@ -50,6 +62,7 @@ def _to_unit_type(row: UnitTypeRow) -> UnitType:
         built_area_m2=row.built_area_m2,
         bedrooms=row.bedrooms,
         bathrooms=row.bathrooms,
+        sold_on=row.sold_on,
     )
 
 
@@ -95,6 +108,10 @@ class SqlCatalogRepository:
                 neighborhood=project.neighborhood,
                 location=None if project.location is None else to_wkt_point(project.location),
                 source_url=project.source_url,
+                sale_status=project.sale_status,
+                housing_class=project.housing_class,
+                last_listed_on=project.last_listed_on,
+                whatsapp_number=project.whatsapp_number,
             )
         )
         self._session.flush()
@@ -130,6 +147,53 @@ class SqlCatalogRepository:
             update(ProjectRow).where(ProjectRow.id == project_id).values(source_url=url)
         )
 
+    def mark_projects_listed(
+        self, developer_id: UUID, source_urls: Sequence[str], day: date
+    ) -> None:
+        """Set last_listed_on for the developer's projects with one of these source_urls."""
+        self._session.execute(
+            update(ProjectRow)
+            .where(ProjectRow.developer_id == developer_id, ProjectRow.source_url.in_(source_urls))
+            .values(last_listed_on=day)
+        )
+
+    def update_project_page(
+        self,
+        project_id: UUID,
+        *,
+        sale_status: SaleStatus,
+        housing_class: HousingClass,
+        whatsapp_number: str | None,
+        listed_on: date,
+    ) -> None:
+        """Replace what the project's page says: sale status, VIS class and sales WhatsApp."""
+        self._session.execute(
+            update(ProjectRow)
+            .where(ProjectRow.id == project_id)
+            .values(
+                sale_status=sale_status,
+                housing_class=housing_class,
+                whatsapp_number=whatsapp_number,
+                last_listed_on=listed_on,
+            )
+        )
+
+    def update_unit_type_sold_on(self, unit_type_id: UUID, sold_on: date | None) -> None:
+        """Set the day a unit type was first seen sold; None when it is on sale again."""
+        self._session.execute(
+            update(UnitTypeRow).where(UnitTypeRow.id == unit_type_id).values(sold_on=sold_on)
+        )
+
+    def update_unit_type_rooms(
+        self, unit_type_id: UUID, *, bedrooms: int | None, bathrooms: int | None
+    ) -> None:
+        """Set a unit type's room counts; the caller only fills the ones that were missing."""
+        self._session.execute(
+            update(UnitTypeRow)
+            .where(UnitTypeRow.id == unit_type_id)
+            .values(bedrooms=bedrooms, bathrooms=bathrooms)
+        )
+
     def add_unit_type(self, unit_type: UnitType) -> None:
         """Insert a unit type; its name must be unique within the project."""
         self._session.add(
@@ -141,6 +205,7 @@ class SqlCatalogRepository:
                 built_area_m2=unit_type.built_area_m2,
                 bedrooms=unit_type.bedrooms,
                 bathrooms=unit_type.bathrooms,
+                sold_on=unit_type.sold_on,
             )
         )
         self._session.flush()

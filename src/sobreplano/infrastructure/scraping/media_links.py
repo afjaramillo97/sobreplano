@@ -23,6 +23,7 @@ _NUMBER = r"(\d+(?:[.,]\d+)?)"
 TOTAL_AREA = re.compile(rf"[ÁA]rea\s+total\s*:?\s*{_NUMBER}", re.IGNORECASE)
 # "ÁREA PRIVADA: 61.61 m2", "Área privada: 147.25 m²", "Área privada de 46m²".
 PRIVATE_AREA = re.compile(rf"[ÁA]rea\s+privada\s*(?:de\s*)?:?\s*{_NUMBER}", re.IGNORECASE)
+SOLD_LABEL = re.compile(r"(?:(?:completa|total)mente\s+)?vendid[oa]\.?", re.IGNORECASE)
 _URL_ATTRIBUTES = ("src", "href", "srcset", "data-src", "content", "style")
 
 
@@ -36,6 +37,8 @@ class MediaSelectors:
     unit_tour: str | None  # inside a block: the link to its own tour
     project_tours: str  # links or iframes of the project's tours
     videos: str  # iframes, links or images that carry a YouTube id
+    # Inside a block: the elements that may hold its title; the first that is one is taken.
+    unit_name: str | None = None
     # WordPress: with no other variant, use files named "{name}-{W}x{H}.{ext}" on the page.
     wordpress_sizes: bool = False
 
@@ -101,6 +104,20 @@ def block_areas(text: str) -> Areas | None:
     return None if areas == (None, None) else areas
 
 
+def says_sold(text: str) -> bool:
+    """Whether a label is the "Vendido" (or "Totalmente vendido") mark, and nothing else."""
+    return SOLD_LABEL.fullmatch(text.strip()) is not None
+
+
+def block_name(block: Tag, selector: str) -> str | None:
+    """A unit type block's title: its first text that is neither the sold mark nor an area."""
+    for element in block.select(selector):
+        text = element.get_text(" ", strip=True)
+        if text and not says_sold(text) and not text.casefold().startswith(("área", "area")):
+            return text
+    return None
+
+
 def _block_candidates(
     block: Tag, base_url: str, selectors: MediaSelectors, sizes: dict[str, list[ImageVariant]]
 ) -> list[MediaCandidate]:
@@ -108,19 +125,26 @@ def _block_candidates(
     if areas is None:
         return []
     found: list[MediaCandidate] = []
+    name = block_name(block, selectors.unit_name) if selectors.unit_name else None
     plan = block.select_one(selectors.unit_plan)
     plan_url = _absolute(plan.get("href"), base_url) if plan else None
     if plan is not None and plan_url is not None:
         variants = _variants(plan, plan_url, base_url, sizes)
         found.append(
             MediaCandidate(
-                kind=MediaKind.FLOOR_PLAN, url=plan_url, variants=variants, unit_areas=areas
+                kind=MediaKind.FLOOR_PLAN,
+                url=plan_url,
+                variants=variants,
+                unit_areas=areas,
+                unit_name=name,
             )
         )
     tour = block.select_one(selectors.unit_tour) if selectors.unit_tour else None
     tour_url = _absolute(tour.get("href"), base_url) if tour else None
     if tour_url is not None:
-        found.append(MediaCandidate(kind=MediaKind.TOUR, url=tour_url, unit_areas=areas))
+        found.append(
+            MediaCandidate(kind=MediaKind.TOUR, url=tour_url, unit_areas=areas, unit_name=name)
+        )
     return found
 
 

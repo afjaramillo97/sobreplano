@@ -8,7 +8,14 @@ from typing import Protocol
 from uuid import UUID
 
 from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
-from sobreplano.domain.catalog import Developer, GeoPoint, Project, UnitType
+from sobreplano.domain.catalog import (
+    Developer,
+    GeoPoint,
+    HousingClass,
+    Project,
+    SaleStatus,
+    UnitType,
+)
 from sobreplano.domain.consent import ConsentEvent, ConsentPurpose
 from sobreplano.domain.listings import (
     DeveloperSummary,
@@ -18,7 +25,7 @@ from sobreplano.domain.listings import (
     ProjectSort,
 )
 from sobreplano.domain.media import ProjectMedia
-from sobreplano.domain.pricing import PriceObservation
+from sobreplano.domain.pricing import PriceObservation, ProjectPriceObservation
 from sobreplano.domain.rate_limit import ClientUsage, WindowCounts
 from sobreplano.domain.regulations import (
     LegalDocument,
@@ -62,7 +69,25 @@ class CatalogRepository(Protocol):
     def get_project_by_source_url(self, url: str) -> Project | None: ...
     def update_project_location(self, project_id: UUID, location: GeoPoint) -> None: ...
     def update_project_source_url(self, project_id: UUID, url: str) -> None: ...
+    # Sets last_listed_on for the developer's projects whose source_url is one of these.
+    def mark_projects_listed(
+        self, developer_id: UUID, source_urls: Sequence[str], day: date
+    ) -> None: ...
+    # What the page says today; it replaces what the last read stored.
+    def update_project_page(
+        self,
+        project_id: UUID,
+        *,
+        sale_status: SaleStatus,
+        housing_class: HousingClass,
+        whatsapp_number: str | None,
+        listed_on: date,
+    ) -> None: ...
     def add_unit_type(self, unit_type: UnitType) -> None: ...
+    def update_unit_type_sold_on(self, unit_type_id: UUID, sold_on: date | None) -> None: ...
+    def update_unit_type_rooms(
+        self, unit_type_id: UUID, *, bedrooms: int | None, bathrooms: int | None
+    ) -> None: ...
     def list_unit_types(self, project_id: UUID) -> list[UnitType]: ...
     # Deletes the project's media and inserts these in the same transaction; returns how
     # many rows it deleted. Unit type media must carry their unit_type_id.
@@ -75,6 +100,19 @@ class PriceObservationRepository(Protocol):
     def add(self, observation: PriceObservation) -> None: ...  # DuplicateObservationError
     def exists_for_day(self, unit_type_id: UUID, observed_on: date) -> bool: ...
     def list_by_unit_type(self, unit_type_id: UUID) -> list[PriceObservation]: ...
+
+
+class ProjectPriceRepository(Protocol):
+    """Append-only storage for projects' own "from" prices: add, never update or delete."""
+
+    # False, and nothing stored, if the project already has one that observed_on day.
+    def add(self, observation: ProjectPriceObservation) -> bool: ...
+
+
+class MapLinkResolver(Protocol):
+    """Finds the point behind a short map link, with one request and never an error."""
+
+    def resolve(self, url: str) -> GeoPoint | None: ...
 
 
 class ProjectListingQuery(Protocol):

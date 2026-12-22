@@ -1,6 +1,6 @@
 # SPEC 17b — Seguir, avisar y guardar
 
-> **Estado:** borrador
+> **Estado:** aprobado
 > **Depende de:** SPEC 17a en producción, SES fuera del sandbox
 > **Fecha:** 2026-12-22
 > **Objetivo:** Que una persona siga proyectos y búsquedas y reciba un correo **solo cuando algo cambia**: un precio, una tipología vendida, un lanzamiento, una norma. Y que lo que guarda (perfil, simulación, respuestas del asesor) la acompañe en todos sus dispositivos.

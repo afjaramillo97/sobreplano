@@ -1,6 +1,6 @@
 # SPEC 17a — Cuentas: ingreso sin contraseña, "Mi cuenta" y cupo del asesor
 
-> **Estado:** borrador
+> **Estado:** aprobado
 > **Depende de:** SPEC 12, SPEC 15b, SPEC 16
 > **Fecha:** 2026-12-22
 > **Objetivo:** Que una persona pueda crear su cuenta en menos de un minuto, con Google o con un código de 6 dígitos a cualquier correo, sin contraseña; que vea, descargue y borre lo que Sobreplano guarda de ella; y que el asesor dé más preguntas a quien tiene cuenta, sin cerrar nada de lo que hoy es público.
@@ -175,7 +175,7 @@ Con sesión, "Ingresar" pasa a ser el control de usuario del kit (círculo con l
 
 - `@supabase/auth-js` en el navegador (no el SDK completo), con `persistSession`, `detectSessionInUrl: false` y clave `sobreplano.sesion.v1`. Sin cookies ni redirecciones.
 - **Correo:** `signInWithOtp({ email, options: { shouldCreateUser: true, captchaToken } })` y `verifyOtp({ type: "email" })`.
-- **Google:** botón de Google Identity Services e `signInWithIdToken`, con nonce (el hash a Google, el valor a Supabase) y `captchaToken`.
+- **Google:** botón de Google Identity Services e `signInWithIdToken`, con nonce (el hash a Google, el valor a Supabase). Sin `captchaToken`: Supabase no lo mira en este ingreso _(enmienda del paso 1)_.
 - **API:** el navegador manda `Authorization: Bearer` solo a `/me*` y a `/advisor/chat/stream`. FastAPI verifica la firma con el JWKS de Supabase: solo `ES256`, `iss`, `aud = authenticated`, `exp` y `sub` UUID. El JWKS se guarda 10 minutos en memoria; un `kid` desconocido lo vuelve a pedir, máximo una vez por minuto.
 - Token inválido o vencido: **401**, y el navegador lo renueva y reintenta una vez. No se trata como anónimo en silencio: gastaría el cupo de la IP sin avisar.
 - Si el JWKS no responde, `/me` da 503; el asesor sin cuenta no se entera.
@@ -185,7 +185,7 @@ Con sesión, "Ingresar" pasa a ser el control de usuario del kit (círculo con l
 Migración `0016_accounts`:
 
 - `accounts`: `user_id` (PK, FK a `auth.users` con `ON DELETE CASCADE`), `display_name` (1 a 40 caracteres), `created_at`, `updated_at`. **El correo no se copia:** se lee de `auth.users`.
-- `consent_events.subject_kind` acepta `user`; la fila `account` v1 en `consent_purposes`, con los hashes de sus dos idiomas.
+- `consent_events.subject_kind` acepta `user`. La fila `account` v1 de `consent_purposes`, con los hashes de sus dos idiomas, llega en la `0017` junto con los textos: antes no hay hash que guardar _(enmienda del paso 1)_.
 - `site_events_daily` (`day`, `kind`, `detail`, `count`): totales, como `project_events_daily`.
 - RLS sin políticas y sin permisos para `anon` ni `authenticated`, como las demás.
 
@@ -196,7 +196,7 @@ La FK a `auth.users` se escribe a mano: Alembic no compara el esquema `auth`, y 
 | Ruta | Qué hace |
 | --- | --- |
 | `GET /me` | Nombre, correo, método de ingreso, permisos y fecha. 404 si el token es válido pero falta la pantalla 3 |
-| `POST /me` | Crea la cuenta: nombre, evento de autorización y `reason`. Idempotente |
+| `POST /me` | Crea la cuenta: nombre, evento de autorización y `reason`. Borra la contraseña que hubiera y cierra las demás sesiones, porque la toma previa funciona (`docs/accounts.md`) _(enmienda del paso 1)_. Idempotente |
 | `PATCH /me` | Cambia el nombre |
 | `GET /me/export` | Todo lo que Sobreplano tiene de la persona, en JSON |
 | `DELETE /me` | Borra la cuenta y registra el retiro |
@@ -253,7 +253,7 @@ Nada de esto se puede probar con usuarios reales sin el primer punto. Conviene p
 
 1. **SES fuera del sandbox** (consola de AWS). Uso: códigos de ingreso y, después, avisos que la persona pide; rebotes y quejas con la lista de supresión de la cuenta.
 2. **Google Cloud:** proyecto, pantalla de consentimiento en producción (nombre, logo, `/privacidad/`, `/terminos/`) y un cliente OAuth web con el origen `https://viviendasobreplano.com`. Solo `openid`, `email` y `profile`.
-3. **Supabase:** claves de firma ES256; Google activado; código de 600 segundos; SMTP; tope de 100 correos por hora; registro de auditoría fuera de la base; plantillas; Turnstile; vinculación manual apagada; y **apagar el Data API**, que no se usa.
+3. **Supabase:** claves de firma ES256; Google activado; código de 600 segundos; SMTP; tope de 100 correos por hora; "Confirm email" encendido; registro de auditoría fuera de la base **antes del primer registro**; plantillas; Turnstile; vinculación manual apagada; y **apagar el Data API**, que no se usa.
 4. **Cloudflare:** un segundo widget de Turnstile para el ingreso, porque su clave secreta se guarda en Supabase.
 
 ## Plan de implementación
@@ -329,7 +329,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 | AWS tarda o niega la salida del sandbox | Todo se fusiona apagado; se puede encender solo con Google mientras tanto si Andrés lo decide |
 | Bajar de 30 a 10 aleja a quien preguntaba mucho | Se compara el uso real antes de encender (`rate_limit_report`); el número es una variable |
 | Varias personas comparten IP y encuentran el cupo gastado | Texto "desde esta conexión" y registro inmediato |
-| Alguien crea cuentas en serie para tener más preguntas | Turnstile y un correo real por cuenta; el tope del día sigue siendo el límite del gasto |
+| Alguien crea cuentas en serie para tener más preguntas | Turnstile y un correo real por cuenta, o una cuenta de Google (ese ingreso no pasa por Turnstile); el tope del día sigue siendo el límite del gasto |
 | Alguien bombardea de códigos un correo ajeno | Turnstile, un código por minuto, tope por hora y alarma de envíos |
 | El tope de 100 correos por hora deja a gente sin código en un día de prensa | La alarma avisa al llegar; se sube en el panel |
 | Un XSS lee la sesión de `localStorage` | CSP con hashes y orígenes fijos; descargar y borrar piden un ingreso reciente |

@@ -12,6 +12,7 @@ from sobreplano.domain.consent import (
     ConsentEvent,
     ConsentPurpose,
     PurposeStatus,
+    SubjectKind,
 )
 from sobreplano.domain.errors import ConsentRejectedError
 from sobreplano.domain.subsidy import CajaOption, IncomeBracket, ProfileStatus, SubsidyProfile
@@ -37,9 +38,16 @@ class FakeConsents:
         self.events.append(stored)
         return stored
 
-    def latest(self, subject_ref: UUID, purpose_code: str) -> ConsentEvent | None:
-        mine = [e for e in self.events if e.subject_ref == subject_ref]
+    def latest(
+        self, subject_kind: SubjectKind, subject_ref: UUID, purpose_code: str
+    ) -> ConsentEvent | None:
+        mine = [e for e in self.events_of(subject_kind, subject_ref)]
         return mine[-1] if mine else None
+
+    def events_of(self, subject_kind: SubjectKind, subject_ref: UUID) -> list[ConsentEvent]:
+        return [
+            e for e in self.events if (e.subject_kind, e.subject_ref) == (subject_kind, subject_ref)
+        ]
 
 
 def event(subject: UUID | None = None, **changes: object) -> ConsentEvent:

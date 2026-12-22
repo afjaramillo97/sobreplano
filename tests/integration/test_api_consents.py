@@ -128,6 +128,7 @@ def test_the_english_notice_has_its_own_hash(api: TestClient) -> None:
         {"granted": True, "age_confirmed": False},  # no age confirmation
         {"purpose_version": 2},  # not the active version
         {"purpose_code": "marketing"},  # no such purpose
+        {"purpose_code": "account"},  # only POST /me records it, for the token's user
         {"channel": "email"},  # by hand only
         {"notice_hash": "not-a-hash"},
     ],

@@ -25,7 +25,9 @@ class ConsentIn(BaseModel):
     """A permission as the browser recorded it, with the version and hash of what was shown."""
 
     subject_ref: UUID  # random, created by the browser at the first permission
-    purpose_code: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    # An account's permission is recorded by POST /me, whose subject comes from the token: here
+    # the subject is whatever the client wrote.
+    purpose_code: Literal["advisor_profile"]
     purpose_version: Version
     notice_version: Version
     notice_hash: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]

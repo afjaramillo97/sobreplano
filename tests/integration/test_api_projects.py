@@ -132,6 +132,8 @@ def test_openapi_lists_every_route(client: TestClient) -> None:
         "/developers",
         "/events",
         "/health",
+        "/me",
+        "/me/export",
         "/minimum-wages",
         "/projects",
         "/projects/{slug}",

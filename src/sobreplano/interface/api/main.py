@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
 from sobreplano.infrastructure.advisor.tracing import shutdown_tracing
+from sobreplano.infrastructure.auth.token_verifier import SupabaseTokenVerifier
 from sobreplano.infrastructure.db.engine import create_db_engine, create_session_factory
 from sobreplano.infrastructure.db.rate_limit_repository import SqlRateLimitRepository
 from sobreplano.infrastructure.settings import Settings, load_settings
@@ -19,6 +20,7 @@ from sobreplano.interface.api.routes import (
     developers,
     events,
     health,
+    me,
     projects,
     regulations,
     robots,
@@ -48,6 +50,10 @@ def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> 
         app.state.rate_limiter = RateLimiter(
             SqlRateLimitRepository(app.state.session_factory), resolved
         )
+        # It asks for Supabase's keys on the first token, not here.
+        app.state.token_verifier = (
+            SupabaseTokenVerifier(resolved.supabase_url) if resolved.supabase_url else None
+        )
         yield
         engine.dispose()
         # Send the advisor traces still buffered before the process exits.
@@ -71,9 +77,10 @@ def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> 
     app.include_router(advisor.router)
     app.include_router(consents.router)
     app.include_router(events.router)
+    app.include_router(me.router)
     app.include_router(robots.router)
     if startup is not None and startup.cors_allowed_origins:
-        # GET for the reads and POST with a JSON body for the advisor (SPEC 11c). The
+        # GET for the reads, POST for the advisor (SPEC 11c), the rest for /me (SPEC 17a). The
         # middleware answers the preflight itself, so it never counts against a limit.
         # Without expose_headers a browser cannot read Retry-After on a 429. Production has
         # no CORS (SPEC 12, same origin); a site built with a Turnstile key still sends its
@@ -81,8 +88,8 @@ def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> 
         app.add_middleware(
             CORSMiddleware,
             allow_origins=startup.cors_allowed_origins,
-            allow_methods=["GET", "POST"],
-            allow_headers=["Content-Type", "X-Turnstile-Token"],
+            allow_methods=["GET", "POST", "PATCH", "DELETE"],
+            allow_headers=["Authorization", "Content-Type", "X-Turnstile-Token"],
             allow_credentials=False,
             expose_headers=["Retry-After"],
         )

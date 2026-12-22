@@ -130,9 +130,18 @@ def test_preflight_from_a_foreign_origin_is_refused(client: TestClient) -> None:
     assert "access-control-allow-origin" not in response.headers
 
 
-@pytest.mark.parametrize("method", ["PUT", "DELETE", "PATCH"])
-def test_preflight_of_other_methods_is_refused(client: TestClient, method: str) -> None:
-    assert preflight(client, "/advisor/chat", SITE, method).status_code == 400
+def test_preflight_of_other_methods_is_refused(client: TestClient) -> None:
+    assert preflight(client, "/advisor/chat", SITE, "PUT").status_code == 400
+
+
+@pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
+def test_preflight_of_the_account_allows_its_token(client: TestClient, method: str) -> None:
+    response = preflight(
+        client, "/me", SITE, method, **{"Access-Control-Request-Headers": "authorization"}
+    )
+    assert response.status_code == 200
+    # The session travels in that header, never in a cookie.
+    assert "access-control-allow-credentials" not in response.headers
 
 
 def test_preflight_allows_the_turnstile_token_header(client: TestClient) -> None:
@@ -153,7 +162,7 @@ def test_preflight_with_an_unlisted_header_is_refused(client: TestClient) -> Non
         "/advisor/chat/stream",
         SITE,
         "POST",
-        **{"Access-Control-Request-Headers": "authorization"},
+        **{"Access-Control-Request-Headers": "x-origin-secret"},
     )
     assert response.status_code == 400
 

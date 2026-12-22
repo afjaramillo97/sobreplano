@@ -1,6 +1,7 @@
 """AWS Lambda entry point of the cleanups, the corpus ingestion and the owner's reports.
 
-Without a task the event runs the cleanups: old rate limit windows and chats. The event
+Without a task the event runs the cleanups: old rate limit windows, chats and
+sign-ups never finished. The event
 {"task": "ingest_regulations", "apply": false|true} runs the ingestion of the corpus baked
 into the image (a dry run, or --apply) and returns its plan, for the regulations-ingest
 workflow. {"task": "catalog_health"} emails the weekly health report of the catalog, and
@@ -21,6 +22,7 @@ import boto3
 
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface.cli import catalog_health, ingest_regulations, report_developer_clicks
+from sobreplano.interface.cli.account_cleanup import delete_unfinished
 from sobreplano.interface.cli.advisor_cleanup import delete_inactive
 from sobreplano.interface.cli.prune_rate_limits import prune
 from sobreplano.interface.ssm_settings import SsmClient, settings_from_ssm
@@ -142,6 +144,9 @@ def _ingest(settings: Settings, apply: bool, out: Callable[[str], None]) -> int:
 CLEANUPS: dict[str, Cleanup] = {
     "rate_limit_windows_deleted": lambda settings, now: prune(settings, now, null_pool=True),
     "conversations_deleted": lambda settings, now: delete_inactive(settings, now, null_pool=True),
+    "unfinished_accounts_deleted": lambda settings, now: delete_unfinished(
+        settings, now, null_pool=True
+    ),
 }
 
 

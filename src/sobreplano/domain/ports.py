@@ -18,7 +18,7 @@ from sobreplano.domain.catalog import (
     UnitType,
 )
 from sobreplano.domain.catalog_health import CatalogEntry, ProjectSnapshot
-from sobreplano.domain.consent import ConsentEvent, ConsentPurpose
+from sobreplano.domain.consent import ConsentEvent, ConsentPurpose, SubjectKind
 from sobreplano.domain.developer_report import DeveloperReport, Month
 from sobreplano.domain.events import EventKind, SiteEventKind
 from sobreplano.domain.listings import (
@@ -323,7 +323,12 @@ class ConsentRepository(Protocol):
 
     def active_purpose(self, code: str) -> ConsentPurpose | None: ...  # the active version
     def add(self, event: ConsentEvent) -> ConsentEvent: ...  # with id and created_at set
-    def latest(self, subject_ref: UUID, purpose_code: str) -> ConsentEvent | None: ...
+    def latest(
+        self, subject_kind: SubjectKind, subject_ref: UUID, purpose_code: str
+    ) -> ConsentEvent | None: ...
+    def events_of(
+        self, subject_kind: SubjectKind, subject_ref: UUID
+    ) -> list[ConsentEvent]: ...  # oldest first
 
 
 class ProjectEventRepository(Protocol):

@@ -63,7 +63,11 @@ def test_a_failed_cleanup_does_not_stop_the_other_and_raises(
 
 
 def test_the_lambda_runs_both_cleanups() -> None:
-    assert list(CLEANUPS) == ["rate_limit_windows_deleted", "conversations_deleted"]
+    assert list(CLEANUPS) == [
+        "rate_limit_windows_deleted",
+        "conversations_deleted",
+        "unfinished_accounts_deleted",
+    ]
 
 
 # --- The corpus ingestion (SPEC 15c) ----------------------------------------------------------

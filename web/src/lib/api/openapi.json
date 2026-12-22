@@ -154,8 +154,7 @@
             "type": "integer"
           },
           "purpose_code": {
-            "maxLength": 64,
-            "minLength": 1,
+            "const": "advisor_profile",
             "title": "Purpose Code",
             "type": "string"
           },
@@ -205,6 +204,27 @@
           "created_at"
         ],
         "title": "ConsentOut",
+        "type": "object"
+      },
+      "DeletedOut": {
+        "description": "What is left after deleting: the id that finds the record of the permission.",
+        "properties": {
+          "deleted_at": {
+            "format": "date-time",
+            "title": "Deleted At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "deleted_at"
+        ],
+        "title": "DeletedOut",
         "type": "object"
       },
       "DeveloperOut": {
@@ -314,6 +334,49 @@
         ],
         "title": "EventKind",
         "type": "string"
+      },
+      "ExportOut": {
+        "description": "Everything Sobreplano keeps of the person.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "identity": {
+            "additionalProperties": true,
+            "title": "Identity",
+            "type": "object"
+          },
+          "permissions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "exported_at",
+          "account",
+          "identity",
+          "permissions"
+        ],
+        "title": "ExportOut",
+        "type": "object"
       },
       "FichaSourceOut": {
         "description": "A page a ficha cites, with the day it was read.",
@@ -471,6 +534,53 @@
         "title": "LocationOut",
         "type": "object"
       },
+      "MeOut": {
+        "description": "The account as \"Mi cuenta\" shows it.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionOut"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "sign_in_methods": {
+            "items": {
+              "$ref": "#/components/schemas/SignInMethod"
+            },
+            "title": "Sign In Methods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "email",
+          "sign_in_methods",
+          "permissions",
+          "created_at"
+        ],
+        "title": "MeOut",
+        "type": "object"
+      },
       "MediaKind": {
         "description": "What a media URL points to.",
         "enum": [
@@ -591,6 +701,74 @@
         "title": "ObservationSource",
         "type": "string"
       },
+      "OpenAccountIn": {
+        "additionalProperties": false,
+        "description": "The last screen of the sign-up: the name and the notice accepted, as it was shown.",
+        "properties": {
+          "age_confirmed": {
+            "const": true,
+            "title": "Age Confirmed",
+            "type": "boolean"
+          },
+          "display_name": {
+            "maxLength": 200,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "granted": {
+            "const": true,
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "locale": {
+            "enum": [
+              "es",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "notice_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Notice Hash",
+            "type": "string"
+          },
+          "notice_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Notice Version",
+            "type": "integer"
+          },
+          "policy_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Policy Version",
+            "type": "integer"
+          },
+          "purpose_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Purpose Version",
+            "type": "integer"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PromptReason"
+          }
+        },
+        "required": [
+          "display_name",
+          "reason",
+          "purpose_version",
+          "notice_version",
+          "notice_hash",
+          "policy_version",
+          "granted",
+          "age_confirmed",
+          "locale"
+        ],
+        "title": "OpenAccountIn",
+        "type": "object"
+      },
       "PassageValidityOut": {
         "description": "A version of an article the advisor uses: when it rules and where it comes from, never\nits text (SPEC 15c).",
         "properties": {
@@ -651,6 +829,47 @@
           "source_url"
         ],
         "title": "PassageValidityOut",
+        "type": "object"
+      },
+      "PermissionOut": {
+        "description": "A permission given or withdrawn, as recorded.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "integer"
+          },
+          "purpose_code": {
+            "title": "Purpose Code",
+            "type": "string"
+          },
+          "purpose_version": {
+            "title": "Purpose Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "purpose_code",
+          "purpose_version",
+          "policy_version",
+          "granted",
+          "created_at"
+        ],
+        "title": "PermissionOut",
         "type": "object"
       },
       "PricePointOut": {
@@ -1005,6 +1224,16 @@
         "title": "ProjectStatus",
         "type": "string"
       },
+      "PromptReason": {
+        "description": "What the person was doing when the site offered them an account.",
+        "enum": [
+          "header",
+          "advisor_quota",
+          "advisor_budget"
+        ],
+        "title": "PromptReason",
+        "type": "string"
+      },
       "PublicationStatus": {
         "description": "Whether the developer still publishes a unit type's price.",
         "enum": [
@@ -1113,6 +1342,22 @@
         "title": "RegulationDocumentOut",
         "type": "object"
       },
+      "RenameIn": {
+        "additionalProperties": false,
+        "description": "The new name.",
+        "properties": {
+          "display_name": {
+            "maxLength": 200,
+            "title": "Display Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "title": "RenameIn",
+        "type": "object"
+      },
       "SaleStatus": {
         "description": "What the developer's page says about the sale of a project (SPEC 16).",
         "enum": [
@@ -1123,6 +1368,15 @@
           "unknown"
         ],
         "title": "SaleStatus",
+        "type": "string"
+      },
+      "SignInMethod": {
+        "description": "How the person proved who they are.",
+        "enum": [
+          "email",
+          "google"
+        ],
+        "title": "SignInMethod",
         "type": "string"
       },
       "UnitTypeDetailOut": {
@@ -1702,6 +1956,160 @@
         "summary": "Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/me": {
+      "delete": {
+        "description": "Delete the account and its user in one transaction; only the permission's record stays.\n\n403 without a sign-in of the last 15 minutes.",
+        "operationId": "delete_me_me_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Me",
+        "tags": [
+          "account"
+        ]
+      },
+      "get": {
+        "description": "The account; 404 when the person signed in but never finished the last screen.",
+        "operationId": "read_me_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Me",
+        "tags": [
+          "account"
+        ]
+      },
+      "patch": {
+        "description": "Change the name; 404 without an account.",
+        "operationId": "rename_me_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Me",
+        "tags": [
+          "account"
+        ]
+      },
+      "post": {
+        "description": "Create the account: 201, or 200 with the one that already existed, unchanged.\n\nAnswers 422 when the notice is not the published one.",
+        "operationId": "open_me_me_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Me",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/me/export": {
+      "get": {
+        "description": "Everything kept of the person, as JSON. 403 without a sign-in of the last 15 minutes.",
+        "operationId": "export_me_me_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Export Me",
+        "tags": [
+          "account"
         ]
       }
     },

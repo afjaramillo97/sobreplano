@@ -9,16 +9,20 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from sobreplano.application.ask_advisor import AskAdvisor
 from sobreplano.domain.ports import (
+    AccountRepository,
     ConsentRepository,
     ProjectEventRepository,
     ProjectListingQuery,
     RegulationCatalog,
+    SiteEventRepository,
 )
 from sobreplano.infrastructure.advisor.checkpointer import open_checkpointer
+from sobreplano.infrastructure.db.account_repository import SqlAccountRepository
 from sobreplano.infrastructure.db.consent_repository import SqlConsentRepository
 from sobreplano.infrastructure.db.project_event_repository import SqlProjectEventRepository
 from sobreplano.infrastructure.db.project_listing_query import SqlProjectListingQuery
 from sobreplano.infrastructure.db.regulation_search import SqlRegulationCatalog
+from sobreplano.infrastructure.db.site_event_repository import SqlSiteEventRepository
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface.advisor_composition import build_ask_advisor
 
@@ -26,8 +30,8 @@ from sobreplano.interface.advisor_composition import build_ask_advisor
 def get_session(request: Request) -> Iterator[Session]:
     """Open one session per request from the app's sessionmaker. Never commits.
 
-    The routes that write on it (POST /advisor/chat, /consents and /events) commit themselves;
-    the stream opens its own session (get_advisor_opener).
+    The routes that write on it (POST /advisor/chat, /consents, /events and /me)
+    commit themselves; the stream opens its own session (get_advisor_opener).
     """
     session_factory: sessionmaker[Session] = request.app.state.session_factory
     with session_factory() as session:
@@ -67,6 +71,22 @@ def get_project_event_repository(session: SessionDep) -> ProjectEventRepository:
 
 
 ProjectEventRepositoryDep = Annotated[ProjectEventRepository, Depends(get_project_event_repository)]
+
+
+def get_site_event_repository(session: SessionDep) -> SiteEventRepository:
+    """Daily totals of the site on the request's session."""
+    return SqlSiteEventRepository(session)
+
+
+SiteEventRepositoryDep = Annotated[SiteEventRepository, Depends(get_site_event_repository)]
+
+
+def get_account_repository(session: SessionDep) -> AccountRepository:
+    """Accounts and their Supabase Auth users on the request's session."""
+    return SqlAccountRepository(session)
+
+
+AccountRepositoryDep = Annotated[AccountRepository, Depends(get_account_repository)]
 
 
 def get_ask_advisor(request: Request, session: SessionDep) -> Iterator[AskAdvisor]:

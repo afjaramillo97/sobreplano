@@ -33,6 +33,7 @@ class Bucket(StrEnum):
     ADVISOR = "advisor"
     CONSENT = "consent"
     EVENTS = "events"
+    ACCOUNT = "account"
 
 
 # Each advisor message costs money, a consent event can never be deleted, and the limit is all
@@ -55,6 +56,9 @@ def limits_from(settings: Settings) -> dict[Bucket, Limit]:
         ),
         Bucket.EVENTS: Limit(
             settings.rate_limit_events_per_minute, settings.rate_limit_events_per_day
+        ),
+        Bucket.ACCOUNT: Limit(
+            settings.rate_limit_account_per_minute, settings.rate_limit_account_per_day
         ),
     }
 
@@ -181,8 +185,14 @@ def limit_events(request: Request, limiter: RateLimiterDep) -> None:
     limiter.check(Bucket.EVENTS, request)
 
 
+def limit_account(request: Request, limiter: RateLimiterDep) -> None:
+    """Rate limit of the /me routes, per IP and counted before the token is checked."""
+    limiter.check(Bucket.ACCOUNT, request)
+
+
 ListRateLimitDep = Annotated[None, Depends(limit_list)]
 DetailRateLimitDep = Annotated[None, Depends(limit_detail)]
 AdvisorRateLimitDep = Annotated[Remaining | None, Depends(limit_advisor)]
 ConsentRateLimitDep = Annotated[None, Depends(limit_consent)]
 EventRateLimitDep = Annotated[None, Depends(limit_events)]
+AccountRateLimitDep = Annotated[None, Depends(limit_account)]

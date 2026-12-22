@@ -79,6 +79,10 @@ def prepare(url: str, catalog: Path = CATALOG_PATH) -> SeedReport:
             # Migration 0001 installs PostGIS WITH SCHEMA extensions; on Supabase that schema
             # only exists in the postgres database.
             connection.execute(text("CREATE SCHEMA IF NOT EXISTS extensions"))
+            # The same with Supabase Auth: migration 0016 points a foreign key at its users.
+            # The evals sign nobody in, so the key column is enough.
+            connection.execute(text("CREATE SCHEMA IF NOT EXISTS auth"))
+            connection.execute(text("CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY)"))
         _migrate(rendered)
         with Session(engine) as session, session.begin():
             return run_seed(session, seed)

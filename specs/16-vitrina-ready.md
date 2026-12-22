@@ -1,6 +1,6 @@
 # SPEC 16 — Vitrina lista: catálogo fiel a la constructora y clics medidos
 
-> **Estado:** aprobado
+> **Estado:** implementado (2026-12-22; los trece criterios verificados en producción, PR #88)
 > **Depende de:** SPEC 12, SPEC 13, SPEC 14, SPEC 15b
 > **Fecha:** 2026-12-21
 > **Objetivo:** Que lo que Sobreplano publica de cada proyecto coincida con lo que la constructora publica hoy (en venta, vendido, sin precio por tipología, retirado, VIS o no) y que se pueda **demostrar con datos cuántas personas llegan a cada proyecto y cuántas siguen hacia la constructora**, sin cookies ni datos personales. Con eso Andrés escribe a Capital y Londoño Gómez para pedir la autorización de la fase 2 de imágenes (programa Vitrina) con un reporte mensual en la mano.

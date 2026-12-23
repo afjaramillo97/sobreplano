@@ -5,3 +5,7 @@ minimumReleaseAge: 1440
 allowBuilds:
   esbuild: false
   workerd: false
+# svgo 4.1.0, the newest, still asks for css-select 6, whose domutils has two high
+# advisories (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr). Remove it when svgo takes css-select 7.
+overrides:
+  "svgo>css-select": ^7.0.0

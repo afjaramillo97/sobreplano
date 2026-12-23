@@ -155,6 +155,7 @@ Golden cases S10 to S13 cover it (`docs/evals.md`).
 | Output tokens per model call | 1,024 | `chat_models.py` |
 | Messages per conversation | 20 (`ADVISOR_MAX_TURNS`) | use case (`409`) |
 | Daily budget | 0.20 USD (`ADVISOR_DAILY_BUDGET_USD`), day in America/Bogota | use case (`503`, model not called) |
+| Of it, without an account | 0.12 USD spent in all, with accounts on; the rest is for accounts | use case (`503`, `advisor budget without an account exhausted for today`) |
 
 Every model call is logged in `llm_usage` (model, tokens, cost) with its `thread_id`, also when the
 turn ends in too many tool rounds. Calls of a model without a price in
@@ -185,8 +186,10 @@ the tools, so the evals and production go through the same path; what fired come
 - **Detail limit.** `get_project` and `compare_projects` serve at most 6 projects per message
   (`MAX_DETAILS_PER_MESSAGE`); past that they return an error without querying. Event:
   `detail_limit`. Tools are built per message, so the count starts at zero each time.
-- **Per-IP limits** on `POST /advisor/chat`: 5 a minute and 30 a day, `503` if the counters
-  are down. See `docs/security.md`.
+- **Limits per client**: 5 a minute and 30 a day per IP, `503` if the counters are down. With
+  accounts on (`ACCOUNTS_ENABLED`, SPEC 17a), 10 a day per IP without an account and 30 per account,
+  counted by the HMAC of its id. Only an answered question counts for the day: one that ends in a
+  404, 409, 503 or `error` is given back (not the minute's). See `docs/security.md`.
 - **Sensitive mentions (SPEC 15b).** A sentence where the person tells sensitive data about
   themselves or their household (a first-person or family marker followed by a term of Ley
   1581, art. 5, or victim status: `redact_sensitive_mentions`) reaches the model, which answers

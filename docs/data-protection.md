@@ -8,13 +8,18 @@ policy in item 6, in [terms-of-use.md](terms-of-use.md).
 
 - **Controller (Responsable):** Andrés Felipe Jaramillo Rueda, an individual, Itagüí (Antioquia).
   Contact for data requests: `datos@viviendasobreplano.com`, never the personal mailbox.
-- **Policy:** `legal/policy/v2.es.md` (governs) and `v2.en.md`, published at `/privacidad/` and
-  `/privacidad/v2/`, in force since 2026-12-22 (SPEC 16: it adds the counts of views and clicks,
-  changes no purpose and asks for no permission again). v1, of 2026-12-20, stays at `/privacidad/v1/`.
+- **Policy:** `legal/policy/v3.es.md` (governs) and `v3.en.md`, published at `/privacidad/` and
+  `/privacidad/v3/`, in force since 2026-12-23 (SPEC 17a: it adds the account and changes no earlier
+  purpose, so the subsidy profile's permission is not asked again). v1, of 2026-12-20, and v2, of
+  2026-12-22 (SPEC 16, the counts of views and clicks), stay at `/privacidad/v1/` and `/privacidad/v2/`.
+  The site shows the version whose date has come and announces the next one in the footer for the 3
+  days before (section 12). v3 had no such notice: there were no accounts, and the site had not been
+  advertised yet (owner's decision).
   Reviewed by the owner, not by a lawyer: the lawyer's changes come out as the next version and ask for the permission again (see "Questions for the lawyer"
   in `specs/15b-subsidy-profile-and-privacy.md`).
 - **Notices:** `legal/notices/advisor_profile/v1.*.md` (the permission, hashed into every consent
-  event) and `legal/notices/advisor_chat/v1.*.md` (the line under the advisor's message box).
+  event), `legal/notices/account/v1.*.md` (the last screen of the sign-up, hashed too) and
+  `legal/notices/advisor_chat/v1.*.md` (the line under the advisor's message box).
 
 ## Processors (encargados)
 
@@ -22,12 +27,13 @@ policy in item 6, in [terms-of-use.md](terms-of-use.md).
 | --- | --- | --- | --- |
 | OpenAI | The advisor's messages and, with the permission, the subsidy profile | United States | API data is not used for training; abuse-monitoring logs up to 30 days; zero data retention only on approval ([Your data](https://developers.openai.com/api/docs/guides/your-data)). The DPA is part of the Services Agreement ([DPA](https://openai.com/policies/data-processing-addendum/)) |
 | Langfuse | Traces of the advisor's turns (quality and cost), masked | United States (`us.cloud.langfuse.com`) | Hobby plan: 30 days of access, **no automatic deletion**; the trace deletion API is available ([retention](https://langfuse.com/faq/all/data-access-vs-data-retention), [deletion](https://langfuse.com/docs/data-deletion)) |
-| Supabase | Conversations (7 days), consent events, rate-limit keys | United States (`us-east-1`) | |
-| Amazon Web Services | API and scraper Lambdas, CloudWatch logs, SES for replies | United States (`us-east-1`) | |
+| Supabase | Conversations (7 days), consent events, rate-limit keys; accounts: email, name, what Google gives, sessions, and its platform logs with emails and IPs | United States (`us-east-1`) | Platform logs: 24 hours on the Free plan ([pricing](https://supabase.com/pricing)) |
+| Amazon Web Services | API and scraper Lambdas, CloudWatch logs, SES for replies and for the sign-in codes | United States (`us-east-1`) | |
 | Cloudflare | The site, the Worker in front of the API, Turnstile, Email Routing | Global network, United States company | [Cloudflare cookies](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/) |
 
 Third parties the visitor's browser reaches directly, outside our processing: OpenFreeMap (map
-tiles), the developers' sites (images) and YouTube (only after a click). The policy says so.
+tiles), the developers' sites (images), YouTube (only after a click) and Google (only when the sign-in
+window opens; whoever uses its button signs in there). The policy says so.
 
 **International transfers.** The United States is on the SIC's list of countries with an adequate
 level of protection (Circular Externa 005 de 2017, Title V of the Circular Única). In 2026 the SIC
@@ -129,14 +135,24 @@ power to sanction (CPACA, art. 52).
 | HMAC fragment in `rate_limited` lines | CloudWatch | 14 days | Log group retention (`infra/`) |
 | Requests to the model | OpenAI | Up to 30 days | OpenAI's terms |
 | Tokens and cost per conversation (`llm_usage`) | Supabase | No limit; after the conversation is deleted only its UUID is left | |
+| Account: email, name, what Google gives (full name, photo link) | Supabase (`auth.users`, `accounts`) | While the account exists | `DELETE /me` |
+| Registration never finished | Supabase (`auth.users`) | 24 hours, until the next night | `unfinished_accounts_deleted`, every night at 3:00 |
+| Session | Browser (`sobreplano.sesion.v1`, `sobreplano.cuenta.v1`) and Supabase | Until signing out or deleting the account | "Cerrar sesión" |
+| Sign-in logs (email, IP) | Supabase's platform | 24 hours | Supabase's plan; the copy in the database is off (docs/deploy.md) |
+| Totals of invitations and accounts | Supabase (`site_events_daily`) | No limit: not personal data | |
 | Totals of views and clicks | Supabase (`project_events_daily`), reports in S3 | No limit: not personal data | |
 | Request and reply emails | Controller's mailbox | While the request is handled and 3 years after | By hand |
 
 ## Rights: queries and claims
 
 Channels: "Mi perfil" in the advisor (see, change, delete, download, withdraw: immediate) and
-`datos@viviendasobreplano.com`. The person is anonymous to Sobreplano: a request about a consent
-record needs the identifier "Mi perfil" shows (the browser's `subject_ref`). The profile itself is
+`datos@viviendasobreplano.com`. Whoever has an account does it alone in `/cuenta/`: see and correct the
+name, download everything, withdraw the permission or delete the account, which are the same act and
+immediate. A request by email about an account must come from the account's own address; if it does not,
+ask for it from there, and never confirm to another address that an account exists. After deleting, the
+record is found only with the id the last screen showed.
+
+Without an account the person is anonymous to Sobreplano: a request about a consent record needs the identifier "Mi perfil" shows (the browser's `subject_ref`). The profile itself is
 never on our servers, so there is no copy to hand over or delete.
 
 | Kind | Examples | Deadline (Ley 1581, arts. 14 and 15) |
@@ -194,8 +210,9 @@ no design gets no text.
 | Purpose | Code | Spec | Status |
 | --- | --- | --- | --- |
 | The advisor uses the household's income bracket and caja | `advisor_profile` v1 | 15b | Active |
-| Account (the service) and keeping the profile on the server | — | 17 | Future. The browser's permission is reconfirmed when the account is created |
-| Contact a developer named on the button | — | 20 | Future. Sending the form is the unequivocal conduct |
+| Create and keep the account | `account` v1 | 17a | Active once accounts are turned on |
+| Keep the subsidy profile, saved projects and alerts in the account | — | 17b | Future. Each with its own permission |
+| Contact a developer named on the button | — | 20 | Future. Sending the form is the unequivocal conduct. The `account` permission does not cover it: its notice says the data is not shared (`docs/backlog.md`) |
 | Share the profile with other developers, banks or insurers | — | 20+ | Future. Optional, per category, with a published, versioned list of names |
 | Offers sent by Sobreplano without handing over the data | — | 20+ | Future. Ley 2300 de 2023: channel and time slot chosen by the person |
 | Lead outcome reported by the developer | — | 20+ | Future. Foreseen in the lead's permission and in the agreement |

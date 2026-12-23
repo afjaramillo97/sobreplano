@@ -42,7 +42,7 @@ All AWS resources live in the `sobreplano-prod` account, region `us-east-1`. Sig
 | GitHub secret | `KIT_REPO_TOKEN` | Read-only token for the private kit repository (SPEC 11a); see [The site's private kit](#the-sites-private-kit-spec-11a) |
 | `.env` (local) | `TF_STATE_BUCKET`, `TF_VAR_alert_email` | Terraform's backend bucket and the alert email, kept out of the public repo |
 | GitHub secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `deploy-web.yml` (SPEC 12); see [Secrets and settings](#secrets-and-settings) |
-| GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY` | `deploy-web.yml`; public values |
+| GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY`; for the accounts (SPEC 17a) `PUBLIC_ACCOUNTS_ENABLED`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_GOOGLE_CLIENT_ID`, `PUBLIC_AUTH_TURNSTILE_SITE_KEY` | `deploy-web.yml`; public values |
 
 Upload or rotate the SSM parameters with `scripts/sync-ssm-secrets.sh` (`--dry-run` to preview). Terraform only knows the parameter names, so the values never enter its state. The Lambda reads them once per container, so a rotated value takes effect at the next cold start. To force one, run `deploy-scraper.yml` by hand (`workflow_dispatch`): a new deploy starts fresh containers. Do not edit the function's settings in the console or the CLI; Terraform would show the change as drift.
 
@@ -514,10 +514,20 @@ Everything is merged switched off. Each step that applies or sends to AWS needs 
    | Data API | Off: nothing uses it |
 
 7. **Migrate the cloud** to the head revision before merging, outside 5:45–6:45 Bogotá.
-8. **Repeat the checks marked (G)** in `docs/accounts.md` with the real Google client.
-9. **Turn on** once codes reach real Gmail and Outlook mailboxes: `TF_VAR_accounts_enabled=true` and
-   `apply`, then the repository variable `PUBLIC_ACCOUNTS_ENABLED=true` and `deploy-web.yml`. To
-   turn off, the same two in the opposite order; no code is reverted.
+8. **The site's variables**, in GitHub → Settings → Secrets and variables → Actions → Variables. All
+   are public, and none has an effect until step 10:
+
+   | Variable | Value |
+   | --- | --- |
+   | `PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co`, the same as `TF_VAR_supabase_url` |
+   | `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Settings → API Keys → the publishable key. Never the secret one |
+   | `PUBLIC_GOOGLE_CLIENT_ID` | The client id of step 4. Without it there is only the code by email |
+   | `PUBLIC_AUTH_TURNSTILE_SITE_KEY` | The site key of step 5 |
+
+9. **Repeat the checks marked (G)** in `docs/accounts.md` with the real Google client.
+10. **Turn on** once codes reach real Gmail and Outlook mailboxes: `TF_VAR_accounts_enabled=true` and
+    `apply`, then the repository variable `PUBLIC_ACCOUNTS_ENABLED=true` and `deploy-web.yml`. To
+    turn off, the same two in the opposite order; no code is reverted.
 
 **When `sobreplano-ses-sends` fires:** SES sent 100 emails or more in an hour, which is also where
 Supabase stops, so people may be left without a code. Look at the Auth logs in Supabase. Many

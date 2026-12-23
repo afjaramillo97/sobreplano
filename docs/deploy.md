@@ -480,6 +480,50 @@ emails. Each step that applies or sends to AWS needs the owner's OK.
 7. **Check.** Send from `datos@` to an outside mailbox and open the original: `dkim=pass` with
    `header.d=viviendasobreplano.com` and `dmarc=pass`.
 
+### Accounts (SPEC 17a, by hand, once)
+
+Everything is merged switched off. Each step that applies or sends to AWS needs the owner's OK.
+
+1. **SES out of the sandbox** (step 6 of the section above): the use to declare is sign-in codes
+   and, later, alerts the person asks for; bounces and complaints go to the account's suppression
+   list. Until AWS answers, codes only reach verified addresses.
+2. **Terraform.** `TF_VAR_supabase_url` in `.env`, then `plan` and `apply`: the IAM user
+   `sobreplano-ses-smtp-accounts` (sends only as `cuenta@`), the alarm `sobreplano-ses-sends` and
+   the API's `SUPABASE_URL` and `ACCOUNTS_ENABLED=false`.
+3. **SMTP credentials:** as in step 4 above, with `--user-name sobreplano-ses-smtp-accounts`. They
+   go only into Supabase.
+4. **Google Cloud:** a project; the consent screen in production with the name, the logo,
+   `/privacidad/` and `/terminos/`; only the scopes `openid`, `email` and `profile`; and a web OAuth
+   client with the origin `https://viviendasobreplano.com` and no redirect URI.
+5. **Cloudflare:** a second Turnstile widget for the domain, only for the sign-in: its secret is
+   kept in Supabase, and the advisor's must not be.
+6. **Supabase**, in the dashboard, **before the first sign-up**:
+
+   | Setting | Value |
+   | --- | --- |
+   | JWT signing keys | ES256 as the current key |
+   | Audit logs: write to the database | **Off**. Turning it off later does not delete earlier rows |
+   | Email: confirm email | **On**. Off, whoever registers another person's email gets a session |
+   | Email: code | 6 digits, 600 seconds, one every 60 seconds |
+   | Google | On, with the client id of step 4; the nonce check stays on |
+   | Manual linking, anonymous sign-ins | Off |
+   | SMTP | `email-smtp.us-east-1.amazonaws.com`, port 587, from `cuenta@viviendasobreplano.com` |
+   | Rate limit | 100 emails an hour |
+   | Templates | `supabase/templates/code.html` in *Magic link* and *Confirm sign up*, with the subject of `supabase/config.toml`; `unused.html` in all the others |
+   | Captcha | Turnstile, with the secret of step 5 |
+   | Data API | Off: nothing uses it |
+
+7. **Migrate the cloud** to the head revision before merging, outside 5:45–6:45 Bogotá.
+8. **Repeat the checks marked (G)** in `docs/accounts.md` with the real Google client.
+9. **Turn on** once codes reach real Gmail and Outlook mailboxes: `TF_VAR_accounts_enabled=true` and
+   `apply`, then the repository variable `PUBLIC_ACCOUNTS_ENABLED=true` and `deploy-web.yml`. To
+   turn off, the same two in the opposite order; no code is reverted.
+
+**When `sobreplano-ses-sends` fires:** SES sent 100 emails or more in an hour, which is also where
+Supabase stops, so people may be left without a code. Look at the Auth logs in Supabase. Many
+addresses from few IPs is an attack: Turnstile should be stopping it, so check that it is still on.
+Many people is a good day: raise the limit in Supabase and `ses_sends_alarm_threshold` together.
+
 ### First rollout (2026-12-01)
 
 Order, because each step needs the one before. The site's daily build reads `https://viviendasobreplano.com/api`, which only exists once the Worker is up, so the first Worker deploy is done from a laptop.

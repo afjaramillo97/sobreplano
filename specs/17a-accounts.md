@@ -153,6 +153,7 @@ Tres límites que ya puso el sitio y que aquí también rigen:
 
 - Mientras llega el botón de Google se ve un bloque lavanda quieto de su tamaño (`ui/skeleton.tsx`): el hueco vacío parecía un error. El código de Google se sigue pidiendo solo al abrir la ventana.
 - "Cómo ingresas" nombra siempre el código: a una cuenta creada con Google, Supabase no le anota esa forma, pero también sirve.
+- En Safari, Google pone sobre el iframe una capa que recibe el toque, y la regla que esconde el dibujo provisional la escondía también: en iPhone el botón no hacía nada. Ahora solo se esconde lo que no va después de un iframe.
 - Quien borra su cuenta y crea otra sin recargar `/cuenta/` ve la nueva, no "Borramos tu cuenta".
 
 ### Dónde se invita

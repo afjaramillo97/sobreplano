@@ -134,6 +134,11 @@ In production, 2026-12-23: the finished button, the popup and the sign-in work. 
 for only when the window opens, so the button takes a moment; a still block holds its place until the
 iframe loads.
 
+**Safari is different.** There Google lays a transparent `div[role=button]` over the iframe, and that
+layer takes the tap. Our rule for the placeholder hid it too, so on an iPhone the button showed and did
+nothing (found that day on a real one). The rule now skips what follows an iframe. Playwright runs only
+Chromium: after touching this button, try it in WebKit too.
+
 ### 7. What stays after deleting
 
 `DELETE FROM auth.users` takes `identities`, `sessions`, `refresh_tokens` and `one_time_tokens` with

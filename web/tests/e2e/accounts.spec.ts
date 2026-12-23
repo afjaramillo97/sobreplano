@@ -246,6 +246,27 @@ test.describe("the sign-in window", () => {
     expect(google.button).toMatchObject({ type: "standard", theme: "outline", size: "large", text: "continue_with", locale: "es" });
   });
 
+  test("leaves Google's layer over the iframe tappable, as Safari needs, and hides its stand-in", async ({ page }) => {
+    await simulate(page);
+    await page.route("https://accounts.google.com/gsi/client", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `window.google = { accounts: { id: { initialize() {}, renderButton(container) {
+          container.innerHTML = '<div role="button">Provisional</div>'
+            + '<div id="gsi-wrapper"><iframe srcdoc="Google"></iframe><div role="button" tabindex="0">Capa</div></div>';
+          container.querySelector("iframe ~ div").addEventListener("click", () => { window.__tapped = true; });
+        } } } };`,
+      }),
+    );
+    await page.goto(PAGES.terms);
+    await signInButton(page).click();
+    const google = page.getByTestId("google");
+    await expect(google.getByText("Capa")).toHaveCSS("visibility", "visible");
+    await expect(google.getByText("Provisional")).toHaveCSS("visibility", "hidden");
+    await google.getByText("Capa").dispatchEvent("click");
+    expect(await page.evaluate(() => (window as unknown as { __tapped?: boolean }).__tapped)).toBe(true);
+  });
+
   test("shows a block until Google's iframe arrives", async ({ page }) => {
     await simulate(page);
     await page.route("https://accounts.google.com/gsi/client", (route) =>

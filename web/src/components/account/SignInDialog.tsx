@@ -354,7 +354,10 @@ function Lead({ children }: { children: ReactNode }) {
 /** Google draws its button in an iframe. Until it arrives it shows a stand-in whose inline styles
     the CSP blocks, a logo as wide as the window: hidden, in a box of the button's own height
     (docs/accounts.md, 6), with our own block behind so the gap does not look empty. All of it goes
-    away if Google does not load. */
+    away if Google does not load.
+
+    In Safari, Google puts over the iframe a second div[role=button] that takes the tap and opens its
+    window. Hidden, the button is there and does nothing: hence only what does not follow an iframe. */
 function GoogleButton({
   clientId,
   onCredential,
@@ -379,7 +382,7 @@ function GoogleButton({
   return (
     <div className="relative mt-4">
       {state === "loading" && <Skeleton data-testid="google-loading" aria-hidden className="absolute inset-x-0 top-0 h-10" />}
-      <div ref={box} data-testid="google" className="relative flex h-11 justify-center overflow-hidden [&_div[role=button]]:invisible" />
+      <div ref={box} data-testid="google" className="relative flex h-11 justify-center overflow-hidden [&_div[role=button]:not(iframe~*)]:invisible" />
     </div>
   );
 }

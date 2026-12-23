@@ -31,6 +31,7 @@ class RecordingChatModel(BaseChatModel):
     """Answers "ok" and records the messages it was sent."""
 
     seen: list[list[BaseMessage]] = Field(default_factory=list[list[BaseMessage]])
+    error: Exception | None = None
 
     @property
     def _llm_type(self) -> str:
@@ -44,6 +45,8 @@ class RecordingChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         self.seen.append(list(messages))
+        if self.error is not None:
+            raise self.error
         return ChatResult(generations=[ChatGeneration(message=AIMessage(content="ok"))])
 
     def bind_tools(self, tools: Any, **kwargs: Any) -> "RecordingChatModel":  # type: ignore[override]
@@ -141,3 +144,15 @@ def test_a_sensitive_sentence_is_in_no_checkpoint_in_postgres(
 
     ask_once(model, thread_id, "¿Y en Bello?")
     assert "[dato sensible] ¿Qué subsidio hay?" in [m.text for m in model.seen[-1]]
+
+
+def test_a_failed_turn_leaves_no_sensitive_sentence_in_postgres(
+    engine: Engine, thread_id: UUID
+) -> None:
+    # Found on 2026-12-23: the sentence was only replaced when the turn ended well.
+    model = RecordingChatModel(error=RuntimeError("provider down"))
+    with pytest.raises(RuntimeError):
+        ask_once(model, thread_id, "Soy víctima del conflicto. ¿Qué subsidio hay?")
+    stored = stored_text(engine, thread_id)
+    assert "dato sensible" in stored
+    assert "ctima del conflicto" not in stored

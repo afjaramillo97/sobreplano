@@ -212,8 +212,11 @@ consent_missing`. The answer always says `used`, `not_sent` or `consent_missing`
   profile message and the codes (`tracing.py`).
 - **Only the cleaned thread is stored.** The checkpointer keeps a checkpoint and pending writes
   per step, so a message replaced in the last one would stay whole in the earlier ones for 7
-  days. When a turn replaces anything (a scrubbed tool call, a sensitive question, a rewritten
-  or redacted answer), `_rewrite_thread` deletes the thread and writes it again once, cleaned.
+  days. When a turn replaces anything (a scrubbed tool call, a rewritten or redacted answer),
+  `_rewrite_thread` deletes the thread and writes it again once, cleaned, also when the turn
+  fails. A sensitive sentence is never written: the thread gets the redacted question from its
+  first checkpoint, and `with_question` gives the model the original (2026-12-23; until then a
+  failed turn kept both).
   Found in the production review of 2026-12-20; it also closes the same gap of SPEC 10's
   rewritten answers.
 - Prompt rules: **17** do not ask for sensitive data and, if written, answer with the general

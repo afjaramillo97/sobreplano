@@ -20,7 +20,9 @@ const mapOrigin = "https://tiles.openfreemap.org";
 // Off (the default), the policies stay as they were.
 const accounts = process.env.PUBLIC_ACCOUNTS_ENABLED === "true";
 const supabaseUrl = process.env.PUBLIC_SUPABASE_URL;
-if (accounts && !supabaseUrl) throw new Error("PUBLIC_ACCOUNTS_ENABLED needs PUBLIC_SUPABASE_URL");
+if (accounts && !(supabaseUrl && process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {
+  throw new Error("PUBLIC_ACCOUNTS_ENABLED needs PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_PUBLISHABLE_KEY");
+}
 const google = "https://accounts.google.com/gsi/";
 const turnstile = "https://challenges.cloudflare.com";
 const accountConnect = accounts && supabaseUrl ? ` ${google} ${new URL(supabaseUrl).origin}` : "";
@@ -30,7 +32,7 @@ export default defineConfig({
   site,
   output: "static",
   trailingSlash: "always",
-  integrations: [react(), sitemap({ filter: (page) => !page.includes("/404") })],
+  integrations: [react(), sitemap({ filter: (page) => !page.includes("/404") && !page.includes("/cuenta/") })],
   vite: {
     plugins: [tailwindcss()],
     // resvg is a native binary that only the og:image endpoint uses, at build time. Pre-bundling

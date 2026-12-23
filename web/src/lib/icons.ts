@@ -16,6 +16,7 @@ const KIT = import.meta.glob<string>(
     "/kit/icons/{close-outline,chevron-down-outline,add-outline,check-outline,unordered-list-outline}.svg",
     "/kit/icons/{location-marker-outline,sort-outline,send-bold}.svg",
     "/kit/icons/{image-outline,tour-virtual-outline,video-virtual-outline}.svg",
+    "/kit/icons/{user-outline,logout-outline}.svg",
   ],
   { query: "?raw", import: "default", eager: true },
 );
@@ -52,6 +53,8 @@ export const ICON_NAMES = [
   "image-outline",
   "tour-virtual-outline",
   "video-virtual-outline",
+  "user-outline",
+  "logout-outline",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

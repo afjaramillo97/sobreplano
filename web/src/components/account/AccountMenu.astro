@@ -1,0 +1,95 @@
+---
+// The header's account control (SPEC 17a), only with accounts on. Both states are in the HTML:
+// "Ingresar", or the kit's user control (Settings, Dashboard Renter): the circle with the
+// initial, the name and an arrow; on a phone, the circle and the arrow. data-cuenta on <html>
+// says which one shows. Nothing of Supabase, Google or Turnstile loads until the window opens.
+import Icon from "@/components/Icon";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const itemClass =
+  "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-sm px-3 text-left text-body font-medium text-text-secondary outline-hidden transition-colors duration-(--duration-fast) hover:bg-bg-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring";
+---
+
+<button
+  type="button"
+  data-sign-in
+  class={cn(
+    buttonVariants({ variant: "outline" }),
+    // One selector for the three conditions: md: would win over a separate "hidden".
+    "hidden [html[data-js]:not([data-cuenta])_&]:md:inline-flex",
+  )}
+>
+  Ingresar
+</button>
+<details class="relative hidden in-data-cuenta:block" data-account-menu>
+  <summary
+    class="flex h-(--size-control-md) cursor-pointer list-none items-center gap-2 rounded-md border-(length:--border-width-default) border-border-input bg-bg-surface pr-3 pl-2 text-body font-medium text-text-primary outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+  >
+    <span class="sr-only">Menú de tu cuenta</span>
+    <span
+      aria-hidden="true"
+      data-account-initial
+      class="flex size-8 shrink-0 items-center justify-center rounded-full bg-action font-bold text-text-on-action"
+    ></span>
+    <span data-account-name class="max-w-40 truncate max-md:sr-only"></span>
+    <Icon name="chevron-down-outline" size={20} className="text-primary max-[359px]:hidden" />
+  </summary>
+  <div
+    class="absolute top-full right-0 mt-3 flex w-56 flex-col gap-1 rounded-md border-(length:--border-width-default) border-border-input bg-bg-surface p-2 shadow-float"
+  >
+    <a href="/cuenta/" class={itemClass}>
+      <Icon name="user-outline" size={20} />
+      Mi cuenta
+    </a>
+    <button type="button" data-sign-out class={itemClass}>
+      <Icon name="logout-outline" size={20} />
+      Cerrar sesión
+    </button>
+  </div>
+</details>
+
+<script>
+  import { openSignIn } from "@/lib/account/open";
+  import { forgetAccount, initialOf, onAccountChange, savedAccount } from "@/lib/account/session";
+
+  const menu = document.querySelector<HTMLDetailsElement>("[data-account-menu]");
+  const name = menu?.querySelector<HTMLElement>("[data-account-name]");
+  const initial = menu?.querySelector<HTMLElement>("[data-account-initial]");
+
+  function show() {
+    const account = savedAccount();
+    document.documentElement.toggleAttribute("data-cuenta", account !== null);
+    if (name) name.textContent = account?.displayName ?? "";
+    if (initial) initial.textContent = account ? initialOf(account.displayName) : "";
+    if (!account && menu) menu.open = false;
+  }
+  show();
+  onAccountChange(show);
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-sign-in]")) {
+    button.addEventListener("click", async () => {
+      button.closest("details")?.removeAttribute("open");
+      const account = await openSignIn({ reason: "header" });
+      // The button is gone once signed in: the focus goes to what took its place.
+      if (account) menu?.querySelector("summary")?.focus();
+    });
+  }
+  menu?.querySelector("[data-sign-out]")?.addEventListener("click", async () => {
+    try {
+      const { signOut } = await import("@/lib/account/auth");
+      await signOut();
+    } catch {
+      forgetAccount(); // without the library or the network, this browser still signs out
+    }
+  });
+  // <details> closes by itself neither on Escape nor on a click elsewhere.
+  document.addEventListener("click", (event) => {
+    if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
+  });
+  menu?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !menu.open) return;
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+  });
+</script>

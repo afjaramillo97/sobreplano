@@ -12,6 +12,12 @@ interface ImportMetaEnv {
   readonly PUBLIC_ACCOUNTS_ENABLED?: string;
   /** The Supabase project the sign-in talks to; required with accounts on. */
   readonly PUBLIC_SUPABASE_URL?: string;
+  /** Its publishable key; required with accounts on. */
+  readonly PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string;
+  /** Google's OAuth web client; without it only the code by email shows. */
+  readonly PUBLIC_GOOGLE_CLIENT_ID?: string;
+  /** Turnstile site key of the sign-in, whose secret Supabase keeps. Not the advisor's. */
+  readonly PUBLIC_AUTH_TURNSTILE_SITE_KEY?: string;
   /** "live" makes the build read the bank rate from datos.gov.co (SPEC 11d). */
   readonly REFERENCE_RATE?: string;
 }

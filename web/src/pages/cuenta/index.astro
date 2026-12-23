@@ -1,0 +1,23 @@
+---
+// "Mi cuenta" (SPEC 17a): an island that reads GET /me in the browser. Out of the search
+// engines and of the sitemap; with accounts off the page says so and loads nothing.
+import AccountPage from "@/components/account/AccountPage";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { ACCOUNTS_ENABLED } from "@/lib/account/config";
+---
+
+<BaseLayout title="Mi cuenta" description="Tu cuenta en Sobreplano: tu nombre, tus permisos y tus datos." noindex>
+  {/* Down to the footer, whose margin would leave a white band. */}
+  <div class="-mb-20 bg-bg-subtle pb-20">
+    {
+      ACCOUNTS_ENABLED ? (
+        <AccountPage client:load />
+      ) : (
+        <div class="page flex flex-col gap-3 py-16">
+          <h1 class="text-h2 text-text-primary">Mi cuenta</h1>
+          <p class="text-body text-text-secondary">Las cuentas de Sobreplano todavía no están disponibles.</p>
+        </div>
+      )
+    }
+  </div>
+</BaseLayout>

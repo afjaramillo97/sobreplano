@@ -20,6 +20,11 @@ const profileNotices = import.meta.glob<string>("../../../legal/notices/advisor_
   import: "default",
   eager: true,
 });
+const accountNotices = import.meta.glob<string>("../../../legal/notices/account/v*.es.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 const chatNotices = import.meta.glob<string>("../../../legal/notices/advisor_chat/v*.es.md", {
   query: "?raw",
   import: "default",
@@ -59,17 +64,22 @@ export function policyHtml(policy: Policy): string {
   return html(policy.body);
 }
 
+/** A notice with two checkboxes, its hash and its text as HTML. */
+async function noticeOf(files: Record<string, string>) {
+  const { version, text } = latest(files);
+  const parsed = parseNotice(text);
+  return { version, hash: await noticeHash(text), html: html(parsed.body), checkboxes: parsed.checkboxes };
+}
+
+/** The account's notice (SPEC 17a), with the policy in force; /cuenta/aviso.json serves it. */
+export async function loadAccountNotice() {
+  return { ...(await noticeOf(accountNotices)), policyVersion: currentPolicy().version };
+}
+
 /** What the advisor's island needs: the profile notice with its hash, and the chat's line. */
 export async function loadAdvisorTexts() {
-  const profile = latest(profileNotices);
-  const parsed = parseNotice(profile.text);
   return {
-    notice: {
-      version: profile.version,
-      hash: await noticeHash(profile.text),
-      html: html(parsed.body),
-      checkboxes: parsed.checkboxes,
-    },
+    notice: await noticeOf(profileNotices),
     policyVersion: currentPolicy().version,
     chatNoticeHtml: html(latest(chatNotices).text.trim(), true),
   };

@@ -14,7 +14,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { errorView, remainingLabel } from "@/lib/advisor/labels";
+import { ACCOUNTS_ENABLED } from "@/lib/account/config";
+import { INVITATIONS } from "@/lib/account/labels";
+import { openSignIn } from "@/lib/account/open";
+import { accessToken, onAccountChange, savedAccount } from "@/lib/account/session";
+import { errorView, invitationFor, remainingLabel, type Viewer } from "@/lib/advisor/labels";
 import { linkPolicy } from "@/lib/advisor/links";
 import {
   type AdvisorStore,
@@ -38,6 +42,7 @@ import { suggestionsFor } from "@/lib/advisor/suggestions";
 import { TurnstileTokens } from "@/lib/advisor/turnstile";
 import { conversationProjects, knownProjects, unansweredQuestion } from "@/lib/advisor/view";
 import { fetchMinimumWage, postConsent } from "@/lib/advisor/consents";
+import { countPrompt, type PromptReason } from "@/lib/events";
 import { localStorageOrNull } from "@/lib/browser-storage";
 import { readFinances } from "@/lib/finances-store";
 import {
@@ -61,6 +66,7 @@ import {
   writeProfile,
 } from "@/lib/profile-store";
 import type { SearchItem } from "@/lib/search";
+import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Composer } from "./Composer";
 import { ConversationList } from "./ConversationList";
@@ -93,6 +99,17 @@ type ProfileSheet = "consent" | "profile" | null;
 type Pending = { question: string; steps: StepView[] };
 type Failure = { error: AdvisorError; question: string; at: Date };
 
+/** The errors that signing in, or signing out, may solve. */
+const QUOTA_ERRORS: ReadonlySet<AdvisorError["kind"]> = new Set([
+  "rate-day",
+  "budget",
+  "reserved-budget",
+  "signed-out",
+]);
+
+/** The session of a finished account; anyone else asks without one (SPEC 17a). */
+const session = (renew: boolean) => (savedAccount() ? accessToken(renew) : null);
+
 /** The API the browser talks to; the page says so when it is missing instead of failing. */
 const API_URL = import.meta.env.PUBLIC_API_URL as string | undefined;
 /** Without it (local development against the API) messages go without a Turnstile token. */
@@ -110,7 +127,7 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
     return () => tokens.token();
   }, []);
   const client = useMemo(
-    () => (API_URL ? new AdvisorClient(API_URL, undefined, tokenSource) : null),
+    () => (API_URL ? new AdvisorClient(API_URL, undefined, tokenSource, ACCOUNTS_ENABLED ? session : null) : null),
     [tokenSource],
   );
   const noticeVersion = texts.notice.version;
@@ -127,6 +144,7 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<Viewer>(ACCOUNTS_ENABLED ? "anonymous" : "accounts-off");
   const [draft, setDraft] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -185,6 +203,22 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
     setReady(true);
     inputRef.current?.focus();
   }, [catalog]);
+
+  // Another account, or none: what was left today and the limits reached belonged to the other.
+  useEffect(() => {
+    if (!ACCOUNTS_ENABLED) return;
+    let id: string | null = savedAccount()?.id ?? null;
+    setViewer(id ? "account" : "anonymous");
+    return onAccountChange(() => {
+      const now = savedAccount()?.id ?? null;
+      if (now === id) return;
+      id = now;
+      setViewer(now ? "account" : "anonymous");
+      setRemaining(null);
+      // The question stays in the box: the person sends it.
+      setFailure((failed) => (now && failed && QUOTA_ERRORS.has(failed.error.kind) ? null : failed));
+    });
+  }, []);
 
   // The footer's "Mi perfil" on this same page changes only the hash.
   useEffect(() => {
@@ -404,7 +438,7 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
         return;
       }
       setFailure(failed);
-      if (error.kind === "rate-minute" || error.kind === "rate-day" || error.kind === "budget") {
+      if (error.kind === "rate-minute" || QUOTA_ERRORS.has(error.kind)) {
         setDraft(question); // nothing was asked: the question waits in the box
       }
       inputRef.current?.focus();
@@ -447,7 +481,15 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
     void send(question, trimmed.closed ? null : trimmed, trimmed.projectSlug);
   };
 
-  const view = failure ? errorView(failure.error, failure.at, secondsLeft) : null;
+  const invitation = busy ? null : invitationFor(viewer, failure?.error ?? null, remaining);
+  const view = failure && !invitation ? errorView(failure.error, failure.at, secondsLeft, viewer) : null;
+  useEffect(() => {
+    if (invitation) countPrompt(invitation);
+  }, [invitation]);
+  const signIn = async (reason: PromptReason) => {
+    // The button that opened the window goes away once signed in, so the focus goes to the box.
+    if (await openSignIn({ reason })) inputRef.current?.focus();
+  };
   const unanswered = !busy && !failure ? unansweredQuestion(active) : null;
   const suggestions = suggestionsFor(project);
   const empty = messages.length === 0 && !pending;
@@ -536,7 +578,12 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
           </div>
         </div>
 
-        <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-1 py-2">
+        <div
+          ref={scrollRef}
+          // A conversation of plain text has nothing to focus: without this a keyboard cannot scroll it.
+          tabIndex={empty ? undefined : 0}
+          className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto rounded-md px-1 py-2 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
           {empty ? (
             <Suggestions
               projectName={project?.name ?? null}
@@ -568,6 +615,25 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
         </div>
 
         <div className="flex shrink-0 flex-col gap-3">
+          {invitation && (
+            <div
+              role={failure ? "alert" : "status"}
+              className="flex flex-col items-start gap-3 rounded-md border-(length:--border-width-default) border-border-input bg-bg-surface p-4"
+            >
+              <div className="flex flex-col gap-1">
+                <p className="text-body-sm font-bold text-text-primary">{INVITATIONS[invitation].title}</p>
+                <p className="text-body-sm text-text-secondary">{INVITATIONS[invitation].text}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" onClick={() => void signIn(invitation)}>
+                  Crear cuenta o ingresar
+                </Button>
+                <a href="/proyectos/" className={cn(buttonVariants({ size: "sm", variant: "soft" }))}>
+                  Seguir con la búsqueda
+                </a>
+              </div>
+            </div>
+          )}
           {view && view.text && failure && (
             <div
               role="alert"
@@ -590,6 +656,11 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
                     Probar la calculadora
                   </a>
                 </div>
+              )}
+              {view.action === "sign-in" && (
+                <Button type="button" size="sm" onClick={() => void signIn("header")}>
+                  Ingresar
+                </Button>
               )}
               {view.action === "new-conversation" && (
                 <Button type="button" size="sm" onClick={() => startNew(true, failure.question)}>

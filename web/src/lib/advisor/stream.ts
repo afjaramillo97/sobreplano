@@ -9,6 +9,7 @@
  */
 import { createParser, type EventSourceMessage } from "eventsource-parser";
 
+import type { Token } from "../account/session";
 import type { components } from "../api/schema";
 
 type ChatIn = components["schemas"]["ChatIn"];
@@ -39,6 +40,10 @@ export type AdvisorError =
   | { kind: "rate-day"; retryAfterSeconds: number }
   /** 503: the day's budget is spent. */
   | { kind: "budget" }
+  /** 503: what may be spent on people without an account is; an account still answers (SPEC 17a). */
+  | { kind: "reserved-budget" }
+  /** 401: the session ended and could not be renewed. Never sent again without it by itself. */
+  | { kind: "signed-out" }
   /** 503 for another reason, an `error` event or an answer the page cannot read. */
   | { kind: "unavailable" }
   /** 409: the conversation has its 20 messages. */
@@ -65,31 +70,38 @@ export type SendOptions = {
 /** The longest wait that still counts as the per-minute limit. */
 export const MINUTE_RETRY_LIMIT_SECONDS = 60;
 export const BUDGET_DETAIL = "advisor budget exhausted for today";
+export const RESERVED_BUDGET_DETAIL = "advisor budget without an account exhausted for today";
 export const TURNSTILE_DETAIL = "turnstile failed";
 export const TURNSTILE_HEADER = "x-turnstile-token";
 
 /** A fresh Turnstile token for one message, or null when it could not be had. */
 export type TokenSource = () => Promise<string | null>;
 
+/** The account's access token, renewed when asked; null without an account. */
+export type SessionSource = (renew: boolean) => Promise<Token> | null;
+
 /**
  * A client that allows one message in flight at a time: while one streams, `send` answers
  * `busy` without a request. With a token source, every message carries a new Turnstile token,
- * and a message without one is never sent.
+ * and a message without one is never sent. With a session, a 401 renews it and tries once more.
  */
 export class AdvisorClient {
   readonly #url: string;
   readonly #fetch: typeof fetch;
   readonly #token: TokenSource | null;
+  readonly #session: SessionSource | null;
   #busy = false;
 
   constructor(
     baseUrl: string,
     fetchImpl: typeof fetch = (...args) => fetch(...args),
     token: TokenSource | null = null,
+    session: SessionSource | null = null,
   ) {
     this.#url = `${baseUrl.replace(/\/+$/, "")}/advisor/chat/stream`;
     this.#fetch = fetchImpl;
     this.#token = token;
+    this.#session = session;
   }
 
   get busy(): boolean {
@@ -117,27 +129,42 @@ export class AdvisorClient {
       "content-type": "application/json",
       accept: "text/event-stream",
     };
-    if (this.#token) {
-      const token = await this.#token();
-      if (!token) return failure({ kind: "turnstile" });
-      headers[TURNSTILE_HEADER] = token;
+    let response = await this.#post(body, headers, false);
+    // The Worker or the API refused the session before counting anything: renew it and try again.
+    if (response instanceof Response && response.status === 401) {
+      response = await this.#post(body, headers, true);
     }
-    let response: Response;
-    try {
-      response = await this.#fetch(this.#url, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-      });
-    } catch {
-      return failure({ kind: "connection" });
-    }
+    if (!(response instanceof Response)) return failure(response);
     if (!response.ok) return failure(await httpError(response));
     const type = response.headers.get("content-type") ?? "";
     if (!type.startsWith("text/event-stream") || response.body === null) {
       return failure({ kind: "unavailable" });
     }
     return readEvents(response.body, onStep);
+  }
+
+  /** One POST with its own session and Turnstile tokens; an error when it could not be sent. */
+  async #post(
+    body: ChatIn,
+    headers: Record<string, string>,
+    renew: boolean,
+  ): Promise<Response | AdvisorError> {
+    const sent = { ...headers };
+    const session = await this.#session?.(renew);
+    if (session) {
+      if (!session.ok) return { kind: session.reason };
+      sent.authorization = `Bearer ${session.token}`;
+    }
+    if (this.#token) {
+      const token = await this.#token();
+      if (!token) return { kind: "turnstile" };
+      sent[TURNSTILE_HEADER] = token;
+    }
+    try {
+      return await this.#fetch(this.#url, { method: "POST", headers: sent, body: JSON.stringify(body) });
+    } catch {
+      return { kind: "connection" };
+    }
   }
 }
 
@@ -227,6 +254,8 @@ export function errorFor(
   if (status === 409) return { kind: "full" };
   if (status === 403 && detail === TURNSTILE_DETAIL) return { kind: "turnstile" };
   if (status === 404) return { kind: "gone" };
+  if (status === 401) return { kind: "signed-out" };
+  if (status === 503 && detail === RESERVED_BUDGET_DETAIL) return { kind: "reserved-budget" };
   if (status === 503 && detail === BUDGET_DETAIL) return { kind: "budget" };
   return { kind: "unavailable" };
 }

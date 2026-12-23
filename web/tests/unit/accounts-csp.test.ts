@@ -13,6 +13,7 @@ async function policy(enabled: string | undefined, supabaseUrl: string | undefin
   vi.stubEnv("PUBLIC_API_URL", "/api");
   vi.stubEnv("PUBLIC_ACCOUNTS_ENABLED", enabled);
   vi.stubEnv("PUBLIC_SUPABASE_URL", supabaseUrl);
+  vi.stubEnv("PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
   const { default: config } = await import("../../astro.config.mjs");
   return config.security?.csp as Csp;
 }

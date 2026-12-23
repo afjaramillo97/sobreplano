@@ -234,13 +234,13 @@ test.describe("the advisor page", () => {
     await expect(send).toBeEnabled();
   });
 
-  test("a 429 of the day says when it lifts and points to the search", async ({ page }) => {
+  // Without an account; accounts.spec.ts has the limit with one (SPEC 17a).
+  test("a 429 of the day invites to open an account and points to the search", async ({ page }) => {
     await routeStream(page, [refused(429, "too many requests", { "Retry-After": "3600" })]);
     await open(page, ADVISOR);
     await ask(page, "Hola");
-    await expect(alert(page)).toContainText("Llegaste al límite de preguntas de hoy. Podrás seguir");
+    await expect(alert(page)).toContainText("Llegaste a las 10 preguntas gratis de hoy desde esta conexión.");
     await expect(alert(page).getByRole("link", { name: "Seguir con la búsqueda" })).toHaveAttribute("href", "/proyectos/");
-    await expect(alert(page).getByRole("link", { name: "Probar la calculadora" })).toHaveAttribute("href", "/calculadora/");
   });
 
   test("a 503 for the budget says to come back tomorrow", async ({ page }) => {
@@ -339,14 +339,14 @@ test.describe("the advisor page", () => {
     expect(requests[1]?.token).toBe(`${FAKE_TOKEN}-2`);
   });
 
-  test("the remaining count shows only at 10 or fewer", async ({ page }) => {
-    await routeStream(page, [ok({ remaining_today: 11 }), ok({ remaining_today: 4 })]);
+  test("the remaining count shows only at 3 or fewer", async ({ page }) => {
+    await routeStream(page, [ok({ remaining_today: 4 }), ok({ remaining_today: 3 })]);
     await open(page, ADVISOR);
     await ask(page, "Una");
     await expect(log(page).getByRole("table")).toBeVisible();
     await expect(page.getByTestId("remaining")).toHaveCount(0);
     await ask(page, "Dos");
-    await expect(page.getByTestId("remaining")).toHaveText("Te quedan 4 preguntas hoy");
+    await expect(page.getByTestId("remaining")).toHaveText("Te quedan 3 preguntas hoy");
   });
 });
 

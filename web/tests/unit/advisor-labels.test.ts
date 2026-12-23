@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   doneLabel,
   errorView,
+  invitationFor,
   remainingLabel,
   runningLabel,
   stepSummary,
@@ -84,10 +85,10 @@ describe("errorView", () => {
 });
 
 describe("remainingLabel", () => {
-  it("shows the count only at 10 or fewer", () => {
+  it("shows the count only at 3 or fewer", () => {
     expect(remainingLabel(null)).toBeNull();
-    expect(remainingLabel(11)).toBeNull();
-    expect(remainingLabel(10)).toBe("Te quedan 10 preguntas hoy");
+    expect(remainingLabel(4)).toBeNull();
+    expect(remainingLabel(3)).toBe("Te quedan 3 preguntas hoy");
     expect(remainingLabel(1)).toBe("Te queda 1 pregunta hoy");
     expect(remainingLabel(0)).toBe("No te quedan preguntas hoy");
   });
@@ -106,5 +107,33 @@ describe("suggestionsFor", () => {
       "¿Cuánto pagaría al mes de cuota inicial en Arrayanes del Sur?",
       "Compara Arrayanes del Sur con otros proyectos de La Estrella",
     ]);
+  });
+});
+
+describe("the invitation to open an account (SPEC 17a)", () => {
+  const day = { kind: "rate-day", retryAfterSeconds: 3600 } as const;
+
+  it("comes with the last free question, and when the day or its budget is over", () => {
+    expect(invitationFor("anonymous", null, 0)).toBe("advisor_quota");
+    expect(invitationFor("anonymous", day, null)).toBe("advisor_quota");
+    expect(invitationFor("anonymous", { kind: "reserved-budget" }, 4)).toBe("advisor_budget");
+  });
+
+  it("does not come with questions left, over another error, with an account or with accounts off", () => {
+    expect(invitationFor("anonymous", null, 1)).toBeNull();
+    expect(invitationFor("anonymous", null, null)).toBeNull();
+    expect(invitationFor("anonymous", { kind: "connection" }, 0)).toBeNull();
+    // Nothing is left for anyone: an account would not help.
+    expect(invitationFor("anonymous", { kind: "budget" }, null)).toBeNull();
+    for (const viewer of ["account", "accounts-off"] as const) {
+      expect(invitationFor(viewer, null, 0)).toBeNull();
+      expect(invitationFor(viewer, day, 0)).toBeNull();
+    }
+  });
+
+  it("names the account's own limit", () => {
+    const now = new Date("2026-11-25T20:00:00Z");
+    expect(errorView(day, now, undefined, "account").text).toMatch(/^Llegaste a tus 30 preguntas de hoy\. Podrás seguir /);
+    expect(errorView(day, now).text).toMatch(/^Llegaste al límite de preguntas de hoy\. /);
   });
 });

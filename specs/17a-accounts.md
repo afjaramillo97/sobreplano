@@ -139,6 +139,16 @@ Tres límites que ya puso el sitio y que aquí también rigen:
 
 **Aprobación antes de programar:** la maqueta está en https://claude.ai/artifact/7CaoyhtunKjvB9etwZuMdk (fila "Con el kit"; la otra fila es solo para comparar). Andrés la aprueba, o pide cambios, antes del paso 8. El aviso legal se ve en una caja con desplazamiento de al menos 270 px de alto en el celular, con foco por teclado.
 
+**Enmiendas del paso 8** _(23 dic)_:
+
+- Con sesión, el control de usuario reemplaza también a "Ver proyectos", como en la maqueta de `/cuenta/`. En celulares de menos de 360 px queda solo el círculo: con la flecha, la cabecera se salía de la pantalla.
+- Un clic fuera de la ventana no la cierra (sí Escape y el botón): se perdería lo escrito.
+- Mientras llega el iframe de Google, su dibujo provisional queda invisible: el CSP le bloquea los estilos y el logo crece hasta llenar el botón.
+- Con cuenta, si la sesión se cerró y no se puede renovar, el asesor lo dice y ofrece "Ingresar"; la pregunta queda en el cuadro. No la envía como anónima.
+- "Descargar" y "Borrar" con un ingreso de más de 15 minutos abren la misma ventana, que pide un código nuevo al correo de la cuenta, sin Google.
+- La conversación del asesor recibe el foco del teclado: con la invitación debajo, un hilo de solo texto no se podía desplazar sin ratón.
+- La CI construye el sitio con cuentas encendidas y valores de nadie; apagadas, las cubre `accounts-csp.test.ts`.
+
 ### Dónde se invita
 
 | Motivo (`reason`) | Dónde | Línea de la ventana |

@@ -2,6 +2,8 @@
  * The advisor page's fixed texts (SPEC 11c §6): the steps while a reply runs and in its
  * summary, the errors, the notice under the composer and the count of messages left.
  */
+import { ACCOUNT_QUESTIONS } from "../account/labels";
+import type { PromptReason } from "../events";
 import { formatRetryAt } from "../format";
 import type { AdvisorError } from "./stream";
 
@@ -74,10 +76,29 @@ export type ErrorAction =
   | "search" // link "Seguir con la búsqueda" to /proyectos/
   | "retry" // button "Reintentar", sends the same question again
   | "new-conversation" // button "Nueva consulta" with the question already written
+  | "sign-in" // button "Ingresar"; the question waits in the box
   | "continue" // the page goes on by itself in a new conversation
   | null;
 
 export type ErrorView = { text: string; action: ErrorAction; note: string | null };
+
+/** Who asks: the daily limit reads differently with an account, or with accounts off. */
+export type Viewer = "accounts-off" | "anonymous" | "account";
+
+/**
+ * Why to invite someone to open an account (SPEC 17a), or null: their last free question was
+ * just answered, or was refused, or the day's budget without an account is spent.
+ */
+export function invitationFor(
+  viewer: Viewer,
+  error: AdvisorError | null,
+  remainingToday: number | null,
+): Exclude<PromptReason, "header"> | null {
+  if (viewer !== "anonymous") return null;
+  if (error === null) return remainingToday === 0 ? "advisor_quota" : null;
+  if (error.kind === "rate-day") return "advisor_quota";
+  return error.kind === "reserved-budget" ? "advisor_budget" : null;
+}
 
 /**
  * The text and action of an error. secondsLeft is the countdown of the per-minute limit; now
@@ -87,6 +108,7 @@ export function errorView(
   error: AdvisorError,
   now: Date = new Date(),
   secondsLeft?: number,
+  viewer: Viewer = "accounts-off",
 ): ErrorView {
   switch (error.kind) {
     case "rate-minute": {
@@ -101,11 +123,20 @@ export function errorView(
     case "rate-day":
       return {
         text:
-          "Llegaste al límite de preguntas de hoy. " +
+          (viewer === "account"
+            ? `Llegaste a tus ${ACCOUNT_QUESTIONS} preguntas de hoy. `
+            : "Llegaste al límite de preguntas de hoy. ") +
           `Podrás seguir ${formatRetryAt(error.retryAfterSeconds, now)}.`,
         action: "search",
         note: null,
       };
+    case "signed-out":
+      return {
+        text: "Tu sesión se cerró. Ingresa de nuevo, o envía la pregunta otra vez para seguir sin cuenta.",
+        action: "sign-in",
+        note: null,
+      };
+    case "reserved-budget":
     case "budget":
       return {
         text:
@@ -144,9 +175,9 @@ export function errorView(
 }
 
 /** Shown when this many messages or fewer are left today. */
-export const REMAINING_THRESHOLD = 10;
+export const REMAINING_THRESHOLD = 3;
 
-/** "Te quedan 4 preguntas hoy", only at REMAINING_THRESHOLD or fewer; else null. */
+/** "Te quedan 3 preguntas hoy", only at REMAINING_THRESHOLD or fewer; else null. */
 export function remainingLabel(remainingToday: number | null): string | null {
   if (remainingToday === null || remainingToday > REMAINING_THRESHOLD) return null;
   if (remainingToday === 0) return "No te quedan preguntas hoy";

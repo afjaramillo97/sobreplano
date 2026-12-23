@@ -1,6 +1,6 @@
 # SPEC 17a — Cuentas: ingreso sin contraseña, "Mi cuenta" y cupo del asesor
 
-> **Estado:** implementado (2026-12-23; encendido y revisado en producción, PR #90 y PR de cierre. Quince de los dieciséis criterios: falta repetir en un Android la cuenta de Gmail con código)
+> **Estado:** implementado (2026-12-23; encendido y revisado en producción, PR #90 a #92; los dieciséis criterios verificados)
 > **Depende de:** SPEC 12, SPEC 15b, SPEC 16
 > **Fecha:** 2026-12-22
 > **Objetivo:** Que una persona pueda crear su cuenta en menos de un minuto, con Google o con un código de 6 dígitos a cualquier correo, sin contraseña; que vea, descargue y borre lo que Sobreplano guarda de ella; y que el asesor dé más preguntas a quien tiene cuenta, sin cerrar nada de lo que hoy es público.
@@ -318,7 +318,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [x] `POST /consents` con `account` da 422, y un evento `anon` con el id de una cuenta no cambia los permisos de esa cuenta. _(`test_bad_events_are_refused` y `test_an_anonymous_event_with_an_accounts_id_says_nothing_about_it`.)_
 - [x] Sin cuenta, la pregunta 11 da 429 y la invitación ya estaba visible después de la 10; con cuenta, la 31 da 429. Una pregunta que termina en 503 no baja el contador. _(`test_advisor_quota.py` y `accounts.spec.ts`.)_
 - [x] Con 0,12 USD gastados en el día, sin cuenta da 503 y con cuenta responde. _(`test_the_reserve_is_for_the_accounts`.)_
-- [ ] En producción, desde un Android real: crear una cuenta con código en Gmail y en Outlook o Hotmail, y otra con Google, en menos de un minuto cada una. El correo pasa DKIM y DMARC y no trae enlaces. _(23 dic: las tres cuentas se crearon en producción; en la base, del registro al permiso pasan 40 s con Google y 22 s con código en Gmail, y Andrés no notó demoras en la de Outlook; SPF, DKIM y DMARC en PASS en Gmail, y sin enlaces. La de Gmail con código se hizo en Chrome de escritorio: falta en un Android. El código de prueba llegó a no deseado en Outlook: `docs/backlog.md`.)_
+- [x] En producción, desde un Android real: crear una cuenta con código en Gmail y en Outlook o Hotmail, y otra con Google, en menos de un minuto cada una. El correo pasa DKIM y DMARC y no trae enlaces. _(23 dic: las tres cuentas se crearon en producción; en la base, del registro al permiso pasan 40 s con Google y 22 s con código en Gmail, y Andrés no notó demoras en la de Outlook; SPF, DKIM y DMARC en PASS en Gmail, y sin enlaces. La de Gmail con código se hizo primero en Chrome de escritorio y después Andrés la repitió en un Android. El código de prueba llegó a no deseado en Outlook: `docs/backlog.md`.)_
 - [x] La ventana, la cabecera y `/cuenta/` están comparadas con su pantalla del kit en escritorio y celular, y cada diferencia está en la tabla de "Diseño visual". `pnpm rules` y axe en verde. _(Comparadas con la maqueta aprobada en el PR #90; el botón real de Google, visto en producción. Las diferencias nuevas están en "Enmiendas del cierre".)_
 - [x] Desde el navegador de Instagram no aparece el botón de Google y el código funciona. _(Probado por Andrés en producción, 23 dic.)_
 - [x] Entrar con Google y con código al mismo correo lleva a la misma cuenta. _(En producción y en los dos órdenes: una fila en `auth.users` y una en `accounts`.)_

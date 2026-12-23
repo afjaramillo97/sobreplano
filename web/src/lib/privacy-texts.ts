@@ -4,7 +4,16 @@
  */
 import { marked } from "marked";
 
-import { latest, noticeHash, parseNotice, parsePolicy, type Policy, versionOf } from "./legal";
+import {
+  bogotaDay,
+  latest,
+  noticeHash,
+  parseNotice,
+  parsePolicy,
+  type Policy,
+  policyInForce,
+  versionOf,
+} from "./legal";
 
 const profileNotices = import.meta.glob<string>("../../../legal/notices/advisor_profile/v*.es.md", {
   query: "?raw",
@@ -40,6 +49,11 @@ export function loadPolicies(): Policy[] {
     .sort((a, b) => b.version - a.version);
 }
 
+/** The policy that rules on the day of the build; the site is rebuilt every morning. */
+export function currentPolicy(): Policy {
+  return policyInForce(loadPolicies(), bogotaDay());
+}
+
 /** The policy as HTML. */
 export function policyHtml(policy: Policy): string {
   return html(policy.body);
@@ -49,8 +63,6 @@ export function policyHtml(policy: Policy): string {
 export async function loadAdvisorTexts() {
   const profile = latest(profileNotices);
   const parsed = parseNotice(profile.text);
-  const [newestPolicy] = loadPolicies();
-  if (!newestPolicy) throw new Error("legal/policy has no published version");
   return {
     notice: {
       version: profile.version,
@@ -58,7 +70,7 @@ export async function loadAdvisorTexts() {
       html: html(parsed.body),
       checkboxes: parsed.checkboxes,
     },
-    policyVersion: newestPolicy.version,
+    policyVersion: currentPolicy().version,
     chatNoticeHtml: html(latest(chatNotices).text.trim(), true),
   };
 }

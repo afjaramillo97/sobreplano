@@ -40,7 +40,7 @@ All AWS resources live in the `sobreplano-prod` account, region `us-east-1`. Sig
 
 | GitHub secret | `AWS_DEPLOY_ROLE_ARN` | The `github_deploy_role_arn` Terraform output; there are no AWS keys in GitHub |
 | GitHub secret | `KIT_REPO_TOKEN` | Read-only token for the private kit repository (SPEC 11a); see [The site's private kit](#the-sites-private-kit-spec-11a) |
-| `.env` (local) | `TF_STATE_BUCKET`, `TF_VAR_alert_email` | Terraform's backend bucket and the alert email, kept out of the public repo |
+| `.env` (local) | `TF_STATE_BUCKET`, `TF_VAR_alert_email`, `TF_VAR_supabase_url`, `TF_VAR_accounts_enabled` | Terraform's backend bucket and variables, kept out of the public repo |
 | GitHub secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `deploy-web.yml` (SPEC 12); see [Secrets and settings](#secrets-and-settings) |
 | GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY`; for the accounts (SPEC 17a) `PUBLIC_ACCOUNTS_ENABLED`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_GOOGLE_CLIENT_ID`, `PUBLIC_AUTH_TURNSTILE_SITE_KEY` | `deploy-web.yml`; public values |
 
@@ -151,11 +151,11 @@ Result on 2026-11-01 (local and cloud):
 
 ## Applying Terraform
 
-`infra/` is applied from a laptop by an admin, never from CI. Sign in, then load the two Terraform variables from `.env` (see `.env.example`):
+`infra/` is applied from a laptop by an admin, never from CI. Sign in, then load Terraform's variables from `.env` (see `.env.example`): the state bucket and every `TF_VAR_`. **All of them:** without `TF_VAR_accounts_enabled` and `TF_VAR_supabase_url` the plan goes back to the defaults and turns the accounts off (SPEC 17a).
 
 ```bash
 eval "$(scripts/aws-sso.sh)"
-eval "$(grep -E '^(TF_STATE_BUCKET|TF_VAR_alert_email)=' .env | sed 's/^/export /')"
+eval "$(grep -E '^(TF_STATE_BUCKET|TF_VAR_[a-z_]+)=' .env | sed 's/^/export /')"
 
 terraform -chdir=infra init -backend-config="bucket=$TF_STATE_BUCKET"
 terraform -chdir=infra plan -out=tfplan
@@ -407,6 +407,7 @@ The zone `viviendasobreplano.com` was bought in Cloudflare Registrar on 2026-11-
 | What | Setting |
 | --- | --- |
 | Turnstile widget `sobreplano-asesor` | Hostname `viviendasobreplano.com`, mode **Invisible**, no pre-clearance. Invisible mode requires the privacy policy to link Cloudflare's Turnstile Privacy Addendum (`docs/terms-of-use.md`, item 9) |
+| Turnstile widget `Sobreplano ingreso` (2026-12-23, SPEC 17a) | Same hostname, mode **Managed**, no pre-clearance. Only for the sign-in: Supabase keeps its secret |
 | Rate limiting rule `api-coarse` | `starts_with(http.request.uri.path, "/api/")`, per IP, 20 requests in 10 s, block for 10 s (the free plan allows one rule) |
 | DNS `www` | `AAAA 100::`, proxied: an address that exists only to be redirected |
 | Redirect rule | Template *Redirect from WWW to root*: `https://www.*` → `https://${1}`, 301, **Preserve query string** turned on (the template leaves it off). Verified on 2026-12-06 (SPEC 13): `https://www.viviendasobreplano.com/proyectos/?municipio=itagui` answers `301` to `https://viviendasobreplano.com/proyectos/?municipio=itagui`, path and query kept; nothing to change |
@@ -482,11 +483,14 @@ emails. Each step that applies or sends to AWS needs the owner's OK.
 
 ### Accounts (SPEC 17a, by hand, once)
 
-Everything is merged switched off. Each step that applies or sends to AWS needs the owner's OK.
+**Done and turned on on 2026-12-23.** The steps stay here to repeat them or to turn accounts off. Each
+one that applies or sends to AWS needs the owner's OK.
 
 1. **SES out of the sandbox** (step 6 of the section above): the use to declare is sign-in codes
    and, later, alerts the person asks for; bounces and complaints go to the account's suppression
-   list. Until AWS answers, codes only reach verified addresses.
+   list. Until AWS answers, codes only reach verified addresses. The request belongs to one account
+   and region: `aws sesv2 get-account` shows it under `Details.ReviewDetails`. Granted on 2026-12-23
+   (50,000 emails a day).
 2. **Terraform.** `TF_VAR_supabase_url` in `.env`, then `plan` and `apply`: the IAM user
    `sobreplano-ses-smtp-accounts` (sends only as `cuenta@`), the alarm `sobreplano-ses-sends` and
    the API's `SUPABASE_URL` and `ACCOUNTS_ENABLED=false`.
@@ -513,6 +517,9 @@ Everything is merged switched off. Each step that applies or sends to AWS needs 
    | Captcha | Turnstile, with the secret of step 5 |
    | Data API | Off: nothing uses it |
 
+   Supabase locks the templates and the email limit until the SMTP is saved. Google asks for no client
+   secret: the site only sends ID tokens.
+
 7. **Migrate the cloud** to the head revision before merging, outside 5:45–6:45 Bogotá.
 8. **The site's variables**, in GitHub → Settings → Secrets and variables → Actions → Variables. All
    are public, and none has an effect until step 10:
@@ -524,7 +531,8 @@ Everything is merged switched off. Each step that applies or sends to AWS needs 
    | `PUBLIC_GOOGLE_CLIENT_ID` | The client id of step 4. Without it there is only the code by email |
    | `PUBLIC_AUTH_TURNSTILE_SITE_KEY` | The site key of step 5 |
 
-9. **Repeat the checks marked (G)** in `docs/accounts.md` with the real Google client.
+9. **Repeat the checks marked (G)** in `docs/accounts.md` with the real Google client. It only accepts
+   the production origin, so on 2026-12-23 they were made right after step 10.
 10. **Turn on** once codes reach real Gmail and Outlook mailboxes: `TF_VAR_accounts_enabled=true` and
     `apply`, then the repository variable `PUBLIC_ACCOUNTS_ENABLED=true` and `deploy-web.yml`. To
     turn off, the same two in the opposite order; no code is reverted.

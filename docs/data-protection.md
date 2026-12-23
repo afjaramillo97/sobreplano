@@ -64,7 +64,7 @@ date it was read; check them again before each policy version.
 
 **SES and the rights channel** (2026-12-20): the domain identity is verified with Easy DKIM
 (`SUCCESS`), the three CNAMEs are in Cloudflare as DNS only, and `datos@` forwards through Email
-Routing. Still to do by the owner: the SMTP key, "Send mail as" and leaving the SES sandbox
+Routing. SES left the sandbox on 2026-12-23. Still to do by the owner: the SMTP key and "Send mail as"
 (docs/deploy.md, "The rights channel datos@").
 
 ## Facts the texts rely on

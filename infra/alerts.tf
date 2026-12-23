@@ -84,6 +84,24 @@ resource "aws_cloudwatch_metric_alarm" "api_rate_limited" {
   ok_actions          = [aws_sns_topic.alerts.arn]
 }
 
+# SPEC 17a: someone may be flooding other people's mailboxes with sign-in codes, or the hourly cap
+# of Supabase Auth is leaving people without theirs. The metric is of the whole account: it also
+# counts the reports and the replies from datos@, a few a week.
+resource "aws_cloudwatch_metric_alarm" "ses_sends" {
+  alarm_name          = "sobreplano-ses-sends"
+  alarm_description   = "SES sent ${var.ses_sends_alarm_threshold} emails or more in an hour, probably sign-in codes. See docs/deploy.md."
+  namespace           = "AWS/SES"
+  metric_name         = "Send"
+  statistic           = "Sum"
+  period              = 3600
+  evaluation_periods  = 1
+  threshold           = var.ses_sends_alarm_threshold
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
+
 locals {
   # Errors: a crash, a timeout or an exception that reached Lambda (an HTTP 500 from the
   # API is a response, not a Lambda error). Throttles: invocations refused because the

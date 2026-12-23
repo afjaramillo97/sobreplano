@@ -67,11 +67,12 @@ resource "aws_lambda_function" "api" {
   reserved_concurrent_executions = 10
 
   environment {
-    variables = {
+    variables = merge({
       SSM_PARAMETERS   = join(",", [for variable, name in local.api_ssm_parameters : "${variable}=${name}"])
       CLIENT_IP_HEADER = "x-client-ip"
       API_DOCS_ENABLED = "false"
-    }
+      ACCOUNTS_ENABLED = tostring(var.accounts_enabled)
+    }, var.supabase_url == "" ? {} : { SUPABASE_URL = var.supabase_url })
   }
 
   logging_config {

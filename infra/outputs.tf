@@ -62,3 +62,8 @@ output "ses_smtp_user" {
   description = "IAM user whose access key, created by hand, becomes the SMTP credentials."
   value       = aws_iam_user.ses_smtp.name
 }
+
+output "ses_smtp_accounts_user" {
+  description = "The same for the SMTP settings of Supabase Auth."
+  value       = aws_iam_user.ses_smtp_accounts.name
+}

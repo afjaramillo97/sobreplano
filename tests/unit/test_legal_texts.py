@@ -16,13 +16,15 @@ LEGAL = ROOT / "legal"
 PUBLISHED_NOTICES = {
     "advisor_profile/v1.es.md": "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b",
     "advisor_profile/v1.en.md": "8d30aa7d282dd41e06d19e291ff32734df7895c8126f87bb61e0ce72fd9c29e2",
+    "account/v1.es.md": "76f98214b84ef30f49c3ce1fe533ef9e834e1a0925a43a916205859b8ab86a94",
+    "account/v1.en.md": "944ec9d8ef58f8c990c509ae3c60396439acedee40cc7f74b59ee9021f8ecddc",
 }
 PLACEHOLDERS = ("[dirección de correspondencia]", "[teléfono]", "[fecha de publicación]")
 
 
-def _migration_0013() -> ModuleType:
-    path = ROOT / "migrations" / "versions" / "0013_advisor_profile_notice_v1.py"
-    spec = importlib.util.spec_from_file_location("migration_0013", path)
+def _migration(name: str) -> ModuleType:
+    path = ROOT / "migrations" / "versions" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"migration_{name}", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -37,16 +39,25 @@ def test_published_notice_keeps_its_hash(name: str, digest: str) -> None:
 def test_every_notice_file_is_pinned() -> None:
     files = {
         path.relative_to(LEGAL / "notices").as_posix()
-        for path in (LEGAL / "notices" / "advisor_profile").glob("v*.md")
+        for purpose in ("advisor_profile", "account")
+        for path in (LEGAL / "notices" / purpose).glob("v*.md")
     }
     assert files == set(PUBLISHED_NOTICES)
 
 
-def test_the_seeded_purpose_has_the_files_hashes() -> None:
-    seeded = _migration_0013().ADVISOR_PROFILE_V1_HASHES
-    assert seeded == {
-        "es": PUBLISHED_NOTICES["advisor_profile/v1.es.md"],
-        "en": PUBLISHED_NOTICES["advisor_profile/v1.en.md"],
+@pytest.mark.parametrize(
+    ("purpose", "migration", "constant"),
+    [
+        ("advisor_profile", "0013_advisor_profile_notice_v1", "ADVISOR_PROFILE_V1_HASHES"),
+        ("account", "0017_account_notice_v1", "ACCOUNT_V1_HASHES"),
+    ],
+)
+def test_the_seeded_purpose_has_the_files_hashes(
+    purpose: str, migration: str, constant: str
+) -> None:
+    assert getattr(_migration(migration), constant) == {
+        "es": PUBLISHED_NOTICES[f"{purpose}/v1.es.md"],
+        "en": PUBLISHED_NOTICES[f"{purpose}/v1.en.md"],
     }
 
 
@@ -56,7 +67,7 @@ def test_published_policy_has_no_placeholder(path: Path) -> None:
     assert [marker for marker in PLACEHOLDERS if marker in content] == []
 
 
-@pytest.mark.parametrize("language", ["es", "en"])
-def test_profile_notice_has_two_checkboxes(language: str) -> None:
-    content = (LEGAL / "notices" / "advisor_profile" / f"v1.{language}.md").read_text()
+@pytest.mark.parametrize("name", PUBLISHED_NOTICES)
+def test_a_notice_has_two_checkboxes(name: str) -> None:
+    content = (LEGAL / "notices" / name).read_text(encoding="utf-8")
     assert sum(line.startswith("- [ ] ") for line in content.splitlines()) == 2

@@ -1,6 +1,6 @@
 # Database schema
 
-Postgres (Supabase, local via `supabase db start`) with PostGIS. Alembic is the only owner of the schema: see `migrations/versions/` (`0001` schema v1, `0002` scraping, … `0014` catalog status, `0015` project events). The models live in `src/sobreplano/infrastructure/db/models.py`.
+Postgres (Supabase, local via `supabase db start`) with PostGIS. Alembic is the only owner of the schema: see `migrations/versions/` (`0001` schema v1, `0002` scraping, … `0014` catalog status, `0015` project events, `0016` accounts, `0017` the account notice). The models live in `src/sobreplano/infrastructure/db/models.py`.
 
 ```mermaid
 erDiagram
@@ -131,6 +131,18 @@ erDiagram
         varchar kind PK "CHECK: view, site, whatsapp, tour, video, plan, advisor_link"
         int count "> 0"
     }
+    accounts {
+        uuid user_id PK "FK to auth.users, ON DELETE CASCADE"
+        text display_name "1 to 40 characters"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    site_events_daily {
+        date day PK "in America/Bogota"
+        varchar kind PK "CHECK: auth_prompt, account_created, sign_in_method"
+        text detail PK "CHECK: a reason, or google / email"
+        int count "> 0"
+    }
     catalog_snapshots {
         date taken_on PK
         jsonb payload "slug: sale status, VIS class, images"
@@ -215,6 +227,19 @@ not_published`. The history is what the site offers, the advisor needs the last 
 identifier: it cannot say who came, nor whether two clicks were the same person
 (`tests/integration/test_api_events.py` checks the columns). It is not append-only: a total grows.
 
+## Accounts (SPEC 17a)
+
+Migrations `0016` (tables) and `0017` (the hashes of the `account` v1 notice).
+
+- **`accounts`** holds only the name. The email and how the person signs in are read from
+  `auth.users`, never copied. The foreign key to `auth.users` is written by hand: Alembic does not
+  look at the `auth` schema, and `include_object` leaves the key out of `alembic check`.
+- **`consent_events.subject_kind`** also accepts `user`, with the account's id in `subject_ref`. There
+  is no foreign key: the record must outlive the account. Reading the permission in force always
+  filters by the kind, so an anonymous event with an account's id changes nothing.
+- **`site_events_daily`**: totals of invitations, accounts created and sign-in methods, raised like
+  `project_events_daily` and with nothing about who.
+
 ## Project media (SPEC 14)
 
 `project_media` holds **URLs only**: the browser loads each image from the developer's own site,
@@ -258,10 +283,10 @@ Migration `0012` (and `0013`, which replaced the v1 notice's hashes after a corr
 
 - **`consent_purposes`**: one row per purpose and version (key `code`, `version`), with
   `status` (`active`, `retired`), `notice_hashes` (`{"es": sha256, "en": sha256}` of the notice
-  files in `legal/`, normalized) and `created_on`. Only `advisor_profile` v1 exists; the
+  files in `legal/`, normalized) and `created_on`. `advisor_profile` v1 and `account` v1 exist; the
   future purposes are in `docs/data-protection.md`, not here.
 - **`consent_events`**: the proof of each permission given, refused or withdrawn.
-  `subject_kind` (`anon`), `subject_ref` (the browser's random id), the purpose and its version
+  `subject_kind` (`anon`; `user` since SPEC 17a), `subject_ref` (the browser's random id, or the account's), the purpose and its version
   (foreign key), `granted`, `age_confirmed` (required when granted), the notice's version and
   hash, `policy_version`, `channel` (`web`, `email`), `locale` and `created_at`
   (`clock_timestamp()`, so two events of one transaction stay ordered). No IP, no name. Index
@@ -284,4 +309,4 @@ Migration `0012` (and `0013`, which replaced the v1 notice's hashes after a corr
 
 ## Not in the schema yet
 
-Users (SPEC 17: `subject_kind` gets `user`) and saved projects, construction progress, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.
+Saved projects and alerts (SPEC 17b), construction progress, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.

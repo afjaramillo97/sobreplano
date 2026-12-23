@@ -6,7 +6,12 @@ from uuid import UUID, uuid4
 from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
-from sobreplano.domain.consent import ConsentEvent, ConsentPurpose, PurposeStatus
+from sobreplano.domain.consent import (
+    ConsentEvent,
+    ConsentPurpose,
+    PurposeStatus,
+    SubjectKind,
+)
 from sobreplano.domain.language import Language
 from sobreplano.infrastructure.db.models import ConsentEventRow, ConsentPurposeRow
 
@@ -75,31 +80,52 @@ class SqlConsentRepository:
             created_at=created_at,
         )
 
-    def latest(self, subject_ref: UUID, purpose_code: str) -> ConsentEvent | None:
-        """The newest event of a subject for a purpose, or None if it has none."""
+    def latest(
+        self, subject_kind: SubjectKind, subject_ref: UUID, purpose_code: str
+    ) -> ConsentEvent | None:
+        """The newest event of a subject for a purpose, or None if it has none.
+
+        The kind is part of the subject: an anonymous event that carries the id of an account
+        says nothing about that account.
+        """
         row = self._session.scalars(
             select(ConsentEventRow)
             .where(
+                ConsentEventRow.subject_kind == subject_kind,
                 ConsentEventRow.subject_ref == subject_ref,
                 ConsentEventRow.purpose_code == purpose_code,
             )
             .order_by(ConsentEventRow.created_at.desc())
             .limit(1)
         ).first()
-        if row is None:
-            return None
-        return ConsentEvent(
-            subject_ref=row.subject_ref,
-            purpose_code=row.purpose_code,
-            purpose_version=row.purpose_version,
-            granted=row.granted,
-            age_confirmed=row.age_confirmed,
-            notice_version=row.notice_version,
-            notice_hash=row.notice_hash,
-            policy_version=row.policy_version,
-            channel=row.channel,
-            locale=cast(Language, row.locale),
-            subject_kind=row.subject_kind,
-            id=row.id,
-            created_at=row.created_at,
+        return None if row is None else _event(row)
+
+    def events_of(self, subject_kind: SubjectKind, subject_ref: UUID) -> list[ConsentEvent]:
+        """Every event of a subject, oldest first."""
+        rows = self._session.scalars(
+            select(ConsentEventRow)
+            .where(
+                ConsentEventRow.subject_kind == subject_kind,
+                ConsentEventRow.subject_ref == subject_ref,
+            )
+            .order_by(ConsentEventRow.created_at)
         )
+        return [_event(row) for row in rows]
+
+
+def _event(row: ConsentEventRow) -> ConsentEvent:
+    return ConsentEvent(
+        subject_ref=row.subject_ref,
+        purpose_code=row.purpose_code,
+        purpose_version=row.purpose_version,
+        granted=row.granted,
+        age_confirmed=row.age_confirmed,
+        notice_version=row.notice_version,
+        notice_hash=row.notice_hash,
+        policy_version=row.policy_version,
+        channel=row.channel,
+        locale=cast(Language, row.locale),
+        subject_kind=row.subject_kind,
+        id=row.id,
+        created_at=row.created_at,
+    )

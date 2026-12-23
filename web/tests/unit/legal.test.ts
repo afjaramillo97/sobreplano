@@ -3,11 +3,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  bogotaDay,
   latest,
   normalizeNotice,
   noticeHash,
   parseNotice,
   parsePolicy,
+  type Policy,
+  policyInForce,
+  policyToAnnounce,
   versionOf,
 } from "../../src/lib/legal";
 
@@ -21,7 +25,16 @@ const API_HASHES = {
   en: "8d30aa7d282dd41e06d19e291ff32734df7895c8126f87bb61e0ce72fd9c29e2",
 };
 
+const ACCOUNT_HASHES = {
+  es: "76f98214b84ef30f49c3ce1fe533ef9e834e1a0925a43a916205859b8ab86a94",
+  en: "944ec9d8ef58f8c990c509ae3c60396439acedee40cc7f74b59ee9021f8ecddc",
+};
+
 describe("noticeHash", () => {
+  it.each(Object.entries(ACCOUNT_HASHES))("gives the API's hash of the account's %s notice", async (lang, hash) => {
+    expect(await noticeHash(read(`notices/account/v1.${lang}.md`))).toBe(hash);
+  });
+
   it.each(Object.entries(API_HASHES))("gives the API's hash of the %s notice", async (lang, hash) => {
     expect(await noticeHash(read(`notices/advisor_profile/v1.${lang}.md`))).toBe(hash);
   });
@@ -72,6 +85,42 @@ describe("parsePolicy", () => {
   it("keeps other brackets, which are text", () => {
     const text = '---\nversion: 2\neffective_on: "2027-01-01"\n---\n\nQueda como "[dato sensible]".\n';
     expect(parsePolicy(text).version).toBe(2);
+  });
+});
+
+describe("which policy rules", () => {
+  const policy = (version: number, effectiveOn: string): Policy => ({ version, effectiveOn, body: "" });
+  const policies = [policy(3, "2027-01-10"), policy(2, "2026-12-22"), policy(1, "2026-12-20")];
+
+  it.each([
+    ["2026-12-21", 1],
+    ["2027-01-09", 2],
+    ["2027-01-10", 3],
+  ])("on %s, version %i", (day, version) => {
+    expect(policyInForce(policies, day).version).toBe(version);
+  });
+
+  it("fails the build when none does yet", () => {
+    expect(() => policyInForce(policies, "2026-12-19")).toThrow(/no policy rules/);
+  });
+
+  it.each([
+    ["2027-01-06", null],
+    ["2027-01-07", 3],
+    ["2027-01-09", 3],
+    ["2027-01-10", null],
+    ["2026-12-31", null],
+  ])("on %s announces %s", (day, version) => {
+    expect(policyToAnnounce(policies, day)?.version ?? null).toBe(version);
+  });
+
+  it("counts the days in Bogotá", () => {
+    expect(bogotaDay(new Date("2027-01-10T04:59:00Z"))).toBe("2027-01-09");
+    expect(bogotaDay(new Date("2027-01-10T05:00:00Z"))).toBe("2027-01-10");
+  });
+
+  it("refuses a date it could not compare", () => {
+    expect(() => parsePolicy('---\nversion: 3\neffective_on: "10 de enero"\n---\n\nTexto.\n')).toThrow(/YYYY-MM-DD/);
   });
 });
 

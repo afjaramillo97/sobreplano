@@ -2,11 +2,13 @@
 // One version of the data protection policy, laid out like the terms of use.
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import type { Policy } from "@/lib/legal";
-import { loadPolicies, policyHtml } from "@/lib/privacy-texts";
+import { formatDate } from "@/lib/format";
+import { currentPolicy, policyHtml } from "@/lib/privacy-texts";
 
 type Props = { policy: Policy };
 const { policy } = Astro.props;
-const [newest] = loadPolicies();
+const current = currentPolicy();
+const upcoming = policy.version > current.version;
 // Our own file, so its HTML is trusted. Its own "# " title is the page's h1. The tables scroll
 // inside their own box, so a phone never scrolls the page sideways; the box takes the focus, so
 // the keyboard can scroll it too.
@@ -25,9 +27,10 @@ const html = policyHtml(policy)
   <article class="page max-w-3xl py-12 lg:py-20">
     <h1 class="text-h1 text-text-primary">Política de tratamiento de datos</h1>
     {
-      newest && newest.version !== policy.version && (
+      current.version !== policy.version && (
         <p class="mt-2 text-body-sm text-text-muted">
-          Esta es la versión {policy.version}. La vigente está en{" "}
+          {/* One expression, so no space falls before the comma. */}
+          {`Esta es la versión ${policy.version}${upcoming ? `, que rige desde el ${formatDate(policy.effectiveOn)}` : ""}.`} La vigente está en{" "}
           <a href="/privacidad/" class="font-bold text-action-soft-text underline underline-offset-2">
             /privacidad/
           </a>

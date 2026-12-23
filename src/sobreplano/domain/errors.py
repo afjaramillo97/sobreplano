@@ -60,6 +60,10 @@ class AdvisorBudgetExceededError(Exception):
     """Raised when the advisor's daily budget in USD is spent; the model is not called."""
 
 
+class AdvisorReservedBudgetError(AdvisorBudgetExceededError):
+    """Raised when only the part of the budget kept for the accounts is left."""
+
+
 class AdvisorTurnLimitError(Exception):
     """Raised when a conversation already has the maximum number of messages."""
 
@@ -81,6 +85,14 @@ class AdvisorLimitError(Exception):
 
 class ConsentRejectedError(Exception):
     """Raised when a consent event does not match a purpose in force or the notice it shows."""
+
+
+class InvalidTokenError(Exception):
+    """Raised when an access token is not ours, is expired or its user is gone."""
+
+
+class IdentityUnavailableError(Exception):
+    """Raised when a token cannot be checked now: the signing keys cannot be read."""
 
 
 class RateLimitStoreError(Exception):

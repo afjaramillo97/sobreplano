@@ -10,7 +10,7 @@ const THREAD = "6f1c2b9e-1d1e-4c55-9c1b-0b8a4f1d2e3f";
 const NOTICE_HASH = "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b";
 // The profile's codes: none of them may ever be in a URL.
 const PROFILE_CODES = ["over_2_up_to_4", "comfenalco", "up_to_2", "comfama", "income_bracket"];
-const POLICY = readFileSync(new URL("../../../legal/policy/v2.es.md", import.meta.url), "utf8");
+const POLICY = readFileSync(new URL("../../../legal/policy/v3.es.md", import.meta.url), "utf8");
 
 type Recorded = { url: string; body: Record<string, unknown> | null };
 
@@ -105,7 +105,7 @@ test.describe("the subsidy profile", () => {
         purpose_version: 1,
         notice_version: 1,
         notice_hash: NOTICE_HASH,
-        policy_version: 2,
+        policy_version: 3,
         granted: true,
         age_confirmed: true,
         channel: "web",
@@ -225,7 +225,7 @@ test.describe("the data protection policy", () => {
       await expect(page.getByText(marker, { exact: false })).toHaveCount(0);
       expect(POLICY).not.toContain(marker);
     }
-    await expect(page.getByText(/^Versión 2\./)).toBeVisible();
+    await expect(page.getByText(/^Versión 3\./)).toBeVisible();
     await expect(page.getByText(/Contamos cuántas veces se ve cada proyecto/)).toBeVisible();
     await page.goto("/privacidad/v1/");
     await expect(page.getByText("Esta es la versión 1.")).toBeVisible();

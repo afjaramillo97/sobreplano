@@ -5,9 +5,11 @@
  * (`run_worker_first` in wrangler.jsonc), and it bridges those requests to the API's
  * Lambda function URL:
  * 1. it drops /api from the path;
- * 2. it lets through GET and HEAD, and POST only to the advisor;
+ * 2. it lets through GET and HEAD, POST to the advisor, the consents and the events, and what
+ *    changes the account at /me, never without a session;
  * 3. it checks Turnstile before an advisor message can wake the Lambda;
- * 4. it adds the origin secret and the client's IP, and forwards nothing else of the client's;
+ * 4. it adds the origin secret and the client's IP, and forwards nothing else of the client's
+ *    but the session, only to /me and the advisor;
  * 5. it streams the answer back as it is, with its own Cache-Control.
  */
 

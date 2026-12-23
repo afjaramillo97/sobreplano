@@ -34,9 +34,16 @@ jobs:
     # Up to 30 minutes waiting for deploy-api.yml (its own limit), plus the build.
     timeout-minutes: 45
     env:
-      # Repository variables, not secrets: both are public once the site is up.
+      # Repository variables, not secrets: all of them are public once the site is up.
       SITE_URL: ${{ vars.SITE_URL }}
       PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+      # Accounts (SPEC 17a): off while PUBLIC_ACCOUNTS_ENABLED is not "true" (docs/deploy.md).
+      # Turned on without the Supabase values, the build fails.
+      PUBLIC_ACCOUNTS_ENABLED: ${{ vars.PUBLIC_ACCOUNTS_ENABLED }}
+      PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL }}
+      PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.PUBLIC_GOOGLE_CLIENT_ID }}
+      PUBLIC_AUTH_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_AUTH_TURNSTILE_SITE_KEY }}
     steps:
       - name: check the configuration
         run: |

@@ -5,13 +5,13 @@
 # may reject. Both targets share every layer up to the code; only api adds the adapter.
 
 # Stage 1: turn uv.lock into a hashed requirements file: runtime plus the advisor group
-# (advisor_cleanup uses the LangGraph checkpointer too), without dev.
+# (advisor_cleanup uses the LangGraph checkpointer too) and auth (the API's tokens), without dev.
 FROM ghcr.io/astral-sh/uv:0.13.4 AS uv
 FROM public.ecr.aws/lambda/python:3.13 AS requirements
 COPY --from=uv /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock /build/
 # --no-emit-project: the package itself is copied as source below, not installed.
-RUN cd /build && uv export --frozen --no-default-groups --group advisor --no-emit-project \
+RUN cd /build && uv export --frozen --no-default-groups --group advisor --group auth --no-emit-project \
     -o requirements.txt
 # The corpus ingestion (SPEC 15c) runs only in the maintenance image: pypdf and PyYAML.
 RUN cd /build && uv export --frozen --only-group ingest --no-emit-project -o ingest.txt

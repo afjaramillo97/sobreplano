@@ -29,6 +29,10 @@ The price history is never written into the HTML. Only the browser asks for it, 
 | `PUBLIC_API_URL` | The browser (history chart and advisor), and the CSP's `connect-src`. Absolute, or a path on the site: with `/api` the CSP keeps `'self'` | `http://localhost:8000` |
 | `PUBLIC_SITE_URL` | Canonical URLs, `og:image`, sitemap, `robots.txt`. Defaults to `http://localhost:4321` | `http://localhost:4321` |
 | `PUBLIC_TURNSTILE_SITE_KEY` | The advisor (SPEC 12). Without it messages go without a Turnstile token, as against a local API | `1x00000000000000000000BB` (Cloudflare's invisible test key) |
+| `PUBLIC_ACCOUNTS_ENABLED` | Accounts (SPEC 17a). `true` shows "Ingresar" and the invitations; then the next two are required | `true` |
+| `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The sign-in and the CSP | `http://127.0.0.1:55321`, any text (the tests answer for Supabase) |
+| `PUBLIC_GOOGLE_CLIENT_ID` | Google's button; without it only the code shows | `e2e.apps.googleusercontent.com` |
+| `PUBLIC_AUTH_TURNSTILE_SITE_KEY` | The sign-in's own Turnstile widget | `1x00000000000000000000BB` |
 | `REFERENCE_RATE` | The build. `live` reads the bank rate from datos.gov.co; unset (CI, tests) uses the versioned file | `live` |
 | `PUBLIC_MEDIA_TEST_ORIGIN` | Test builds only (SPEC 14): the fictitious catalog's images come from this loopback origin over `http`. Production leaves it unset, so only `https` images on the project's own host pass | `http://127.0.0.1:4410` |
 | `E2E_PORT` | Playwright's preview, when 4321 is taken | `4401` |
@@ -280,6 +284,29 @@ JavaScript budget, gzip: the first load of `/proyectos/` is about 103 KB (120 at
   and ask again, `consent_missing`, a new notice version, the download, and that no URL ever
   holds the profile.
 
+## Accounts (SPEC 17a)
+
+How it works end to end is in [accounts.md](accounts.md); here, the site's side.
+
+- **Loaded late.** `src/lib/account/open.ts` is what every page has: `openSignIn({ reason })` brings
+  the window, React's root and `@supabase/auth-js` with `import()`. A page without an island gains
+  under 1 KB gzip. `lib/account/session.ts` reads the stored session without that library, and
+  `accessToken()` loads it only to renew.
+- **The header is static HTML** with both states in it. A script before the first paint sets
+  `data-cuenta` on `<html>` when both keys exist, and classes choose the state, so nothing flashes.
+- **The notice** is read from `/cuenta/aviso.json`, written at build time from `legal/`, only on the
+  last screen.
+- **`/cuenta/`** is an island (`components/account/AccountPage.tsx`), `noindex` and out of the
+  sitemap. Downloading or deleting with an old sign-in opens the same window to ask for a new code.
+- **The advisor** sends the session with each question and, when a limit without an account is reached,
+  shows the invitation (`invitationFor` in `lib/advisor/labels.ts`). The question stays in the box and
+  the person sends it.
+- **Tests.** `tests/unit/account.test.ts`, and `tests/e2e/accounts.spec.ts` with Supabase, Google's
+  script and `/me` simulated. **The browser tests need a build with accounts on** (the variables
+  above), as CI does; `tests/unit/accounts-csp.test.ts` covers the policies with them off.
+- **Google's real button** cannot be seen without a real client: with an unknown one its iframe is a
+  `403` and the box stays empty.
+
 ## The norms the advisor uses (SPEC 15c)
 
 `/normas/` is a static page built from `GET /regulations` and `GET /minimum-wages`
@@ -380,6 +407,9 @@ To update them after an intended change, run the build and the comparison in the
 docker run --rm -v "$PWD:/work" -v sobreplano-web-node-modules:/work/web/node_modules -w /work/web \
   -e CI=1 -e SOBREPLANO_API_URL=http://host.docker.internal:8000 -e PUBLIC_API_URL=http://host.docker.internal:8000 \
   -e PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000BB -e PUBLIC_MEDIA_TEST_ORIGIN=http://127.0.0.1:4410 \
+  -e PUBLIC_ACCOUNTS_ENABLED=true -e PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 \
+  -e PUBLIC_SUPABASE_PUBLISHABLE_KEY=e2e -e PUBLIC_GOOGLE_CLIENT_ID=e2e.apps.googleusercontent.com \
+  -e PUBLIC_AUTH_TURNSTILE_SITE_KEY=1x00000000000000000000BB \
   mcr.microsoft.com/playwright:v1.65.1-noble \
   bash -c 'npm i -g pnpm@12.23.0 && pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store && pnpm build && node_modules/.bin/playwright test visual --update-snapshots=all'
 ```

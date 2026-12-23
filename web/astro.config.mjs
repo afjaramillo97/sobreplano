@@ -15,12 +15,24 @@ const apiUrl = process.env.PUBLIC_API_URL;
 const apiOrigin = apiUrl && !apiUrl.startsWith("/") ? new URL(apiUrl).origin : null;
 const mapOrigin = "https://tiles.openfreemap.org";
 
+// Accounts (SPEC 17a): the sign-in dialog opens on any page, so every page's policy lets in what
+// it loads then, and nothing else: Google's button, Turnstile and this project's Supabase Auth.
+// Off (the default), the policies stay as they were.
+const accounts = process.env.PUBLIC_ACCOUNTS_ENABLED === "true";
+const supabaseUrl = process.env.PUBLIC_SUPABASE_URL;
+if (accounts && !(supabaseUrl && process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {
+  throw new Error("PUBLIC_ACCOUNTS_ENABLED needs PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_PUBLISHABLE_KEY");
+}
+const google = "https://accounts.google.com/gsi/";
+const turnstile = "https://challenges.cloudflare.com";
+const accountConnect = accounts && supabaseUrl ? ` ${google} ${new URL(supabaseUrl).origin}` : "";
+
 // Static output only: the site is HTML built from the API, plus one island (SPEC 11a).
 export default defineConfig({
   site,
   output: "static",
   trailingSlash: "always",
-  integrations: [react(), sitemap({ filter: (page) => !page.includes("/404") })],
+  integrations: [react(), sitemap({ filter: (page) => !page.includes("/404") && !page.includes("/cuenta/") })],
   vite: {
     plugins: [tailwindcss()],
     // resvg is a native binary that only the og:image endpoint uses, at build time. Pre-bundling
@@ -37,13 +49,19 @@ export default defineConfig({
         // blob: for the map's sprites and glyphs, which MapLibre decodes from blobs.
         "img-src 'self' data: blob:",
         "font-src 'self'",
-        `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""} ${mapOrigin}`,
+        `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""} ${mapOrigin}${accountConnect}`,
         // MapLibre's worker, served from the site (setWorkerUrl), never from a blob: URL.
         "worker-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
+        ...(accounts ? [/** @type {const} */ (`frame-src ${google} ${turnstile}`)] : []),
       ],
+      // A resource replaces Astro's default 'self', so it goes back in by hand.
+      ...(accounts && {
+        scriptDirective: { resources: ["'self'", `${google}client`, turnstile] },
+        styleDirective: { resources: ["'self'", `${google}style`] },
+      }),
     },
   },
 });

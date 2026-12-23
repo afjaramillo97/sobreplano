@@ -1,7 +1,9 @@
 ---
 // The kit's top nav: 96 high (72 on mobile), provisional text brand until the logo exists.
 // On mobile the kit's two-line menu opens the same links; <details> needs no JavaScript.
+import AccountMenu from "@/components/account/AccountMenu.astro";
 import { buttonVariants } from "@/components/ui/button";
+import { ACCOUNTS_ENABLED } from "@/lib/account/config";
 import { cn } from "@/lib/utils";
 
 const path = Astro.url.pathname;
@@ -31,11 +33,17 @@ const linkClass =
         Calculadora
       </a>
     </nav>
-    <a href="/proyectos/" class={cn(buttonVariants(), "hidden md:inline-flex")}>
-      Ver proyectos
-    </a>
+    <div class="flex items-center gap-2 md:gap-4">
+      {ACCOUNTS_ENABLED && <AccountMenu />}
+      {/* With a session the kit's header has only the user control. */}
+      <a
+        href="/proyectos/"
+        class={cn(buttonVariants(), "hidden [html:not([data-cuenta])_&]:md:inline-flex")}
+      >
+        Ver proyectos
+      </a>
 
-    <details class="group relative md:hidden">
+      <details class="group relative md:hidden" data-site-menu>
       <summary
         class="flex size-(--size-control-md) cursor-pointer list-none items-center justify-center rounded-md border-(length:--border-width-default) border-border-input bg-bg-surface text-text-primary [&::-webkit-details-marker]:hidden"
       >
@@ -58,8 +66,20 @@ const linkClass =
         <a href="/calculadora/" class={linkClass} aria-current={inCalculator ? "page" : undefined}>
           Calculadora
         </a>
+        {
+          ACCOUNTS_ENABLED && (
+            <button
+              type="button"
+              data-sign-in
+              class={cn(buttonVariants({ variant: "outline" }), "hidden w-full [html[data-js]:not([data-cuenta])_&]:inline-flex")}
+            >
+              Ingresar
+            </button>
+          )
+        }
         <a href="/proyectos/" class={buttonVariants({ class: "w-full" })}>Ver proyectos</a>
       </nav>
     </details>
+    </div>
   </div>
 </header>

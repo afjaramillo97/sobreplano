@@ -110,7 +110,7 @@ export interface paths {
         put?: never;
         /**
          * Count Event
-         * @description Count one view or click of a project today (Bogotá); 404 when it does not exist.
+         * @description Count one event today (Bogotá); 404 when its project does not exist.
          */
         post: operations["count_event_events_post"];
         delete?: never;
@@ -131,6 +131,62 @@ export interface paths {
          * @description Return 200 if the database answers SELECT 1, else 503 with the same body shape.
          */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Me
+         * @description The account; 404 when the person signed in but never finished the last screen.
+         */
+        get: operations["read_me_me_get"];
+        put?: never;
+        /**
+         * Open Me
+         * @description Create the account: 201, or 200 with the one that already existed, unchanged.
+         *
+         *     Answers 422 when the notice is not the published one.
+         */
+        post: operations["open_me_me_post"];
+        /**
+         * Delete Me
+         * @description Delete the account and its user in one transaction; only the permission's record stays.
+         *
+         *     403 without a sign-in of the last 15 minutes.
+         */
+        delete: operations["delete_me_me_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename Me
+         * @description Change the name; 404 without an account.
+         */
+        patch: operations["rename_me_me_patch"];
+        trace?: never;
+    };
+    "/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Me
+         * @description Everything kept of the person, as JSON. 403 without a sign-in of the last 15 minutes.
+         */
+        get: operations["export_me_me_export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -309,8 +365,11 @@ export interface components {
             notice_version: number;
             /** Policy Version */
             policy_version: number;
-            /** Purpose Code */
-            purpose_code: string;
+            /**
+             * Purpose Code
+             * @constant
+             */
+            purpose_code: "advisor_profile";
             /** Purpose Version */
             purpose_version: number;
             /**
@@ -329,6 +388,22 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * DeletedOut
+         * @description What is left after deleting: the id that finds the record of the permission.
+         */
+        DeletedOut: {
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
             /**
              * Id
              * Format: uuid
@@ -386,6 +461,33 @@ export interface components {
          * @enum {string}
          */
         EventKind: "view" | "site" | "whatsapp" | "tour" | "video" | "plan" | "advisor_link";
+        /**
+         * ExportOut
+         * @description Everything Sobreplano keeps of the person.
+         */
+        ExportOut: {
+            /** Account */
+            account: {
+                [key: string]: unknown;
+            } | null;
+            /** Advisor Questions */
+            advisor_questions: {
+                [key: string]: number;
+            };
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            /** Identity */
+            identity: {
+                [key: string]: unknown;
+            };
+            /** Permissions */
+            permissions: {
+                [key: string]: unknown;
+            }[];
+        };
         /**
          * FichaSourceOut
          * @description A page a ficha cites, with the day it was read.
@@ -476,6 +578,30 @@ export interface components {
             lon: number;
         };
         /**
+         * MeOut
+         * @description The account as "Mi cuenta" shows it.
+         */
+        MeOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Permissions */
+            permissions: components["schemas"]["PermissionOut"][];
+            /** Sign In Methods */
+            sign_in_methods: components["schemas"]["SignInMethod"][];
+        };
+        /**
          * MediaKind
          * @description What a media URL points to.
          * @enum {string}
@@ -527,6 +653,38 @@ export interface components {
          */
         ObservationSource: "manual" | "scraper";
         /**
+         * OpenAccountIn
+         * @description The last screen of the sign-up: the name and the notice accepted, as it was shown.
+         */
+        OpenAccountIn: {
+            /**
+             * Age Confirmed
+             * @constant
+             */
+            age_confirmed: true;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Granted
+             * @constant
+             */
+            granted: true;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "es" | "en";
+            /** Notice Hash */
+            notice_hash: string;
+            /** Notice Version */
+            notice_version: number;
+            /** Policy Version */
+            policy_version: number;
+            /** Purpose Version */
+            purpose_version: number;
+            reason: components["schemas"]["PromptReason"];
+        };
+        /**
          * PassageValidityOut
          * @description A version of an article the advisor uses: when it rules and where it comes from, never
          *     its text (SPEC 15c).
@@ -547,6 +705,30 @@ export interface components {
             valid_to: string | null;
             /** Version */
             version: number;
+        };
+        /**
+         * PermissionOut
+         * @description A permission given or withdrawn, as recorded.
+         */
+        PermissionOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Granted */
+            granted: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Policy Version */
+            policy_version: number;
+            /** Purpose Code */
+            purpose_code: string;
+            /** Purpose Version */
+            purpose_version: number;
         };
         /**
          * PricePointOut
@@ -672,6 +854,12 @@ export interface components {
          */
         ProjectStatus: "sold_out" | "withdrawn" | "current" | "not_published" | "no_price";
         /**
+         * PromptReason
+         * @description What the person was doing when the site offered them an account.
+         * @enum {string}
+         */
+        PromptReason: "header" | "advisor_quota" | "advisor_budget";
+        /**
          * PublicationStatus
          * @description Whether the developer still publishes a unit type's price.
          * @enum {string}
@@ -710,11 +898,39 @@ export interface components {
             title: string;
         };
         /**
+         * RenameIn
+         * @description The new name.
+         */
+        RenameIn: {
+            /** Display Name */
+            display_name: string;
+        };
+        /**
          * SaleStatus
          * @description What the developer's page says about the sale of a project (SPEC 16).
          * @enum {string}
          */
         SaleStatus: "launch" | "selling" | "sold_out" | "not_housing" | "unknown";
+        /**
+         * SignInMethod
+         * @description How the person proved who they are.
+         * @enum {string}
+         */
+        SignInMethod: "email" | "google";
+        /**
+         * SiteEventIn
+         * @description An invitation to open an account that was shown, and why.
+         *
+         *     The other totals of the site are counted by POST /me, never on the browser's word.
+         */
+        SiteEventIn: {
+            detail: components["schemas"]["PromptReason"];
+            /**
+             * Site
+             * @constant
+             */
+            site: "auth_prompt";
+        };
         /**
          * UnitTypeDetailOut
          * @description A unit type with its whole price history, oldest first.
@@ -936,7 +1152,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EventIn"];
+                "application/json": components["schemas"]["EventIn"] | components["schemas"]["SiteEventIn"];
             };
         };
         responses: {
@@ -983,6 +1199,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    read_me_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    open_me_me_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenAccountIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_me_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedOut"];
+                };
+            };
+        };
+    };
+    rename_me_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_me_me_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
                 };
             };
         };

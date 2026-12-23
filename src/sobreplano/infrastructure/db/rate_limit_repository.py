@@ -71,6 +71,71 @@ class SqlRateLimitRepository:
             raise RateLimitStoreError(f"rate limit prune failed: {type(error).__name__}") from error
         return deleted
 
+    def refund_day(self, bucket: str, client_key: str, day_start: datetime) -> None:
+        """Take one request back from the client's day; nothing if it has none.
+
+        Raises:
+            RateLimitStoreError: if the database cannot be reached or a statement fails.
+        """
+        try:
+            with self._session_factory() as session:
+                # Locked, so a request counted meanwhile is not lost with the row.
+                row = session.get(
+                    RateLimitHitRow,
+                    (bucket, WindowKind.DAY.value, client_key, day_start),
+                    with_for_update=True,
+                )
+                if row is None:
+                    return
+                if row.hits > 1:
+                    row.hits -= 1
+                else:
+                    session.delete(row)  # the table keeps no zeros
+                session.commit()
+        except SQLAlchemyError as error:
+            raise RateLimitStoreError(
+                f"rate limit refund failed: {type(error).__name__}"
+            ) from error
+
+    def days_of(self, bucket: str, client_key: str) -> dict[datetime, int]:
+        """Requests of one client in one group of routes, by the start of each stored day.
+
+        Raises:
+            RateLimitStoreError: if the database cannot be reached or the statement fails.
+        """
+        statement = (
+            select(RateLimitHitRow.window_start, RateLimitHitRow.hits)
+            .where(
+                RateLimitHitRow.bucket == bucket,
+                RateLimitHitRow.client_key == client_key,
+                RateLimitHitRow.window_kind == WindowKind.DAY.value,
+            )
+            .order_by(RateLimitHitRow.window_start)
+        )
+        try:
+            with self._session_factory() as session:
+                return {start: hits for start, hits in session.execute(statement)}
+        except SQLAlchemyError as error:
+            raise RateLimitStoreError(f"rate limit read failed: {type(error).__name__}") from error
+
+    def forget(self, bucket: str, client_key: str) -> None:
+        """Delete every window of one client in one group of routes.
+
+        Raises:
+            RateLimitStoreError: if the database cannot be reached or the statement fails.
+        """
+        statement = delete(RateLimitHitRow).where(
+            RateLimitHitRow.bucket == bucket, RateLimitHitRow.client_key == client_key
+        )
+        try:
+            with self._session_factory() as session:
+                session.execute(statement)
+                session.commit()
+        except SQLAlchemyError as error:
+            raise RateLimitStoreError(
+                f"rate limit forget failed: {type(error).__name__}"
+            ) from error
+
     def usage_since(self, since: datetime) -> list[ClientUsage]:
         """Usage per group and client: minute windows since `since`, days that overlap it.
 

@@ -3,7 +3,7 @@
 // (SPEC 11b), and Cloudflare's Turnstile script with a fake that hands out numbered tokens
 // (SPEC 12). `test.use({ realTurnstile: true })` loads Cloudflare's real script instead.
 import { readFileSync } from "node:fs";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page, type Route } from "@playwright/test";
 
 /** A style with land only: no tiles, fonts or sprites, so the map draws without the network. */
 export const MAP_STYLE = readFileSync(new URL("../fixtures/map-style.json", import.meta.url), "utf8");
@@ -19,11 +19,12 @@ export const TEST_KEY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 /** The part of window.turnstile the page uses, answering every execute with a new token. */
 const FAKE_TURNSTILE = `
 window.turnstile = (() => {
-  let options = null;
+  // One entry per widget: the advisor and the sign-in window each have theirs.
+  const widgets = [];
   let runs = 0;
   return {
-    render(container, given) { options = given; return "e2e-widget"; },
-    execute() { runs += 1; const token = "${FAKE_TOKEN}-" + runs; setTimeout(() => options.callback(token), 0); },
+    render(container, options) { return "e2e-widget-" + (widgets.push(options) - 1); },
+    execute(id) { runs += 1; const options = widgets[Number(id.split("-").pop())]; const token = "${FAKE_TOKEN}-" + runs; setTimeout(() => options.callback(token), 0); },
     reset() {},
   };
 })();
@@ -72,7 +73,7 @@ export const test = base.extend<{
 });
 
 export { expect };
-export type { Page };
+export type { Page, Route };
 
 /** The pages of the site, with one project with coordinates and one without. */
 export const PAGES = {

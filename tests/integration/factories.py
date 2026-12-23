@@ -3,8 +3,9 @@
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from sobreplano.domain.catalog import Developer, GeoPoint, Municipality, Project, UnitType
@@ -113,3 +114,51 @@ def add_run(
     runs = SqlScrapeRunRepository(session)
     run = runs.start(developer.id, date(2026, 10, day))
     runs.finish(replace(run, status=status, finished_at=datetime(2026, 10, day, 11, tzinfo=UTC)))
+
+
+def add_auth_user(
+    session: Session,
+    *,
+    email: str | None = None,
+    providers: tuple[str, ...] = ("email",),
+    password: str | None = None,
+    created_at: datetime | None = None,
+) -> UUID:
+    """A Supabase Auth user as its API leaves it after a sign-in, with its identities."""
+    user_id = uuid4()
+    email = email or f"{user_id.hex}@example.com"
+    session.execute(
+        text(
+            "INSERT INTO auth.users (id, aud, role, email, encrypted_password, created_at,"
+            " updated_at, email_confirmed_at) VALUES (:id, 'authenticated', 'authenticated',"
+            " :email, :password, :at, :at, :at)"
+        ),
+        {
+            "id": user_id,
+            "email": email,
+            "password": password,
+            "at": created_at or datetime.now(UTC),
+        },
+    )
+    for provider in providers:
+        session.execute(
+            text(
+                "INSERT INTO auth.identities (id, provider_id, user_id, identity_data, provider,"
+                " created_at) VALUES (:id, :id, :user, jsonb_build_object('email',"
+                " CAST(:email AS text)), :provider, now())"
+            ),
+            {"id": uuid4(), "user": user_id, "email": email, "provider": provider},
+        )
+    return user_id
+
+
+def add_auth_session(session: Session, user_id: UUID) -> UUID:
+    session_id = uuid4()
+    session.execute(
+        text(
+            "INSERT INTO auth.sessions (id, user_id, created_at, ip, user_agent)"
+            " VALUES (:id, :user, now(), '203.0.113.7', 'test')"
+        ),
+        {"id": session_id, "user": user_id},
+    )
+    return session_id

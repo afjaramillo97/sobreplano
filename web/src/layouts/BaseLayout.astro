@@ -3,6 +3,8 @@
 import fontUrl from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url";
 import SiteFooter from "@/components/SiteFooter.astro";
 import SiteHeader from "@/components/SiteHeader.astro";
+import { ACCOUNTS_ENABLED } from "@/lib/account/config";
+import { ACCOUNT_KEY, SESSION_KEY } from "@/lib/account/session";
 import { MAX_PRECONNECTS } from "@/lib/media";
 import "@/styles/global.css";
 
@@ -18,9 +20,11 @@ interface Props {
    * wait for DNS and TLS. At most MAX_PRECONNECTS: each one opens a connection, used or not.
    */
   mediaHosts?: readonly string[];
+  /** Keeps the page out of the search engines (/cuenta/). */
+  noindex?: boolean;
 }
 
-const { title, description, image, mediaHosts = [] } = Astro.props;
+const { title, description, image, mediaHosts = [], noindex = false } = Astro.props;
 const fullTitle = title === "Sobreplano" ? title : `${title} · Sobreplano`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const imageUrl = image ? new URL(image.path, Astro.site) : null;
@@ -33,6 +37,7 @@ const imageUrl = image ? new URL(image.path, Astro.site) : null;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta property="og:site_name" content="Sobreplano" />
@@ -63,6 +68,17 @@ const imageUrl = image ? new URL(image.path, Astro.site) : null;
     <script is:inline>
       document.documentElement.dataset.js = "";
     </script>
+    {
+      ACCOUNTS_ENABLED && (
+        /* Also before the first paint: "Ingresar" never flashes for someone already signed in.
+           lib/account/session.ts then checks what the keys hold. */
+        <script is:inline define:vars={{ keys: [ACCOUNT_KEY, SESSION_KEY] }}>
+          try {
+            if (keys.every((key) => localStorage.getItem(key))) document.documentElement.dataset.cuenta = "";
+          } catch {}
+        </script>
+      )
+    }
     <slot name="head" />
   </head>
   <body class="flex min-h-dvh flex-col">

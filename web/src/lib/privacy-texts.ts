@@ -4,9 +4,23 @@
  */
 import { marked } from "marked";
 
-import { latest, noticeHash, parseNotice, parsePolicy, type Policy, versionOf } from "./legal";
+import {
+  bogotaDay,
+  latest,
+  noticeHash,
+  parseNotice,
+  parsePolicy,
+  type Policy,
+  policyInForce,
+  versionOf,
+} from "./legal";
 
 const profileNotices = import.meta.glob<string>("../../../legal/notices/advisor_profile/v*.es.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const accountNotices = import.meta.glob<string>("../../../legal/notices/account/v*.es.md", {
   query: "?raw",
   import: "default",
   eager: true,
@@ -40,25 +54,33 @@ export function loadPolicies(): Policy[] {
     .sort((a, b) => b.version - a.version);
 }
 
+/** The policy that rules on the day of the build; the site is rebuilt every morning. */
+export function currentPolicy(): Policy {
+  return policyInForce(loadPolicies(), bogotaDay());
+}
+
 /** The policy as HTML. */
 export function policyHtml(policy: Policy): string {
   return html(policy.body);
 }
 
+/** A notice with two checkboxes, its hash and its text as HTML. */
+async function noticeOf(files: Record<string, string>) {
+  const { version, text } = latest(files);
+  const parsed = parseNotice(text);
+  return { version, hash: await noticeHash(text), html: html(parsed.body), checkboxes: parsed.checkboxes };
+}
+
+/** The account's notice (SPEC 17a), with the policy in force; /cuenta/aviso.json serves it. */
+export async function loadAccountNotice() {
+  return { ...(await noticeOf(accountNotices)), policyVersion: currentPolicy().version };
+}
+
 /** What the advisor's island needs: the profile notice with its hash, and the chat's line. */
 export async function loadAdvisorTexts() {
-  const profile = latest(profileNotices);
-  const parsed = parseNotice(profile.text);
-  const [newestPolicy] = loadPolicies();
-  if (!newestPolicy) throw new Error("legal/policy has no published version");
   return {
-    notice: {
-      version: profile.version,
-      hash: await noticeHash(profile.text),
-      html: html(parsed.body),
-      checkboxes: parsed.checkboxes,
-    },
-    policyVersion: newestPolicy.version,
+    notice: await noticeOf(profileNotices),
+    policyVersion: currentPolicy().version,
     chatNoticeHtml: html(latest(chatNotices).text.trim(), true),
   };
 }

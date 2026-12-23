@@ -28,6 +28,10 @@ advisor = [
     "langgraph>=1.2.21",
     "langgraph-checkpoint-postgres>=3.2.0",
 ]
+# Accounts (SPEC 17a): the API checks Supabase's access tokens. Kept out of the scraper image.
+auth = [
+    "pyjwt[crypto]>=2.10.1",
+]
 dev = [
     "boto3-stubs[s3,sesv2,ssm]>=1.43.123",
     "import-linter>=2.15",
@@ -42,7 +46,7 @@ ingest = [
 ]
 
 [tool.uv]
-default-groups = ["dev", "advisor", "ingest"]
+default-groups = ["dev", "advisor", "auth", "ingest"]
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14"]
@@ -108,4 +112,6 @@ forbidden_modules = [
     "langchain_core",
     "langchain_openai",
     "langfuse",
+    "jwt",
+    "cryptography",
 ]

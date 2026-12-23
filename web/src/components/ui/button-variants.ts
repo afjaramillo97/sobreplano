@@ -12,6 +12,8 @@ const buttonVariants = cva(
         dark: "bg-action-dark text-text-on-action hover:bg-action-dark/90",
         outline:
           "border-(length:--border-width-strong) border-border-input bg-background text-text-primary hover:bg-bg-subtle",
+        danger:
+          "border-(length:--border-width-strong) border-destructive/30 bg-background text-destructive hover:bg-bg-subtle",
         soft: "border-(length:--border-width-default) border-border-input bg-bg-subtle text-action-soft-text hover:bg-action-soft",
         ghost: "text-text-primary hover:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",

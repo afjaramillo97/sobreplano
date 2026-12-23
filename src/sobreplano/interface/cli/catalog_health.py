@@ -19,6 +19,7 @@ from sobreplano.infrastructure.db.catalog_health_query import (
 )
 from sobreplano.infrastructure.db.engine import create_db_engine, create_session_factory
 from sobreplano.infrastructure.db.regulation_search import SqlRegulationCatalog
+from sobreplano.infrastructure.db.site_event_repository import SqlSiteEventRepository
 from sobreplano.infrastructure.mail.ses_mailer import SesClient, SesMailer
 from sobreplano.infrastructure.settings import Settings, load_settings
 
@@ -58,6 +59,7 @@ def run(settings: Settings, now: datetime, mailer: Mailer, *, keep: bool) -> int
                 SqlCatalogHealthSource(session),
                 SqlCatalogSnapshotRepository(session),
                 SqlRegulationCatalog(session),
+                SqlSiteEventRepository(session),
                 mailer,
             ).run(now.astimezone(BOGOTA).date())
             if keep:

@@ -103,3 +103,37 @@ variable "rights_email" {
   type        = string
   default     = "datos@viviendasobreplano.com"
 }
+
+variable "accounts_email" {
+  description = "The only address the SMTP user of Supabase Auth may send as: the sign-in codes (SPEC 17a)."
+  type        = string
+  default     = "cuenta@viviendasobreplano.com"
+}
+
+variable "ses_sends_alarm_threshold" {
+  description = "Emails sent by SES in an hour at which the alarm emails. Supabase Auth stops at 100 codes an hour."
+  type        = number
+  default     = 100
+}
+
+variable "supabase_url" {
+  description = "Supabase project whose access tokens the API accepts, https://<ref>.supabase.co. Not a secret; set TF_VAR_supabase_url in .env. Empty, /me answers 503."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.supabase_url == "" || can(regex("^https://[a-z0-9-]+\\.supabase\\.co$", var.supabase_url))
+    error_message = "supabase_url must be https://<ref>.supabase.co, without a final slash."
+  }
+}
+
+variable "accounts_enabled" {
+  description = "Whether the advisor's quota goes by account (SPEC 17a). Off, 30 questions per IP and no reserve."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.accounts_enabled || var.supabase_url != ""
+    error_message = "accounts_enabled needs supabase_url."
+  }
+}

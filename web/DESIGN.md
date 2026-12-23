@@ -42,7 +42,7 @@ Join classes with `cn` from `@/lib/utils`, never from `cn` directly. The plain o
 ## Components
 
 - **shadcn/ui** components live in `src/components/ui/`. They are copied code, reviewed once when added and adjusted to the kit's measurements. `pnpm rules` skips them, because they use semantic classes (`bg-primary`). Added so far:
-  - `button`: kit heights 40/48/56, plus `dark`, `outline` and `soft` variants;
+  - `button`: kit heights 40/48/56, plus `dark`, `outline`, `soft` and `danger` variants (`danger` is the kit's *Delete Account*: white, red border and text);
   - `tabs`: the segmented control, and the underlined tabs as variant `line`;
   - `table`: the kit's price history table;
   - `skeleton`: no pulse;
@@ -51,7 +51,9 @@ Join classes with `cn` from `@/lib/utils`, never from `cn` directly. The plain o
   - `slider`: 4 px lavender track, action range, white 24 px thumbs with a 2 px action border; each thumb has its own name and value text;
   - `checkbox`: drawn in the action color even unchecked, since the lavender input border falls under 3:1;
   - `switch`: the kit's Toggle on a native `role="switch"` button (SPEC 11c);
-  - `sheet` and `select`: shadcn's shape on the native `<dialog>` and `<select>`, not Radix Dialog and Select, which inject `<style>` elements the CSP blocks.
+  - `sheet` and `select`: shadcn's shape on the native `<dialog>` and `<select>`, not Radix Dialog and Select, which inject `<style>` elements the CSP blocks;
+  - `dialog`: a centered window on the native `<dialog>` (SPEC 17a, below);
+  - `native-checkbox`: the permissions of `legal/`, drawn like `checkbox`.
 - **No dark variants** (`dark:`) for now. The site has no dark mode, and those classes would half-apply on dark systems.
 - **Focus** is a solid 2 px `outline-ring`, offset by 2. A ring at 50 % alpha would fall under 3:1. Hide the resting outline with `outline-hidden`, never `outline-none`: in Tailwind v4 `outline-none` sets `--tw-outline-style: none`, which `focus-visible:outline-2` inherits, so the focus never shows.
 
@@ -84,6 +86,18 @@ From the kit's *Message*, *Message - Empty State* and, on phones, *Message* and 
 - **Subsidy profile** (SPEC 15b). Under the notices, after the box so the suggestions stay just before it for the keyboard: the soft "Personalizar con mi perfil de subsidio" or, with a permission in force, the switch "Responder sin mi perfil" and a ghost "Mi perfil". Both screens open in the side `Sheet`: the notice from `legal/` with two native checkboxes drawn like `ui/checkbox`, unchecked, then the two native selects, disabled until both are checked. An answer that used the profile says "Usé tu perfil: …" in bold `action-soft-text` under its time. The policy's tables scroll inside a focusable box, never the page.
 - **Switch.** The kit's Toggle (`components/ui/switch.tsx`, a native `role="switch"`, not Radix, whose hidden input carries a style attribute the CSP blocks). Off, the thumb is in the action color, since the white one on the lavender track would fall under 3:1.
 - **Errors.** In a white box with `role="alert"`, with the cause and a way out (rule 7): retry, the search, or a new conversation.
+
+## Accounts (SPEC 17a)
+
+From the kit's *Login*, *Sign Up*, *Settings - Profile*, *Settings - My Account* and *Message*. The approved mockup is linked in the spec, with the table of what was changed and why.
+
+- **Window** (`ui/dialog.tsx`). The kit has no modals: 448 wide with 48 of padding, so its column is as wide as the kit's *Login*; radius 16, `shadow-float`, over `bg-night` at 40 %, so the page stays in sight. On a phone it takes the whole screen, with a 72 px bar holding the brand and the close button, and the title centered. A click outside does not close it: that would lose what was typed. Esc does.
+- **Fields.** `TextInput`: label above, 48 high, lavender fill. The code is one field, 56 high, `text-h3` with 6 px between digits.
+- **Notice.** The text of `legal/` in a 270 px box that scrolls and takes the focus, then its two checkboxes, unchecked. The button stays off until both are checked.
+- **Google's button** is a known exception to the kit: Google draws it in an iframe, so its logo is always the official one, never redrawn, recolored nor kept here. It cannot be matched whole: outline, large, rectangular, centered, "Continuar con Google". Its box is as high as the button and keeps Google's stand-in invisible (the CSP blocks its styles).
+- **Header.** Without a session, "Ingresar" (`outline`) at the left of "Ver proyectos", which stays the main one; on a phone, inside the menu. With one, the kit's user control replaces both: circle with the initial, name and arrow; on a phone, circle and arrow (under 360 px, the circle alone). No bell: there are no notifications.
+- **`/cuenta/`.** Lavender page; tabs at the left with a 3 px action bar, underlined on a phone; one white card, up to 628, its sections split by lines. No avatar, phone nor password: we do not ask for them.
+- **Invitation in the advisor.** The white box of its errors, with a main button and a soft one. It says "desde esta conexión": several people may share an IP, and the text must not blame who did not ask.
 
 ## Advisor waiting animation (SPEC 11e)
 

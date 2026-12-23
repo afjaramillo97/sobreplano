@@ -16,7 +16,8 @@ from uuid import UUID
 from sobreplano.domain.errors import DomainValidationError
 from sobreplano.domain.language import Language
 
-ADVISOR_PROFILE = "advisor_profile"  # the only purpose in use (SPEC 15b)
+ADVISOR_PROFILE = "advisor_profile"  # the subsidy profile in the advisor (SPEC 15b)
+ACCOUNT = "account"  # opening an account (SPEC 17a)
 
 _TRAILING_SPACE = re.compile(r"[ \t]+$", re.MULTILINE)
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")
@@ -30,9 +31,10 @@ class PurposeStatus(StrEnum):
 
 
 class SubjectKind(StrEnum):
-    """Who a consent event is about: an anonymous browser today, an account from SPEC 17."""
+    """Who a consent event is about: an anonymous browser, or an account (SPEC 17a)."""
 
     ANON = "anon"
+    USER = "user"  # subject_ref is the id in auth.users
 
 
 class ConsentChannel(StrEnum):

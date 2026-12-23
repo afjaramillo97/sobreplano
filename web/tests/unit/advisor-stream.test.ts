@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   AdvisorClient,
   BUDGET_DETAIL,
+  RESERVED_BUDGET_DETAIL,
+  type SessionSource,
   errorFor,
   type AdvisorStep,
 } from "../../src/lib/advisor/stream";
@@ -340,5 +342,54 @@ describe("Turnstile (SPEC 12)", () => {
 
   it("keeps any other 403 as unavailable", () => {
     expect(errorFor(403, "forbidden", null)).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("the account's session (SPEC 17a)", () => {
+  function clientWithSession(session: SessionSource, responses: Response[]) {
+    const sent: Record<string, string>[] = [];
+    let tokens = 0;
+    const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      sent.push(init?.headers as Record<string, string>);
+      return responses.shift() as Response;
+    });
+    const turnstile = async () => `turnstile-${(tokens += 1)}`;
+    return { client: new AdvisorClient(API, fetchImpl as typeof fetch, turnstile, session), sent };
+  }
+  const refused = () => jsonResponse(401, { detail: "invalid token" });
+  const answered = () => streamResponse([sse("answer", ANSWER)]);
+  const send = (client: AdvisorClient) => client.send({ message: "Hola", threadId: null });
+
+  it("goes in Authorization, and nothing goes without an account", async () => {
+    const withAccount = clientWithSession(async () => ({ ok: true, token: "abc" }), [answered()]);
+    expect((await send(withAccount.client)).ok).toBe(true);
+    expect(withAccount.sent[0]?.authorization).toBe("Bearer abc");
+    const without = clientWithSession(() => null, [answered()]);
+    await send(without.client);
+    expect(without.sent[0]).not.toHaveProperty("authorization");
+  });
+
+  it("is renewed once on a 401, with a new Turnstile token: the first was spent", async () => {
+    const session: SessionSource = async (renew) => ({ ok: true, token: renew ? "new" : "old" });
+    const { client, sent } = clientWithSession(session, [refused(), answered()]);
+    expect((await send(client)).ok).toBe(true);
+    expect(sent.map((h) => [h.authorization, h["x-turnstile-token"]])).toEqual([
+      ["Bearer old", "turnstile-1"],
+      ["Bearer new", "turnstile-2"],
+    ]);
+  });
+
+  it("never falls back to asking as anonymous", async () => {
+    const twice = clientWithSession(async () => ({ ok: true, token: "old" }), [refused(), refused()]);
+    expect(await send(twice.client)).toEqual({ ok: false, error: { kind: "signed-out" } });
+    expect(twice.sent).toHaveLength(2);
+    const ended = clientWithSession(async () => ({ ok: false, reason: "signed-out" }), []);
+    expect(await send(ended.client)).toEqual({ ok: false, error: { kind: "signed-out" } });
+    expect(ended.sent).toHaveLength(0);
+  });
+
+  it("tells the budget without an account from everyone's", () => {
+    expect(errorFor(503, RESERVED_BUDGET_DETAIL, null)).toEqual({ kind: "reserved-budget" });
+    expect(errorFor(503, BUDGET_DETAIL, null)).toEqual({ kind: "budget" });
   });
 });

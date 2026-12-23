@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from datetime import date
+from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -18,12 +19,14 @@ from sobreplano.domain.advisor import AdvisorStep, TurnContext
 from sobreplano.domain.errors import (
     AdvisorBudgetExceededError,
     AdvisorLimitError,
+    AdvisorReservedBudgetError,
     AdvisorThreadNotFoundError,
     AdvisorTurnLimitError,
     AdvisorUnavailableError,
 )
 from sobreplano.domain.subsidy import CajaOption, IncomeBracket, ProfileStatus, SubsidyProfile
 from sobreplano.interface.advisor_composition import today_in_bogota
+from sobreplano.interface.api.auth import AdvisorCallerDep
 from sobreplano.interface.api.dependencies import (
     AdvisorOpener,
     AdvisorOpenerDep,
@@ -44,6 +47,8 @@ TURN_TIMEOUT_SECONDS = 60.0
 ADVISOR_ERRORS: dict[type[Exception], tuple[int, str]] = {
     AdvisorThreadNotFoundError: (404, "conversation not found"),
     AdvisorTurnLimitError: (409, "conversation limit reached"),
+    # Before its base class: the first match wins. An account can still ask (SPEC 17a).
+    AdvisorReservedBudgetError: (503, "advisor budget without an account exhausted for today"),
     AdvisorBudgetExceededError: (503, "advisor budget exhausted for today"),
     AdvisorUnavailableError: (503, "advisor unavailable"),
     AdvisorLimitError: (503, "advisor could not answer"),
@@ -148,6 +153,7 @@ def chat(
     turn_profile: TurnProfileDep,
     ask: AskAdvisorDep,
     session: SessionDep,
+    caller: AdvisorCallerDep,
 ) -> ChatOut:
     """Answer one message with Sobreplano's data.
 
@@ -160,6 +166,7 @@ def chat(
             body.message,
             today_in_bogota().date(),
             context=TurnContext(profile=turn_profile.profile),
+            budget_usd=caller.budget_usd,
         )
     except AdvisorLimitError as error:
         session.commit()
@@ -176,7 +183,9 @@ def chat(
     )
 
 
-def check_advisor_turn(body: ChatIn, open_advisor: AdvisorOpenerDep) -> ChatIn:
+def check_advisor_turn(
+    body: ChatIn, open_advisor: AdvisorOpenerDep, caller: AdvisorCallerDep
+) -> ChatIn:
     """The message, once the budget and its conversation allow an answer now.
 
     A dependency, so its refusals leave as HTTP codes: an HTTPException raised inside the
@@ -187,7 +196,7 @@ def check_advisor_turn(body: ChatIn, open_advisor: AdvisorOpenerDep) -> ChatIn:
     """
     with open_advisor() as (ask, _):
         try:
-            ask.check(body.thread_id, today_in_bogota().date())
+            ask.check(body.thread_id, today_in_bogota().date(), caller.budget_usd)
         except KNOWN_ERRORS as error:
             raise _http_error(error) from error
     return body
@@ -198,10 +207,11 @@ AdvisorTurnCheckDep = Annotated[ChatIn, Depends(check_advisor_turn)]
 
 @router.post("/advisor/chat/stream", response_class=EventSourceResponse)
 def chat_stream(
-    remaining: AdvisorRateLimitDep,
+    advisor_pass: AdvisorRateLimitDep,
     body: AdvisorTurnCheckDep,
     turn_profile: TurnProfileDep,
     open_advisor: AdvisorOpenerDep,
+    caller: AdvisorCallerDep,
 ) -> Iterator[ServerSentEvent]:
     """Answer one message as Server-Sent Events, telling each tool as it starts and ends.
 
@@ -216,13 +226,27 @@ def chat_stream(
     """
     events: queue.Queue[ServerSentEvent | None] = queue.Queue()
     today = today_in_bogota().date()
-    remaining_today = remaining.day if remaining is not None else None
+    remaining_today = advisor_pass.remaining_today if advisor_pass is not None else None
+
+    def give_back() -> None:
+        # Before the event leaves: the client may ask again the moment it reads it.
+        if advisor_pass is not None:
+            advisor_pass.refund()
 
     def run() -> None:
         try:
-            events.put(
-                _run_turn(open_advisor, body, turn_profile, today, events.put, remaining_today)
+            last = _run_turn(
+                open_advisor,
+                body,
+                turn_profile,
+                today,
+                events.put,
+                remaining_today,
+                caller.budget_usd,
             )
+            if last.event == "error":
+                give_back()
+            events.put(last)
         finally:
             events.put(None)  # end of the stream
 
@@ -235,6 +259,7 @@ def chat_stream(
         except queue.Empty:
             logger.error("advisor turn still running after %s s", TURN_TIMEOUT_SECONDS)
             status, detail = ADVISOR_ERRORS[AdvisorLimitError]
+            give_back()
             yield _event("error", StreamErrorOut(status=status, detail=detail))
             return
         if event is None:
@@ -249,6 +274,7 @@ def _run_turn(
     today: date,
     put: Callable[[ServerSentEvent], None],
     remaining_today: int | None,
+    budget_usd: Decimal,
 ) -> ServerSentEvent:
     """Run one turn, putting a `step` event per tool start and end; return the last event."""
 
@@ -264,6 +290,7 @@ def _run_turn(
                     today,
                     on_step,
                     context=TurnContext(profile=turn_profile.profile),
+                    budget_usd=budget_usd,
                 )
             except AdvisorLimitError:
                 session.commit()

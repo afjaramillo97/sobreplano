@@ -4,9 +4,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
+from sobreplano.domain.accounts import Account, AuthUser, Identity
 from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
 from sobreplano.domain.catalog import (
     Developer,
@@ -17,9 +18,9 @@ from sobreplano.domain.catalog import (
     UnitType,
 )
 from sobreplano.domain.catalog_health import CatalogEntry, ProjectSnapshot
-from sobreplano.domain.consent import ConsentEvent, ConsentPurpose
+from sobreplano.domain.consent import ConsentEvent, ConsentPurpose, SubjectKind
 from sobreplano.domain.developer_report import DeveloperReport, Month
-from sobreplano.domain.events import EventKind
+from sobreplano.domain.events import EventKind, SiteEventKind, SiteTotals
 from sobreplano.domain.listings import (
     DeveloperSummary,
     ProjectDetail,
@@ -248,6 +249,9 @@ class RateLimitRepository(Protocol):
         """Delete windows that started before `before`; returns how many."""
         ...
 
+    def refund_day(self, bucket: str, client_key: str, day_start: datetime) -> None: ...
+    def days_of(self, bucket: str, client_key: str) -> dict[datetime, int]: ...  # by day start
+    def forget(self, bucket: str, client_key: str) -> None: ...  # every window of a client
     def usage_since(self, since: datetime) -> list[ClientUsage]:
         """Each client's usage per group in the windows started at or after since."""
         ...
@@ -322,13 +326,44 @@ class ConsentRepository(Protocol):
 
     def active_purpose(self, code: str) -> ConsentPurpose | None: ...  # the active version
     def add(self, event: ConsentEvent) -> ConsentEvent: ...  # with id and created_at set
-    def latest(self, subject_ref: UUID, purpose_code: str) -> ConsentEvent | None: ...
+    def latest(
+        self, subject_kind: SubjectKind, subject_ref: UUID, purpose_code: str
+    ) -> ConsentEvent | None: ...
+    def events_of(
+        self, subject_kind: SubjectKind, subject_ref: UUID
+    ) -> list[ConsentEvent]: ...  # oldest first
 
 
 class ProjectEventRepository(Protocol):
     """Daily totals of views and clicks per project (SPEC 16). Flushes, never commits."""
 
     def count(self, slug: str, kind: EventKind, day: date) -> bool: ...  # False: no such project
+
+
+class SiteEventRepository(Protocol):
+    """Daily totals of the site as a whole (SPEC 17a). Flushes, never commits."""
+
+    def count(self, kind: SiteEventKind, detail: str, day: date) -> None: ...
+    def totals(self, since: date, until: date) -> SiteTotals: ...  # both days included
+
+
+class TokenVerifier(Protocol):
+    """Checks the access tokens of Supabase Auth (SPEC 17a)."""
+
+    def verify(self, token: str) -> Identity: ...  # InvalidTokenError, IdentityUnavailableError
+
+
+class AccountRepository(Protocol):
+    """Accounts and the users of Supabase Auth behind them (SPEC 17a). Flushes, never commits."""
+
+    def user(self, user_id: UUID) -> AuthUser | None: ...  # None once deleted
+    def get(self, user_id: UUID) -> Account | None: ...  # None before the last screen
+    def add(self, user_id: UUID, display_name: str) -> bool: ...  # False: it already existed
+    def rename(self, user_id: UUID, display_name: str) -> Account | None: ...
+    def drop_other_access(self, user_id: UUID, keep_session: UUID | None) -> None: ...
+    def stored_identity(self, user_id: UUID) -> dict[str, Any]: ...  # for the download
+    def delete(self, user_id: UUID) -> None: ...  # the user, with everything that hangs from it
+    def delete_unfinished(self, before: datetime) -> int: ...  # users without an account
 
 
 class SubsidyBracketQuery(Protocol):

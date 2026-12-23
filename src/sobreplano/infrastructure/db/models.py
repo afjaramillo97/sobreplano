@@ -31,9 +31,10 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from sobreplano.domain.accounts import PromptReason, SignInMethod
 from sobreplano.domain.catalog import HousingClass, Municipality, SaleStatus
 from sobreplano.domain.consent import ConsentChannel, PurposeStatus, SubjectKind
-from sobreplano.domain.events import EventKind
+from sobreplano.domain.events import EventKind, SiteEventKind
 from sobreplano.domain.media import MediaKind
 from sobreplano.domain.pricing import ObservationSource
 from sobreplano.domain.regulations import DocumentKind, DocumentStatus
@@ -327,6 +328,37 @@ class ProjectEventsDailyRow(Base):
     count: Mapped[int] = mapped_column(Integer)
 
 
+def _one_of(values: type[enum.StrEnum]) -> str:
+    return ", ".join(f"'{value}'" for value in values)
+
+
+# The details each kind accepts: closed lists, so no free text can reach the table.
+SITE_EVENT_DETAIL = (
+    f"(kind IN ('auth_prompt', 'account_created') AND detail IN ({_one_of(PromptReason)}))"
+    f" OR (kind = 'sign_in_method' AND detail IN ({_one_of(SignInMethod)}))"
+)
+
+
+class SiteEventsDailyRow(Base):
+    """Row of `site_events_daily`: invitations shown and accounts opened in a day (SPEC 17a).
+
+    A total and nothing else, as project_events_daily.
+    """
+
+    __tablename__ = "site_events_daily"
+    __table_args__ = (
+        CheckConstraint("count > 0", name="count_positive"),
+        CheckConstraint(SITE_EVENT_DETAIL, name="detail_known"),
+    )
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[SiteEventKind] = mapped_column(
+        _str_enum(SiteEventKind, "site_event_kind"), primary_key=True
+    )
+    detail: Mapped[str] = mapped_column(Text, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer)
+
+
 # https only, except the fictitious catalog's local file server (SPEC 14, step 9).
 _SAFE_URL = "(length({0}) <= 500 AND ({0} LIKE 'https://%' OR {0} LIKE 'http://127.0.0.1:4410/%'))"
 
@@ -470,6 +502,25 @@ class MinimumWageRow(TimestampsMixin, Base):
     amount_cop: Mapped[int] = mapped_column(Integer)
     decree: Mapped[str] = mapped_column(Text)
     source_url: Mapped[str] = mapped_column(Text)
+
+
+class AccountRow(TimestampsMixin, Base):
+    """Row of `accounts`: the name of a person who finished signing up (SPEC 17a).
+
+    user_id is a foreign key to auth.users with ON DELETE CASCADE, written by hand in migration
+    0016: Alembic does not see Supabase's schema. The email is not copied here.
+    """
+
+    __tablename__ = "accounts"
+    __table_args__ = (
+        CheckConstraint(
+            "char_length(display_name) BETWEEN 1 AND 40 AND display_name = btrim(display_name)",
+            name="display_name_length",
+        ),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    display_name: Mapped[str] = mapped_column(Text)
 
 
 class ConsentPurposeRow(CreatedAtMixin, Base):

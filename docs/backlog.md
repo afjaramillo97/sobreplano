@@ -304,3 +304,24 @@ Raised in step 1 of SPEC 15c (2026-12-20).
 - **Credits in the report.** The wage check's Tavily searches are not counted in the report's
   credits (the Tavily source's are).
 
+
+## Accounts: contacts for the developers
+
+Raised in step 9 of SPEC 17a (2026-12-23), for SPEC 20.
+
+- **What the owner wants.** To offer developers a contact with more context, such as the full name
+  and photo that Google gives. Supabase Auth keeps both while the account exists.
+- **What it needs.** A purpose and permission of its own (Ley 1581, art. 4: a datum serves only the
+  purpose it was authorized for), saying with which developer, why and through which channel, and a
+  new version of the policy. The `account` permission does not cover it: its notice says the data is
+  not shared with developers. Whoever only gave that one is asked again.
+
+## Accounts: deleting the ones nobody uses
+
+Raised in SPEC 17a (2026-12-23).
+
+- Decreto 1377, art. 11, asks not to keep data longer than its purpose needs, and an account nobody
+  opens for years has none left. Nothing deletes them today.
+- An option: after two years without a sign-in, an email with a month's notice, then the same path as
+  `DELETE /me`. The first one could only be due at the start of 2029, so there is time. It needs the
+  period in the policy (a new version) and `auth.users.last_sign_in_at`.

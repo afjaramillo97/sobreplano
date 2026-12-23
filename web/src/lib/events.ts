@@ -1,6 +1,6 @@
 /**
- * Views and clicks per project (SPEC 16): one beacon to POST /events, which adds one to the
- * day's total. It carries the project and the kind, nothing about the person: no cookie, no id.
+ * Views and clicks per project (SPEC 16), and invitations to open an account (SPEC 17a): one
+ * beacon to POST /events, which adds one to the day's total. It carries the project and the kind, nothing about the person: no cookie, no id.
  *
  * Each (project, kind) goes once per browser session, remembered in sessionStorage, and only
  * from a visible tab. The markup says what counts: data-event on a link or button, inside an
@@ -19,7 +19,10 @@ const KINDS: readonly string[] = [
   "advisor_link",
 ] satisfies EventKind[];
 
-/** The events already sent in this session, as "slug:kind". */
+/** Why an invitation to open an account was shown (SPEC 17a). */
+export type PromptReason = "header" | "advisor_quota" | "advisor_budget";
+
+/** The events already sent in this session, as "slug:kind" or "auth_prompt:reason". */
 export const SENT_KEY = "sobreplano.eventos.v1";
 
 /** What sending needs from the browser, so the tests can stand in for it. */
@@ -61,12 +64,21 @@ function sentBefore(storage: Storage | null): Set<string> {
 
 /** Counts one event, unless it already was in this session or the tab is hidden. Never throws. */
 export function countEvent(project: string, kind: EventKind, browser: Browser = currentBrowser()): boolean {
-  const key = `${project}:${kind}`;
+  return countOnce(`${project}:${kind}`, { project, kind }, browser);
+}
+
+/** Counts an invitation to open an account, under the same rules. */
+export function countPrompt(reason: PromptReason, browser: Browser = currentBrowser()): boolean {
+  // A slug has no underscore, so this key is never a project's.
+  return countOnce(`auth_prompt:${reason}`, { site: "auth_prompt", detail: reason }, browser);
+}
+
+function countOnce(key: string, event: Record<string, string>, browser: Browser): boolean {
   if (!browser.apiUrl || !browser.visible() || sentHere.has(key)) return false;
   const sent = sentBefore(browser.storage);
   if (sent.has(key)) return false;
   try {
-    const body = new Blob([JSON.stringify({ project, kind })], { type: "application/json" });
+    const body = new Blob([JSON.stringify(event)], { type: "application/json" });
     if (!browser.beacon(`${browser.apiUrl}/events`, body)) return false;
   } catch {
     // Counting must never get in the way of the click.

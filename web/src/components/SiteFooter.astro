@@ -1,5 +1,11 @@
 ---
 // The kit's footer: brand, the columns that exist (no social links) and the rights line.
+import { formatDate } from "@/lib/format";
+import { bogotaDay, policyToAnnounce } from "@/lib/legal";
+import { loadPolicies } from "@/lib/privacy-texts";
+
+// Announced before it rules, as section 12 of the policy promises (SPEC 17a).
+const nextPolicy = policyToAnnounce(loadPolicies(), bogotaDay());
 const year = new Date().getFullYear();
 const linkClass =
   "text-body font-medium text-text-secondary transition-colors duration-(--duration-fast) hover:text-text-primary";
@@ -27,6 +33,20 @@ const linkClass =
     </nav>
   </div>
   <div class="page border-t-(length:--border-width-default) border-border py-6">
+    {
+      nextPolicy && (
+        <p class="mb-2 text-body-sm text-text-secondary">
+          Desde el {formatDate(nextPolicy.effectiveOn)} rige una nueva{" "}
+          <a
+            href={`/privacidad/v${nextPolicy.version}/`}
+            class="font-bold text-action-soft-text underline underline-offset-2"
+          >
+            política de tratamiento de datos
+          </a>
+          .
+        </p>
+      )
+    }
     <p class="text-body-sm text-text-muted">© {year} Sobreplano. Todos los derechos reservados.</p>
   </div>
 </footer>

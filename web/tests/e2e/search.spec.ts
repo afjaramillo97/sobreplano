@@ -257,6 +257,9 @@ test("the CSP adds only what the map and the covers need", async ({ page }) => {
   // local image server.
   expect(directive("img-src")).toMatch(/^img-src 'self' data: blob:( http:\/\/127\.0\.0\.1:4410)?$/);
   expect(directive("worker-src")).toBe("worker-src 'self'");
-  expect(directive("connect-src")).toMatch(/^connect-src 'self'( \S+)? https:\/\/tiles\.openfreemap\.org$/);
+  // With accounts on, every page also has the two origins of the sign-in (SPEC 17a).
+  expect(directive("connect-src")).toMatch(
+    /^connect-src 'self'( \S+)? https:\/\/tiles\.openfreemap\.org( https:\/\/accounts\.google\.com\/gsi\/ \S+)?$/,
+  );
   expect(directive("default-src")).toBe("default-src 'self'");
 });

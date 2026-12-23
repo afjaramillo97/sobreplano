@@ -10,6 +10,7 @@
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Select } from "@/components/ui/select";
 import type { ConsentRecord } from "@/lib/privacy-store";
 import {
@@ -121,35 +122,6 @@ function ProfileFields({ value, onChange, disabled, minimumWage, suggestion }: F
   );
 }
 
-function Checkbox({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  children: string;
-}) {
-  return (
-    <label className="flex cursor-pointer items-start gap-3 text-body-sm text-text-primary">
-      {/* Native, drawn like ui/checkbox, in the action color even unchecked (DESIGN.md, rule 11). */}
-      <span className="relative mt-0.5 flex size-5 shrink-0">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(event) => onChange(event.target.checked)}
-          className="peer size-5 cursor-pointer appearance-none rounded-sm border-(length:--border-width-strong) border-primary bg-background outline-hidden checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1 left-[7px] hidden h-2.5 w-1.5 rotate-45 border-r-2 border-b-2 border-primary-foreground peer-checked:block"
-        />
-      </span>
-      <span>{children}</span>
-    </label>
-  );
-}
-
 type ConsentProps = {
   notice: ProfileNotice;
   minimumWage: number | null;
@@ -194,18 +166,18 @@ export function ProfileConsent({ notice, minimumWage, suggestion, onSave }: Cons
         dangerouslySetInnerHTML={{ __html: notice.html }}
       />
       <div className="flex flex-col gap-3">
-        <Checkbox
+        <NativeCheckbox
           checked={permission}
           onChange={setPermission}
         >
           {notice.checkboxes[0]}
-        </Checkbox>
-        <Checkbox
+        </NativeCheckbox>
+        <NativeCheckbox
           checked={adult}
           onChange={setAdult}
         >
           {notice.checkboxes[1]}
-        </Checkbox>
+        </NativeCheckbox>
       </div>
       <ProfileFields
         value={value}

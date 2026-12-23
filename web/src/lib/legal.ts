@@ -70,10 +70,37 @@ export function parsePolicy(text: string): Policy {
   const [, front = "", body = ""] = match;
   const version = Number(/^version:\s*(\d+)\s*$/m.exec(front)?.[1]);
   const effectiveOn = /^effective_on:\s*"?([^"\n]+)"?\s*$/m.exec(front)?.[1] ?? "";
-  if (!Number.isInteger(version) || version < 1 || !effectiveOn) {
-    throw new Error("the policy's front matter needs version and effective_on");
+  // The day decides which policy the site shows, so any other form stops the build.
+  if (!Number.isInteger(version) || version < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveOn)) {
+    throw new Error("the policy's front matter needs version and effective_on, as YYYY-MM-DD");
   }
   return { version, effectiveOn, body: body.trim() };
+}
+
+/** Days before a new policy rules in which the footer announces it (SPEC 17a; policy, section 12). */
+export const POLICY_NOTICE_DAYS = 3;
+
+/** The day it is in Bogotá, as YYYY-MM-DD: policies start to rule on Colombian dates. */
+export function bogotaDay(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(now);
+}
+
+/** The policy that rules on a day: the newest whose date has come. Throws when none has. */
+export function policyInForce(policies: readonly Policy[], day: string): Policy {
+  const ruling = policies.filter((policy) => policy.effectiveOn <= day).sort((a, b) => b.version - a.version)[0];
+  if (!ruling) throw new Error(`no policy rules on ${day}`);
+  return ruling;
+}
+
+/** The next policy, once it is POLICY_NOTICE_DAYS or fewer from ruling; null otherwise. */
+export function policyToAnnounce(policies: readonly Policy[], day: string): Policy | null {
+  const limit = new Date(`${day}T00:00:00Z`);
+  limit.setUTCDate(limit.getUTCDate() + POLICY_NOTICE_DAYS);
+  const until = limit.toISOString().slice(0, 10);
+  const next = policies
+    .filter((policy) => policy.effectiveOn > day && policy.effectiveOn <= until)
+    .sort((a, b) => a.version - b.version)[0];
+  return next ?? null;
 }
 
 /** The version in a legal file's name: ".../v3.es.md" -> 3. */

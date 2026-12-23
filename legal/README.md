@@ -7,6 +7,7 @@ Written in Spanish first; the English file says the same.
 | --- | --- | --- |
 | `policy/v{n}.es.md`, `policy/v{n}.en.md` | Data protection policy (Ley 1581 de 2012, Decreto 1377 de 2013) | `/privacidad/` (latest, Spanish) and `/privacidad/v{n}/` (every version) |
 | `notices/advisor_profile/v{n}.{lang}.md` | Notice and checkboxes of the subsidy profile permission (`advisor_profile`) | The permission dialog in `/asesor/` |
+| `notices/account/v{n}.{lang}.md` | Notice and checkboxes of the account permission (`account`) | The last step of creating an account |
 | `notices/advisor_chat/v{n}.{lang}.md` | One-line notice under the advisor's message box | `/asesor/` |
 
 Rules:

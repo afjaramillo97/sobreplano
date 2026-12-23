@@ -245,7 +245,9 @@ Los textos están escritos y se entregan aparte de este spec (`0002-…-legal-te
 - `legal/notices/account/v1.{es,en}.md`: el aviso y las dos casillas de la pantalla 3.
 - `legal/policy/v3.{es,en}.md`: la v2 más los datos de la cuenta, el ingreso con Google, el correo de los códigos, cómo borrar la cuenta y los plazos.
 
-La política v3 solo añade; no cambia la finalidad del perfil de subsidio, así que ese permiso no se vuelve a pedir. **La sección 12 obliga a avisar antes de que rija:** el sitio muestra una línea en el pie durante los 3 días previos a su fecha.
+La política v3 solo añade; no cambia la finalidad del perfil de subsidio, así que ese permiso no se vuelve a pedir. **La sección 12 obliga a avisar antes de que rija:** el sitio muestra una línea en el pie durante los 3 días previos a su fecha. La v3 rige desde el 23 de diciembre de 2026, sin esos 3 días: el sitio aún no se ha divulgado y ninguna cuenta existe. La línea queda para las siguientes _(Andrés, 23 dic)_.
+
+**Enmiendas del paso 9** _(Andrés, 23 dic)_: el aviso y la política dicen que el nombre completo y el enlace de la foto que entrega Google quedan guardados con la cuenta y solo sirven para proponer el primer nombre; la política agrega que los registros técnicos del ingreso duran 1 día (el aviso no lo dice). Usar esos datos para ofrecer contactos a constructoras necesita otra autorización: SPEC 20.
 
 ## Lo que hace Andrés, con mi guía
 

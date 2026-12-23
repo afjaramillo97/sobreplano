@@ -209,7 +209,7 @@ describe("Google's button", () => {
 describe("texts", () => {
   it("says how the person signs in, and the countdown", () => {
     expect(signInMethodsText(["email"])).toBe("Con un código que enviamos a tu correo.");
-    expect(signInMethodsText(["google"])).toBe("Con tu cuenta de Google.");
+    expect(signInMethodsText(["google"])).toBe("Con Google o con un código que enviamos a tu correo.");
     expect(signInMethodsText(["email", "google"])).toBe("Con Google o con un código que enviamos a tu correo.");
     expect([countdown(59), countdown(5)]).toEqual(["0:59", "0:05"]);
   });

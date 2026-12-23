@@ -52,8 +52,9 @@ the site is built, whether there is anything to see. Off, the site is as before.
 Checked on 2026-12-22 with the Supabase CLI 2.122.0 (Auth `v2.197.0`) in a throwaway project with
 its own ports, an ES256 signing key and "confirm email" on. There was no Google client yet, so the
 `id_token` checks used the Keycloak provider with a local OIDC issuer: they exercise Supabase's own
-linking and captcha code, not Google. **The checks marked (G) are repeated with the real Google
-client before accounts are turned on.**
+linking and captcha code, not Google. **The checks marked (G) were repeated in production with the
+real Google client on 2026-12-23**, right after accounts were turned on: the client only accepts that
+origin.
 
 ### 1. `auth.users` in CI, and who may delete there
 
@@ -98,6 +99,12 @@ for our client there is no user.
 One account both times: the same `auth.users.id`, with the provider that came first in the session's
 `identities`. It needs the provider to say `email_verified: true`, which Google does.
 
+In production, 2026-12-23, one `auth.users` row and one `accounts` row in both orders:
+
+- **Google, then a code:** `identities` keeps only `google`. The code always works, so "Cómo ingresas"
+  names both ways.
+- **A code, then Google:** `identities` has `email` and `google`.
+
 ### 5. Taking an account before its owner arrives
 
 Someone calls Supabase directly and registers another person's email with a password:
@@ -123,7 +130,14 @@ the iframe arrives, and without them its icon grows to the width of the page. Th
 sets its own height, hides what overflows and keeps the placeholder invisible. Their hashes are not added: they change whenever
 Google changes the script.
 
-What is left to see with a real client is the finished button, the popup and the sign-in.
+In production, 2026-12-23: the finished button, the popup and the sign-in work. The script is asked
+for only when the window opens, so the button takes a moment; a still block holds its place until the
+iframe loads.
+
+**Safari is different.** There Google lays a transparent `div[role=button]` over the iframe, and that
+layer takes the tap. Our rule for the placeholder hid it too, so on an iPhone the button showed and did
+nothing (found that day on a real one). The rule now skips what follows an iframe. Playwright runs only
+Chromium: after touching this button, try it in WebKit too.
 
 ### 7. What stays after deleting
 

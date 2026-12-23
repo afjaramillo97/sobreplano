@@ -1,6 +1,6 @@
 # SPEC 17a — Cuentas: ingreso sin contraseña, "Mi cuenta" y cupo del asesor
 
-> **Estado:** aprobado
+> **Estado:** implementado (2026-12-23; encendido y revisado en producción, PR #90 y PR de cierre. Quince de los dieciséis criterios: falta repetir en un Android la cuenta de Gmail con código)
 > **Depende de:** SPEC 12, SPEC 15b, SPEC 16
 > **Fecha:** 2026-12-22
 > **Objetivo:** Que una persona pueda crear su cuenta en menos de un minuto, con Google o con un código de 6 dígitos a cualquier correo, sin contraseña; que vea, descargue y borre lo que Sobreplano guarda de ella; y que el asesor dé más preguntas a quien tiene cuenta, sin cerrar nada de lo que hoy es público.
@@ -148,6 +148,13 @@ Tres límites que ya puso el sitio y que aquí también rigen:
 - "Descargar" y "Borrar" con un ingreso de más de 15 minutos abren la misma ventana, que pide un código nuevo al correo de la cuenta, sin Google.
 - La conversación del asesor recibe el foco del teclado: con la invitación debajo, un hilo de solo texto no se podía desplazar sin ratón.
 - La CI construye el sitio con cuentas encendidas y valores de nadie; apagadas, las cubre `accounts-csp.test.ts`.
+
+**Enmiendas del cierre** _(tras las pruebas en producción, 23 dic)_:
+
+- Mientras llega el botón de Google se ve un bloque lavanda quieto de su tamaño (`ui/skeleton.tsx`): el hueco vacío parecía un error. El código de Google se sigue pidiendo solo al abrir la ventana.
+- "Cómo ingresas" nombra siempre el código: a una cuenta creada con Google, Supabase no le anota esa forma, pero también sirve.
+- En Safari, Google pone sobre el iframe una capa que recibe el toque, y la regla que esconde el dibujo provisional la escondía también: en iPhone el botón no hacía nada. Ahora solo se esconde lo que no va después de un iframe.
+- Quien borra su cuenta y crea otra sin recargar `/cuenta/` ve la nueva, no "Borramos tu cuenta".
 
 ### Dónde se invita
 
@@ -304,22 +311,22 @@ Un commit por paso, en inglés.
 
 Cada criterio se verifica pegando el comando y su salida en el PR (constitución, principio 6), y se marca aquí.
 
-- [ ] `docs/accounts.md` responde las siete verificaciones del paso 1.
-- [ ] Tests unitarios y de integración, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; las tablas nuevas cerradas al API de Supabase.
-- [ ] Un token con firma, algoritmo, emisor o audiencia ajenos, o vencido, recibe 401 en cada ruta de `/me`.
-- [ ] Con el token de la persona A no se lee ni cambia nada de la persona B en ninguna ruta.
-- [ ] `POST /consents` con `account` da 422, y un evento `anon` con el id de una cuenta no cambia los permisos de esa cuenta.
-- [ ] Sin cuenta, la pregunta 11 da 429 y la invitación ya estaba visible después de la 10; con cuenta, la 31 da 429. Una pregunta que termina en 503 no baja el contador.
-- [ ] Con 0,12 USD gastados en el día, sin cuenta da 503 y con cuenta responde.
-- [ ] En producción, desde un Android real: crear una cuenta con código en Gmail y en Outlook o Hotmail, y otra con Google, en menos de un minuto cada una. El correo pasa DKIM y DMARC y no trae enlaces.
-- [ ] La ventana, la cabecera y `/cuenta/` están comparadas con su pantalla del kit en escritorio y celular, y cada diferencia está en la tabla de "Diseño visual". `pnpm rules` y axe en verde.
-- [ ] Desde el navegador de Instagram no aparece el botón de Google y el código funciona.
-- [ ] Entrar con Google y con código al mismo correo lleva a la misma cuenta.
-- [ ] "Descargar mis datos" trae todo lo guardado; "Borrar mi cuenta" deja en la base solo los eventos de autorización, también en el esquema `auth` (consulta pegada en el PR).
-- [ ] Al cargar cualquier página sin abrir la ventana no hay peticiones a Google, a Supabase ni a Turnstile (salvo `/asesor/`, como hoy), y Lighthouse no baja de los umbrales actuales.
-- [ ] Una cuenta abandonada en la pantalla 3 desaparece en la limpieza siguiente.
-- [ ] `/privacidad/` muestra la v3 desde su fecha, y las v1 y v2 siguen publicadas.
-- [ ] Todos los workflows en verde.
+- [x] `docs/accounts.md` responde las siete verificaciones del paso 1. _(Las marcadas (G), repetidas en producción con el cliente real de Google.)_
+- [x] Tests unitarios y de integración, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; las tablas nuevas cerradas al API de Supabase. _(PR #90 y #91; `test_supabase_api_closed.py`, y en la nube, RLS activo y ningún permiso para `anon` ni `authenticated`. La Data API está apagada.)_
+- [x] Un token con firma, algoritmo, emisor o audiencia ajenos, o vencido, recibe 401 en cada ruta de `/me`. _(`test_token_verifier.py` y `test_without_a_good_token_every_route_is_401`; en producción, `/api/me` da 401 sin token y con uno falso.)_
+- [x] Con el token de la persona A no se lee ni cambia nada de la persona B en ninguna ruta. _(`test_nothing_of_another_person_is_read_or_changed`.)_
+- [x] `POST /consents` con `account` da 422, y un evento `anon` con el id de una cuenta no cambia los permisos de esa cuenta. _(`test_bad_events_are_refused` y `test_an_anonymous_event_with_an_accounts_id_says_nothing_about_it`.)_
+- [x] Sin cuenta, la pregunta 11 da 429 y la invitación ya estaba visible después de la 10; con cuenta, la 31 da 429. Una pregunta que termina en 503 no baja el contador. _(`test_advisor_quota.py` y `accounts.spec.ts`.)_
+- [x] Con 0,12 USD gastados en el día, sin cuenta da 503 y con cuenta responde. _(`test_the_reserve_is_for_the_accounts`.)_
+- [ ] En producción, desde un Android real: crear una cuenta con código en Gmail y en Outlook o Hotmail, y otra con Google, en menos de un minuto cada una. El correo pasa DKIM y DMARC y no trae enlaces. _(23 dic: las tres cuentas se crearon en producción; en la base, del registro al permiso pasan 40 s con Google y 22 s con código en Gmail, y Andrés no notó demoras en la de Outlook; SPF, DKIM y DMARC en PASS en Gmail, y sin enlaces. La de Gmail con código se hizo en Chrome de escritorio: falta en un Android. El código de prueba llegó a no deseado en Outlook: `docs/backlog.md`.)_
+- [x] La ventana, la cabecera y `/cuenta/` están comparadas con su pantalla del kit en escritorio y celular, y cada diferencia está en la tabla de "Diseño visual". `pnpm rules` y axe en verde. _(Comparadas con la maqueta aprobada en el PR #90; el botón real de Google, visto en producción. Las diferencias nuevas están en "Enmiendas del cierre".)_
+- [x] Desde el navegador de Instagram no aparece el botón de Google y el código funciona. _(Probado por Andrés en producción, 23 dic.)_
+- [x] Entrar con Google y con código al mismo correo lleva a la misma cuenta. _(En producción y en los dos órdenes: una fila en `auth.users` y una en `accounts`.)_
+- [x] "Descargar mis datos" trae todo lo guardado; "Borrar mi cuenta" deja en la base solo los eventos de autorización, también en el esquema `auth` (consulta pegada en el PR). _(`test_deleting_leaves_only_the_record_of_the_permission`; en producción, dos cuentas borradas: de cada una quedan sus dos eventos y nada en `auth`.)_
+- [x] Al cargar cualquier página sin abrir la ventana no hay peticiones a Google, a Supabase ni a Turnstile (salvo `/asesor/`, como hoy), y Lighthouse no baja de los umbrales actuales. _(`accounts.spec.ts` y Lighthouse en la CI del PR #90.)_
+- [x] Una cuenta abandonada en la pantalla 3 desaparece en la limpieza siguiente. _(`test_only_old_users_without_an_account_are_unfinished`; no se esperó una limpieza real en producción.)_
+- [x] `/privacidad/` muestra la v3 desde su fecha, y las v1 y v2 siguen publicadas. _(`/privacidad/` y `/privacidad/v1/`, `v2/` y `v3/` dan 200 en producción.)_
+- [x] Todos los workflows en verde. _(`main` en `de42126`: ci, deploy-api, deploy-scraper y deploy-web.)_
 
 ## Decisiones tomadas y descartadas
 

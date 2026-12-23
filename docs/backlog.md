@@ -325,3 +325,14 @@ Raised in SPEC 17a (2026-12-23).
 - An option: after two years without a sign-in, an email with a month's notice, then the same path as
   `DELETE /me`. The first one could only be due at the start of 2029, so there is time. It needs the
   period in the policy (a new version) and `auth.users.last_sign_in_at`.
+
+## Accounts: codes in Outlook's junk folder
+
+Raised in SPEC 17a (2026-12-23). To look at before advertising the site.
+
+- **What happens.** The test code reached Gmail's inbox and Outlook's junk folder. SPF, DKIM and DMARC
+  pass in Gmail, and the domain is from 2026-11-30: the likely cause is that it has no reputation yet.
+  The code's screen says to look in spam, and Google is another way in.
+- **An option:** a custom MAIL FROM (a subdomain of ours instead of `amazonses.com`), with Terraform
+  and an MX and a TXT record in Cloudflare. It gives no guarantee with Outlook. DMARC asks for strict SPF
+  alignment (`aspf=s`), so a subdomain would still pass through DKIM only.

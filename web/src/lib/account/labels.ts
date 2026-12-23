@@ -44,12 +44,12 @@ export function failureText(failure: AuthFailure): string {
   }
 }
 
-/** "Con Google o con un código que enviamos a tu correo." */
+/** "Con Google o con un código que enviamos a tu correo." The code always works: Supabase does not
+    list it for an account that was made with Google. */
 export function signInMethodsText(methods: readonly string[]): string {
-  const google = methods.includes("google");
-  const email = methods.includes("email");
-  if (google && email) return "Con Google o con un código que enviamos a tu correo.";
-  return google ? "Con tu cuenta de Google." : "Con un código que enviamos a tu correo.";
+  return methods.includes("google")
+    ? "Con Google o con un código que enviamos a tu correo."
+    : "Con un código que enviamos a tu correo.";
 }
 
 /** "0:59". */

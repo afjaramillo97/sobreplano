@@ -64,6 +64,8 @@ export default function AccountPage() {
       if (!account) return setState((last) => (last.kind === "ready" ? { kind: "signed-out" } : last));
       if (now.kind === "ready" && account.id !== now.me.id) void load();
       if (now.kind === "signed-out") void load();
+      // Signing up again from the header: what was said of the deleted account is over.
+      if (now.kind === "deleted" && account.id !== now.record.id) void load();
     });
   }, [load]);
 

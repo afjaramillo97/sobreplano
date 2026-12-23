@@ -25,6 +25,8 @@ export const EVENTS_PATH = "/events";
 export const ME_PATH = "/me";
 export const TURNSTILE_HEADER = "x-turnstile-token";
 export const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+/** Why an invitation to open an account was shown: PromptReason of the API. */
+export const PROMPT_REASONS = ["header", "advisor_quota", "advisor_budget"] as const;
 /** What POST /events counts (SPEC 16); the API's EventKind. */
 export const EVENT_KINDS = ["view", "site", "whatsapp", "tour", "video", "plan", "advisor_link"] as const;
 export const MAX_EVENT_BYTES = 256;
@@ -136,7 +138,10 @@ export function isBot(userAgent: string | null): boolean {
   return !userAgent || BOT_AGENT.test(userAgent);
 }
 
-/** The event of a body, rebuilt with only its two fields; null if it is too long or not one. */
+/**
+ * The event of a body, rebuilt with only its two fields; null if it is too long or not one.
+ * It is of a project (SPEC 16) or an invitation to open an account (SPEC 17a).
+ */
 export function parseEvent(body: string): string | null {
   if (new TextEncoder().encode(body).length > MAX_EVENT_BYTES) return null;
   let value: unknown;
@@ -145,7 +150,13 @@ export function parseEvent(body: string): string | null {
   } catch {
     return null;
   }
-  if (typeof value !== "object" || value === null || !("project" in value) || !("kind" in value)) return null;
+  if (typeof value !== "object" || value === null) return null;
+  if ("site" in value && "detail" in value) {
+    const reason = PROMPT_REASONS.find((name) => name === value.detail);
+    if (value.site !== "auth_prompt" || reason === undefined) return null;
+    return JSON.stringify({ site: "auth_prompt", detail: reason });
+  }
+  if (!("project" in value) || !("kind" in value)) return null;
   const { project, kind } = value;
   if (typeof project !== "string" || !PROJECT_SLUG.test(project)) return null;
   const known = EVENT_KINDS.find((name) => name === kind);

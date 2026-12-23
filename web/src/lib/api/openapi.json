@@ -1390,6 +1390,26 @@
         "title": "SignInMethod",
         "type": "string"
       },
+      "SiteEventIn": {
+        "additionalProperties": false,
+        "description": "An invitation to open an account that was shown, and why.\n\nThe other totals of the site are counted by POST /me, never on the browser's word.",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/PromptReason"
+          },
+          "site": {
+            "const": "auth_prompt",
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "detail"
+        ],
+        "title": "SiteEventIn",
+        "type": "object"
+      },
       "UnitTypeDetailOut": {
         "description": "A unit type with its whole price history, oldest first.",
         "properties": {
@@ -1905,13 +1925,21 @@
     },
     "/events": {
       "post": {
-        "description": "Count one view or click of a project today (Bogotá); 404 when it does not exist.",
+        "description": "Count one event today (Bogotá); 404 when its project does not exist.",
         "operationId": "count_event_events_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventIn"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/EventIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SiteEventIn"
+                  }
+                ],
+                "title": "Body"
               }
             }
           },

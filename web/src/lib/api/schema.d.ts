@@ -110,7 +110,7 @@ export interface paths {
         put?: never;
         /**
          * Count Event
-         * @description Count one view or click of a project today (Bogotá); 404 when it does not exist.
+         * @description Count one event today (Bogotá); 404 when its project does not exist.
          */
         post: operations["count_event_events_post"];
         delete?: never;
@@ -918,6 +918,20 @@ export interface components {
          */
         SignInMethod: "email" | "google";
         /**
+         * SiteEventIn
+         * @description An invitation to open an account that was shown, and why.
+         *
+         *     The other totals of the site are counted by POST /me, never on the browser's word.
+         */
+        SiteEventIn: {
+            detail: components["schemas"]["PromptReason"];
+            /**
+             * Site
+             * @constant
+             */
+            site: "auth_prompt";
+        };
+        /**
          * UnitTypeDetailOut
          * @description A unit type with its whole price history, oldest first.
          */
@@ -1138,7 +1152,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EventIn"];
+                "application/json": components["schemas"]["EventIn"] | components["schemas"]["SiteEventIn"];
             };
         };
         responses: {

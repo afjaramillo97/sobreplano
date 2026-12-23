@@ -18,6 +18,7 @@ from sobreplano.application.catalog_health import ReportCatalogHealth
 from sobreplano.domain.catalog import Developer, HousingClass, Project, SaleStatus
 from sobreplano.domain.catalog_health import Finding, HealthReport
 from sobreplano.domain.errors import MailError
+from sobreplano.domain.events import EventKind, SiteEventKind
 from sobreplano.domain.mail import Email
 from sobreplano.domain.regulations import MinimumWage
 from sobreplano.infrastructure.db.catalog_health_query import (
@@ -29,6 +30,8 @@ from sobreplano.infrastructure.db.models import ProjectRow
 from sobreplano.infrastructure.db.price_observation_repository import (
     SqlPriceObservationRepository,
 )
+from sobreplano.infrastructure.db.project_event_repository import SqlProjectEventRepository
+from sobreplano.infrastructure.db.site_event_repository import SqlSiteEventRepository
 
 pytestmark = pytest.mark.integration
 
@@ -71,6 +74,7 @@ def report(session: Session, today: date = TODAY, mailer: FakeMailer | None = No
         SqlCatalogHealthSource(session),
         SqlCatalogSnapshotRepository(session),
         FixedWage(),
+        SqlSiteEventRepository(session),
         mailer or FakeMailer(),
     ).run(today)
 
@@ -157,3 +161,34 @@ def test_a_failed_email_keeps_no_snapshot(session: Session, developer: Developer
     with pytest.raises(MailError):
         report(session, mailer=FakeMailer(MailError("SES refused the email")))
     assert SqlCatalogSnapshotRepository(session).latest_before(date(2026, 10, 22)) is None
+
+
+def test_the_accounts_of_the_seven_days_before_are_told_by_reason(
+    session: Session, developer: Developer
+) -> None:
+    project = add_project(SqlCatalogRepository(session), developer, "Vista")
+    session.flush()
+    views, site = SqlProjectEventRepository(session), SqlSiteEventRepository(session)
+    first, last = date(2026, 10, 14), date(2026, 10, 20)
+    for day in (first, last, TODAY, date(2026, 10, 13)):  # the last two fall outside
+        for _ in range(10):
+            views.count(project.slug, EventKind.VIEW, day)
+        views.count(project.slug, EventKind.SITE, day)
+        site.count(SiteEventKind.AUTH_PROMPT, "advisor_quota", day)
+        site.count(SiteEventKind.ACCOUNT_CREATED, "advisor_quota", day)
+        site.count(SiteEventKind.SIGN_IN_METHOD, "email", day)
+
+    totals = site.totals(first, last)
+    assert totals.project_views == 20
+    assert totals.of(SiteEventKind.AUTH_PROMPT, "advisor_quota") == 2
+    assert totals.of(SiteEventKind.AUTH_PROMPT, "header") == 0
+
+    mailer = FakeMailer()
+    report(session, mailer=mailer)
+    [email] = mailer.sent
+    assert "Cuentas del 2026-10-14 al 2026-10-20" in email.text
+    assert (
+        "- Cupo del asesor: 2 invitaciones, 2 cuentas, 100,0 por cada 1.000 vistas de fichas"
+        in email.text
+    )
+    assert "Cuentas con Google: 0; con código por correo: 2" in email.html

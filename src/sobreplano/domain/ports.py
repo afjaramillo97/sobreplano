@@ -20,7 +20,7 @@ from sobreplano.domain.catalog import (
 from sobreplano.domain.catalog_health import CatalogEntry, ProjectSnapshot
 from sobreplano.domain.consent import ConsentEvent, ConsentPurpose, SubjectKind
 from sobreplano.domain.developer_report import DeveloperReport, Month
-from sobreplano.domain.events import EventKind, SiteEventKind
+from sobreplano.domain.events import EventKind, SiteEventKind, SiteTotals
 from sobreplano.domain.listings import (
     DeveloperSummary,
     ProjectDetail,
@@ -344,6 +344,7 @@ class SiteEventRepository(Protocol):
     """Daily totals of the site as a whole (SPEC 17a). Flushes, never commits."""
 
     def count(self, kind: SiteEventKind, detail: str, day: date) -> None: ...
+    def totals(self, since: date, until: date) -> SiteTotals: ...  # both days included
 
 
 class TokenVerifier(Protocol):

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Browser, countEvent, SENT_KEY } from "../../src/lib/events";
-import { EVENT_KINDS } from "../../worker/bridge";
+import { type Browser, countEvent, countPrompt, SENT_KEY } from "../../src/lib/events";
+import { EVENT_KINDS, parseEvent } from "../../worker/bridge";
 
 /** sessionStorage in a Map; `blocked` makes every call fail. */
 function storage(blocked = false): Storage {
@@ -34,6 +34,25 @@ function browser(changes: Partial<Browser> = {}) {
 }
 
 // The page's own memory outlives a test, so each one uses its own project.
+describe("countPrompt", () => {
+  it("sends the reason once per session, in the form the bridge accepts", async () => {
+    const { value, sent } = browser();
+    expect(countPrompt("advisor_quota", value)).toBe(true);
+    expect(countPrompt("advisor_quota", value)).toBe(false);
+    expect(countPrompt("header", value)).toBe(true);
+    const body = (await sent[0]?.body.text()) ?? "";
+    expect(body).toBe('{"site":"auth_prompt","detail":"advisor_quota"}');
+    expect(parseEvent(body)).toBe(body);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("counts nothing from a hidden tab", () => {
+    const { value, sent } = browser({ visible: () => false });
+    expect(countPrompt("advisor_budget", value)).toBe(false);
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("countEvent", () => {
   it("sends the project and the kind, and nothing else", async () => {
     const { value, sent } = browser();

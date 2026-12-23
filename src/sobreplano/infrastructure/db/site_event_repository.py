@@ -2,11 +2,12 @@
 
 from datetime import date
 
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from sobreplano.domain.events import SiteEventKind
-from sobreplano.infrastructure.db.models import SiteEventsDailyRow
+from sobreplano.domain.events import EventKind, SiteEventKind, SiteTotals
+from sobreplano.infrastructure.db.models import ProjectEventsDailyRow, SiteEventsDailyRow
 
 
 class SqlSiteEventRepository:
@@ -30,3 +31,23 @@ class SqlSiteEventRepository:
                 set_={"count": SiteEventsDailyRow.count + 1},
             )
         )
+
+    def totals(self, since: date, until: date) -> SiteTotals:
+        """What was counted from since to until, both included, with the views of every project."""
+        views = self._session.scalar(
+            select(func.coalesce(func.sum(ProjectEventsDailyRow.count), 0)).where(
+                ProjectEventsDailyRow.kind == EventKind.VIEW,
+                ProjectEventsDailyRow.day.between(since, until),
+            )
+        )
+        rows = self._session.execute(
+            select(
+                SiteEventsDailyRow.kind,
+                SiteEventsDailyRow.detail,
+                func.sum(SiteEventsDailyRow.count),
+            )
+            .where(SiteEventsDailyRow.day.between(since, until))
+            .group_by(SiteEventsDailyRow.kind, SiteEventsDailyRow.detail)
+        )
+        counts = {(kind, detail): int(count) for kind, detail, count in rows}
+        return SiteTotals(since, until, int(views or 0), counts)

@@ -467,10 +467,19 @@ describe("POST /api/events", () => {
     ["a slug with a path", '{"project":"../altos","kind":"view"}'],
     ["no project", '{"kind":"view"}'],
     ["a list", "[]"],
+    ["an unknown reason", '{"site":"auth_prompt","detail":"popup"}'],
+    ["a total only the API counts", '{"site":"account_created","detail":"header"}'],
   ])("refuses %s without calling the API", async (_name, body) => {
     const { calls, fetchFn } = fakeFetch();
     expect((await handleApi(post(body), ENV, fetchFn)).status).toBe(422);
     expect(calls).toEqual([]);
+  });
+
+  it("passes on an invitation with only its two fields", async () => {
+    const { calls, fetchFn } = fakeFetch({}, () => new Response(null, { status: 204 }));
+    const body = '{"site":"auth_prompt","detail":"header","email":"a@b.co"}';
+    expect((await handleApi(post(body), ENV, fetchFn)).status).toBe(204);
+    expect(calls[0]?.init?.body).toBe('{"site":"auth_prompt","detail":"header"}');
   });
 
   it("refuses more than 256 bytes", async () => {

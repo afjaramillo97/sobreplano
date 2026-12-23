@@ -55,6 +55,18 @@ def test_each_event_adds_one_to_its_project_and_kind(
     assert totals(session) == [(project_slug, "view", 2), (project_slug, "whatsapp", 1)]
 
 
+def test_an_invitation_adds_one_to_the_site_and_reason(api: TestClient, session: Session) -> None:
+    for _ in range(2):
+        body = {"site": "auth_prompt", "detail": "advisor_quota"}
+        assert api.post("/events", json=body).status_code == 204
+    rows = session.execute(
+        text("SELECT kind, detail, count FROM site_events_daily WHERE day = :day"),
+        {"day": today_in_bogota().date()},
+    )
+    assert [tuple(row) for row in rows] == [("auth_prompt", "advisor_quota", 2)]
+    assert totals(session) == []
+
+
 def test_an_unknown_project_creates_no_row(api: TestClient, session: Session) -> None:
     response = api.post("/events", json={"project": "no-existe", "kind": "view"})
     assert response.status_code == 404
@@ -69,6 +81,13 @@ def test_an_unknown_project_creates_no_row(api: TestClient, session: Session) ->
         {"project": "../torre", "kind": "view"},
         {"project": "Torre", "kind": "view"},
         {"project": "torre", "kind": "view", "visitor": "someone"},
+        {"site": "auth_prompt"},
+        {"site": "auth_prompt", "detail": "anything"},
+        {"site": "auth_prompt", "detail": "header", "visitor": "someone"},
+        {"site": "auth_prompt", "detail": "header", "project": "torre", "kind": "view"},
+        # Counted by POST /me alone: a browser cannot make accounts up.
+        {"site": "account_created", "detail": "header"},
+        {"site": "sign_in_method", "detail": "google"},
     ],
 )
 def test_a_malformed_event_is_refused(

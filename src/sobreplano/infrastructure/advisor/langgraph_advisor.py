@@ -1,9 +1,10 @@
 """LangGraph implementation of the AdvisorAgent port."""
 
+import logging
 from collections.abc import Callable, Sequence
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
@@ -36,6 +37,7 @@ from sobreplano.infrastructure.advisor.graph import (
     SYSTEM_PROMPT,
     build_advisor_graph,
     recent_messages,
+    with_question,
 )
 from sobreplano.infrastructure.advisor.grounding import (
     SMMLV_ECHO_TOOLS,
@@ -47,6 +49,8 @@ from sobreplano.infrastructure.advisor.mentions import mentioned_projects
 from sobreplano.infrastructure.advisor.step_callback import StepCallback
 from sobreplano.infrastructure.advisor.tools import DETAIL_LIMIT_RESULT
 from sobreplano.infrastructure.advisor.usage_callback import UsageCallback
+
+logger = logging.getLogger(__name__)
 
 FIGURE_PROBLEM = "ungrounded_figure"
 SENSITIVE_EVENT = "sensitive_redacted"  # the thread keeps "[dato sensible]" (SPEC 15b)
@@ -135,12 +139,16 @@ class LangGraphAdvisor:
         sensitive = redact_sensitive_mentions(redacted.text)
         if sensitive.kinds:
             guardrails.append(SENSITIVE_EVENT)
+        # The thread is written at every step, so it gets the redacted question from the start: a
+        # turn that fails or is cut has nothing to undo. Only the model reads the sentence.
+        question = HumanMessage(redacted.text, id=str(uuid4()))
+        stored = HumanMessage(sensitive.text if sensitive.kinds else redacted.text, id=question.id)
         profile = context.profile if context is not None else None
         turn_context = profile_context(profile) if profile is not None else ""
         chat_model = self._chat_model()
         tools = self._tools()
         graph = build_advisor_graph(
-            chat_model, tools, self._checkpointer, self._extra_context, turn_context
+            chat_model, tools, self._checkpointer, self._extra_context, turn_context, question
         )
         usage = UsageCallback(self._model_name, SYSTEM_PROMPT.version)
         steps = [StepCallback(on_step)] if on_step is not None else []
@@ -160,13 +168,17 @@ class LangGraphAdvisor:
         try:
             # Partly unknown overloads in langgraph's invoke (see graph.py).
             result = graph.invoke(  # pyright: ignore[reportUnknownMemberType]
-                {"messages": [HumanMessage(redacted.text)]}, config
+                {"messages": [stored]}, config
             )
         except GraphRecursionError as error:
             _close_orphan_tool_calls(graph, config)
+            self._scrub_failed_turn(graph, config, thread_id, before)
             raise AdvisorLimitError("too many tool rounds", usage.calls) from error
-        except APIError as error:
-            raise AdvisorUnavailableError(f"provider error: {type(error).__name__}") from error
+        except Exception as error:
+            self._scrub_failed_turn(graph, config, thread_id, before)
+            if isinstance(error, APIError):
+                raise AdvisorUnavailableError(f"provider error: {type(error).__name__}") from error
+            raise
 
         new_messages = result["messages"][before:]
         tools_used = [
@@ -196,8 +208,9 @@ class LangGraphAdvisor:
         text, kinds = output.text, output.kinds
         replacements: list[AnyMessage] = []
         if isinstance(answer, AIMessage):
+            messages = with_question(result["messages"], question)
             text, events = self._grounded_text(
-                chat_model, tools, config, result["messages"], text, turn_context
+                chat_model, tools, config, messages, text, turn_context
             )
             rewrite = redact_personal_data(text)  # the rewrite may rebuild personal data
             text, kinds = rewrite.text, [*kinds, *rewrite.kinds]
@@ -205,9 +218,6 @@ class LangGraphAdvisor:
             if text != answer.text:
                 # A rewritten or redacted answer replaces the original in the thread too.
                 replacements.append(AIMessage(content=text, id=answer.id))
-        question = new_messages[0] if new_messages else None
-        if sensitive.kinds and isinstance(question, HumanMessage):
-            replacements.append(HumanMessage(content=sensitive.text, id=question.id))
         # The thread never keeps a bracket or caja code: not in a tool call, nor in its result.
         replacements += _scrubbed_tool_messages(new_messages)
         if replacements:
@@ -224,6 +234,25 @@ class LangGraphAdvisor:
             projects=mentioned_projects(text, tool_calls),
         )
 
+    def _scrub_failed_turn(
+        self,
+        graph: CompiledStateGraph[MessagesState, None, MessagesState, MessagesState],
+        config: RunnableConfig,
+        thread_id: UUID,
+        before: int,
+    ) -> None:
+        """Take the profile codes out of the tool calls a failed turn left in the thread.
+
+        Never raises: the turn's own error is the one to report.
+        """
+        try:
+            messages = graph.get_state(config).values.get("messages", [])
+            if replacements := _scrubbed_tool_messages(messages[before:]):
+                self._rewrite_thread(graph, config, thread_id, replacements)
+        except Exception as error:
+            # Only the type: the message of a database error may quote what was being written.
+            logger.error("advisor thread not scrubbed: %s", type(error).__name__)
+
     def _rewrite_thread(
         self,
         graph: CompiledStateGraph[MessagesState, None, MessagesState, MessagesState],
@@ -235,8 +264,8 @@ class LangGraphAdvisor:
 
         The checkpointer keeps a checkpoint and pending writes per step, so a message replaced
         in the last one is still whole in the others. The thread is deleted and written again,
-        once, with the cleaned messages (SPEC 15b: a profile code, a sensitive sentence or a
-        rewritten answer is stored nowhere).
+        once, with the cleaned messages (SPEC 15b: a profile code or a rewritten answer is
+        stored nowhere; a sensitive sentence never gets there).
         """
         by_id: dict[str | None, AnyMessage] = {message.id: message for message in replacements}
         current: list[AnyMessage] = graph.get_state(config).values["messages"]
@@ -372,8 +401,8 @@ def _replace_messages(
 ) -> None:
     """Write messages into the thread; add_messages replaces those whose id it has.
 
-    The last message is the final answer, with no tool calls, so as_node="agent" routes to
-    END and no step is left pending.
+    as_node="agent" routes to END, and no step is left pending, unless the last message has
+    unanswered tool calls. The last one is the final answer or, in a failed turn, a tool result.
     """
     graph.update_state(config, {"messages": list(messages)}, as_node="agent")
 

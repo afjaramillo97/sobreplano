@@ -732,6 +732,69 @@ def test_a_sensitive_sentence_reaches_the_model_but_the_thread_keeps_a_placehold
     assert "sensitive_redacted" in reply.guardrails
 
 
+PROVIDER_DOWN = APIConnectionError(request=httpx2.Request("POST", "https://api.openai.com"))
+
+
+def failing(error: Exception) -> Callable[[], AIMessage]:
+    def fail() -> AIMessage:
+        raise error
+
+    return fail
+
+
+@pytest.mark.parametrize(
+    ("script", "raised"),
+    [
+        ([failing(PROVIDER_DOWN)], AdvisorUnavailableError),
+        ([tool_call("list_developers"), failing(PROVIDER_DOWN)], AdvisorUnavailableError),
+        ([tool_call("list_developers")], AdvisorLimitError),
+        ([failing(RuntimeError("bug"))], RuntimeError),
+    ],
+    ids=["first call", "after a tool", "too many rounds", "any other error"],
+)
+def test_a_failed_turn_keeps_no_sensitive_sentence(
+    script: list[Callable[[], AIMessage]], raised: type[Exception]
+) -> None:
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    model = ScriptedChatModel(script=list(script))
+    message = "Soy víctima del conflicto. ¿Qué subsidio hay?"
+    with pytest.raises(raised):
+        make_advisor(model, saver).reply(thread_id, message)
+
+    assert model.seen[0][-1].text == message
+    assert "víctima" not in _stored_everywhere(saver, thread_id)
+    assert "[dato sensible] ¿Qué subsidio hay?" in _thread_texts(saver, thread_id)
+    model.script = [answer("Hola.")]
+    assert make_advisor(model, saver).reply(thread_id, "¿Sigues ahí?").text == "Hola."
+    assert unanswered_tool_calls(model.seen[-1]) == []
+
+
+def test_the_sentence_is_not_stored_while_the_turn_runs() -> None:
+    # A process that dies in the middle cleans nothing.
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    during: list[str] = []
+
+    def look() -> AIMessage:
+        during.append(_stored_everywhere(saver, thread_id))
+        return answer("La regla general es esta.")()
+
+    model = ScriptedChatModel(script=[tool_call("list_developers"), look])
+    make_advisor(model, saver).reply(thread_id, "Tengo VIH. ¿Qué subsidio hay?")
+    assert "dato sensible" in during[0] and "VIH" not in during[0]
+
+
+def test_every_call_of_the_turn_and_the_figure_check_read_the_sentence() -> None:
+    message = "Tengo VIH y gano $ 3.456.789. ¿Qué subsidio hay?"
+    model = ScriptedChatModel(
+        script=[tool_call("list_developers"), answer("Con $ 3.456.789, consulta tu caja.")]
+    )
+    reply = make_advisor(model).reply(uuid4(), message)
+    assert all(message in [m.text for m in seen] for seen in model.seen)
+    assert reply.text == "Con $ 3.456.789, consulta tu caja."  # its source is the question
+
+
 def test_a_turn_without_sensitive_data_keeps_the_question() -> None:
     saver = InMemorySaver()
     thread_id = uuid4()
@@ -791,6 +854,72 @@ def test_the_thread_keeps_no_profile_code_in_tool_calls_or_results() -> None:
     assert "up_to_2" not in _stored_everywhere(saver, thread_id)
     model.script = [answer("Hola.")]
     assert advisor.reply(thread_id, "Gracias").text == "Hola."
+
+
+@pytest.mark.parametrize(
+    ("then", "raised"),
+    [
+        ([failing(PROVIDER_DOWN)], AdvisorUnavailableError),
+        ([], AdvisorLimitError),
+        ([failing(RuntimeError("bug"))], RuntimeError),
+    ],
+    ids=["provider down", "too many rounds", "any other error"],
+)
+def test_a_failed_turn_keeps_no_profile_code(
+    then: list[Callable[[], AIMessage]], raised: type[Exception]
+) -> None:
+    saver = InMemorySaver()
+    thread_id = uuid4()
+    regulations = RegulationTools(
+        retriever=RegulationsRetriever(),
+        wages=Wages(),
+        brackets=OneBracket(),
+        today=lambda: date(2026, 12, 10),
+    )
+    model = ScriptedChatModel(script=[tool_call("caja_subsidy_bracket", bracket="up_to_2"), *then])
+    advisor = LangGraphAdvisor(
+        chat_model=lambda: model,
+        model_name=MODEL,
+        tools=lambda: build_tools(EmptyQuery(), regulations),
+        checkpointer=saver,
+    )
+    with pytest.raises(raised):
+        advisor.reply(thread_id, "¿Cuánto subsidio?", context=PROFILE_CONTEXT)
+
+    stored = _stored_everywhere(saver, thread_id)
+    assert "up_to_2" not in stored and "[perfil de subsidio]" in stored
+    model.script = [answer("Hola.")]
+    assert advisor.reply(thread_id, "Gracias").text == "Hola."
+    assert unanswered_tool_calls(model.seen[-1]) == []
+
+
+def test_a_thread_that_cannot_be_scrubbed_does_not_hide_the_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class NoDelete(InMemorySaver):
+        def delete_thread(self, thread_id: str) -> None:
+            raise RuntimeError(f"cannot delete {thread_id}")
+
+    thread_id = uuid4()
+    regulations = RegulationTools(
+        retriever=RegulationsRetriever(),
+        wages=Wages(),
+        brackets=OneBracket(),
+        today=lambda: date(2026, 12, 10),
+    )
+    model = ScriptedChatModel(
+        script=[tool_call("caja_subsidy_bracket", bracket="up_to_2"), failing(PROVIDER_DOWN)]
+    )
+    advisor = LangGraphAdvisor(
+        chat_model=lambda: model,
+        model_name=MODEL,
+        tools=lambda: build_tools(EmptyQuery(), regulations),
+        checkpointer=NoDelete(),
+    )
+    with pytest.raises(AdvisorUnavailableError):
+        advisor.reply(thread_id, "¿Cuánto subsidio?", context=PROFILE_CONTEXT)
+    assert "advisor thread not scrubbed: RuntimeError" in caplog.text
+    assert str(thread_id) not in caplog.text
 
 
 def test_a_tool_call_repeated_in_content_blocks_is_scrubbed_too() -> None:

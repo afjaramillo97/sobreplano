@@ -37,12 +37,22 @@ def recent_messages(messages: Sequence[AnyMessage], questions: int) -> list[AnyM
     return list(messages[user_indexes[-questions] :])
 
 
+def with_question(
+    messages: Sequence[AnyMessage], question: HumanMessage | None
+) -> list[AnyMessage]:
+    """messages with question in place of the one that has its id."""
+    if question is None:
+        return list(messages)
+    return [question if message.id == question.id else message for message in messages]
+
+
 def build_advisor_graph(
     chat_model: BaseChatModel,
     tools: Sequence[BaseTool],
     checkpointer: BaseCheckpointSaver[Any],
     extra_context: str = "",
     turn_context: str = "",
+    question: HumanMessage | None = None,
 ) -> CompiledStateGraph[MessagesState, None, MessagesState, MessagesState]:
     """START → agent → (tools → agent)* → END, with memory per thread_id in checkpointer.
 
@@ -51,6 +61,8 @@ def build_advisor_graph(
     evals use it for the "every ficha in context" variant (SPEC 15a); production sends none.
     turn_context (the subsidy profile, SPEC 15b) comes next, also as a system message: the
     model reads it on every call of the turn, and it never enters the checkpointed thread.
+    question, if given, is what the model reads in place of the thread's message with its id:
+    the thread holds the redacted one from its first checkpoint.
     """
     model = chat_model.bind_tools(tools)
     system = [SystemMessage(SYSTEM_PROMPT.text)]
@@ -59,7 +71,8 @@ def build_advisor_graph(
             system.append(SystemMessage(text))
 
     def agent(state: MessagesState) -> dict[str, list[BaseMessage]]:
-        context = recent_messages(state["messages"], MAX_QUESTIONS_IN_CONTEXT)
+        messages = with_question(state["messages"], question)
+        context = recent_messages(messages, MAX_QUESTIONS_IN_CONTEXT)
         return {"messages": [model.invoke([*system, *context])]}
 
     builder = StateGraph(MessagesState)

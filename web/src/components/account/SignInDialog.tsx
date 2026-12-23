@@ -353,7 +353,8 @@ function Lead({ children }: { children: ReactNode }) {
 
 /** Google draws its button in an iframe. Until it arrives it shows a stand-in whose inline styles
     the CSP blocks, a logo as wide as the window: hidden, in a box of the button's own height
-    (docs/accounts.md, 6). The box goes away if Google does not load. */
+    (docs/accounts.md, 6), with our own block behind so the gap does not look empty. All of it goes
+    away if Google does not load. */
 function GoogleButton({
   clientId,
   onCredential,
@@ -364,11 +365,21 @@ function GoogleButton({
   const box = useRef<HTMLDivElement>(null);
   const latest = useRef(onCredential);
   latest.current = onCredential;
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<"loading" | "drawn" | "failed">("loading");
   useEffect(() => {
-    if (!box.current) return;
-    renderGoogleButton(box.current, clientId, (token, nonce) => latest.current(token, nonce)).catch(() => setFailed(true));
+    const container = box.current;
+    if (!container) return;
+    // "load" does not bubble: the capture phase is what sees Google's iframe arrive.
+    const drawn = (event: Event) => event.target instanceof HTMLIFrameElement && setState("drawn");
+    container.addEventListener("load", drawn, true);
+    renderGoogleButton(container, clientId, (token, nonce) => latest.current(token, nonce)).catch(() => setState("failed"));
+    return () => container.removeEventListener("load", drawn, true);
   }, [clientId]);
-  if (failed) return null;
-  return <div ref={box} data-testid="google" className="mt-4 flex h-11 justify-center overflow-hidden [&_div[role=button]]:invisible" />;
+  if (state === "failed") return null;
+  return (
+    <div className="relative mt-4">
+      {state === "loading" && <Skeleton data-testid="google-loading" aria-hidden className="absolute inset-x-0 top-0 h-10" />}
+      <div ref={box} data-testid="google" className="relative flex h-11 justify-center overflow-hidden [&_div[role=button]]:invisible" />
+    </div>
+  );
 }

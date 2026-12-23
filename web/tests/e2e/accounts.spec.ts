@@ -246,6 +246,24 @@ test.describe("the sign-in window", () => {
     expect(google.button).toMatchObject({ type: "standard", theme: "outline", size: "large", text: "continue_with", locale: "es" });
   });
 
+  test("shows a block until Google's iframe arrives", async ({ page }) => {
+    await simulate(page);
+    await page.route("https://accounts.google.com/gsi/client", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `window.google = { accounts: { id: { initialize() {}, renderButton(container) {
+          window.__draw = () => container.append(Object.assign(document.createElement("iframe"), { srcdoc: "Google" }));
+        } } } };`,
+      }),
+    );
+    await page.goto(PAGES.terms);
+    await signInButton(page).click();
+    await expect(page.getByTestId("google-loading")).toBeVisible();
+    await page.waitForFunction(() => "__draw" in window);
+    await page.evaluate(() => (window as unknown as { __draw: () => void }).__draw());
+    await expect(page.getByTestId("google-loading")).toHaveCount(0);
+  });
+
   test("says a wrong code, a wait and a lost connection in its own words", async ({ page }) => {
     const wait = "For security purposes, you can only request this after 42 seconds.";
     await simulate(page, {
@@ -400,6 +418,34 @@ test.describe("/cuenta/", () => {
     await expect(page.getByText(ID)).toBeVisible();
     await expect(signInButton(page)).toBeVisible();
     await expectNoViolations(page);
+  });
+
+  test("after deleting, signing up again shows the new account", async ({ page }) => {
+    await signedIn(page);
+    const other = { ...me("Berta"), id: "99999999-2222-4333-8444-555555555555" };
+    await simulate(page, {
+      replies: {
+        "GET /me": [
+          { status: 200, json: me("Ana") },
+          { status: 404, json: { detail: "no account" } },
+          { status: 200, json: other },
+        ],
+        "POST /me": [{ status: 201, json: other }],
+      },
+    });
+    await page.goto(ACCOUNT);
+    await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+    await dialog(page, "¿Borrar tu cuenta?").getByRole("button", { name: "Sí, borrar mi cuenta" }).click();
+    await expect(page.getByRole("heading", { name: "Borramos tu cuenta" })).toBeVisible();
+
+    await signInButton(page).click();
+    await (await toCode(page)).getByLabel("Código").fill(CODE);
+    const third = dialog(page, "Termina de crear tu cuenta");
+    await third.getByLabel("¿Cómo te llamamos?").fill("Berta");
+    for (const box of await third.getByRole("checkbox").all()) await box.check();
+    await third.getByRole("button", { name: "Crear mi cuenta" }).click();
+    await expect(page.getByLabel("Cómo te llamamos")).toHaveValue("Berta");
+    await expect(page.getByRole("heading", { name: "Borramos tu cuenta" })).toHaveCount(0);
   });
 
   for (const [name, viewport] of Object.entries(VIEWPORTS)) {

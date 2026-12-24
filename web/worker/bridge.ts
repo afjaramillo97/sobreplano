@@ -64,6 +64,10 @@ const ACCOUNT_METHODS: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^\/me\/searches$/, ["POST"]],
   [/^\/me\/searches\/[0-9a-f-]{36}$/, ["DELETE"]],
   [/^\/me\/alerts$/, ["PUT"]],
+  [/^\/me\/(finances|profile)$/, ["PUT", "DELETE"]],
+  [/^\/me\/notes$/, ["POST"]],
+  [/^\/me\/notes\/[0-9a-f-]{36}$/, ["DELETE"]],
+  [/^\/me\/permissions\/(account_sync|advisor_profile)$/, ["PUT", "DELETE"]],
 ];
 const POST_PATHS = [STREAM_PATH, CHAT_PATH, CONSENTS_PATH, EVENTS_PATH, UNSUBSCRIBE_PATH];
 // Lambda and its function URL add request ids and traces: they say what runs behind the edge.

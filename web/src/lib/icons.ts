@@ -57,7 +57,12 @@ export const ICON_NAMES = [
   "logout-outline",
   "love-outline",
   "love-bold",
+  "bookmark-outline",
+  "bookmark-bold",
 ] as const;
+
+/** What the kit does not draw: ours, in the same strokes (SPEC 17b). */
+export const OWN_ICONS: ReadonlySet<string> = new Set(["bookmark-outline", "bookmark-bold"]);
 
 export type IconName = (typeof ICON_NAMES)[number];
 

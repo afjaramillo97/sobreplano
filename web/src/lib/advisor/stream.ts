@@ -63,8 +63,11 @@ export type SendOptions = {
   message: string;
   threadId: string | null;
   onStep?: (step: AdvisorStep) => void;
-  /** The subsidy profile and the browser's consent id, only with a permission in force. */
-  profile?: { profile: NonNullable<ChatIn["profile"]>; subject: string } | null;
+  /**
+   * The subsidy profile, only with a permission in force: the browser's, named by its consent id, or
+   * the account's, which the session already says (SPEC 17b).
+   */
+  profile?: { profile: NonNullable<ChatIn["profile"]>; subject: string | null } | null;
 };
 
 /** The longest wait that still counts as the per-minute limit. */
@@ -123,7 +126,7 @@ export class AdvisorClient {
     const body: ChatIn = { message, thread_id: threadId };
     if (profile) {
       body.profile = profile.profile;
-      body.consent_subject = profile.subject;
+      if (profile.subject) body.consent_subject = profile.subject;
     }
     const headers: Record<string, string> = {
       "content-type": "application/json",

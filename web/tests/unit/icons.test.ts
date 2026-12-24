@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ICON_NAMES, iconParts, iconSource, kitAvailable } from "../../src/lib/icons";
+import { ICON_NAMES, iconParts, iconSource, kitAvailable, OWN_ICONS } from "../../src/lib/icons";
 
 const FALLBACK_DIR = new URL("../../src/assets/icons-fallback/", import.meta.url);
 
@@ -19,8 +19,8 @@ describe("icons", () => {
     }
   });
 
-  it.runIf(kitAvailable)("takes every icon from the kit when the submodule is there", () => {
-    for (const name of ICON_NAMES) expect(iconSource(name)).toBe("kit");
+  it.runIf(kitAvailable)("takes every icon the kit draws from it when the submodule is there", () => {
+    for (const name of ICON_NAMES) expect(iconSource(name)).toBe(OWN_ICONS.has(name) ? "fallback" : "kit");
   });
 
   it("hides decorative icons and sizes them", () => {

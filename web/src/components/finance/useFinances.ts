@@ -57,10 +57,16 @@ export function useFinances(
     setMemoryOnly(!writeFinances(localStorageOrNull(), next));
   }
 
+  /** What the account keeps (SPEC 17b): only shown, or also saved here in place of what there was. */
+  function take(saved: StoredFinances, keep: boolean) {
+    setFinances(saved);
+    if (keep) setMemoryOnly(!writeFinances(localStorageOrNull(), saved));
+  }
+
   function forget() {
     clearFinances(localStorageOrNull());
     setFinances(EMPTY_FINANCES);
   }
 
-  return { finances, memoryOnly, update, forget };
+  return { finances, memoryOnly, update, take, forget };
 }

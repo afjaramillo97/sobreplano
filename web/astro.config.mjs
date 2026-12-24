@@ -19,8 +19,8 @@ const mapOrigin = "https://tiles.openfreemap.org";
 // it loads then, and nothing else: Google's button, Turnstile and this project's Supabase Auth.
 // Off (the default), the policies stay as they were.
 const accounts = process.env.PUBLIC_ACCOUNTS_ENABLED === "true";
-if (process.env.PUBLIC_ALERTS_ENABLED === "true" && !accounts) {
-  throw new Error("PUBLIC_ALERTS_ENABLED needs PUBLIC_ACCOUNTS_ENABLED");
+for (const name of ["PUBLIC_ALERTS_ENABLED", "PUBLIC_ACCOUNT_DATA_ENABLED"]) {
+  if (process.env[name] === "true" && !accounts) throw new Error(`${name} needs PUBLIC_ACCOUNTS_ENABLED`);
 }
 const supabaseUrl = process.env.PUBLIC_SUPABASE_URL;
 if (accounts && !(supabaseUrl && process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {

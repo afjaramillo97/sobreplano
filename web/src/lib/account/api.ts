@@ -1,6 +1,6 @@
 /**
  * The account in our API (SPEC 17a): /me with the session's token, and what it follows and is told
- * (SPEC 17b). A 401 renews the token and tries once more; nothing here rejects.
+ * and keeps (SPEC 17b). A 401 renews the token and tries once more; nothing here rejects.
  */
 import type { components } from "../api/schema";
 import type { PromptReason } from "../events";
@@ -15,7 +15,16 @@ export type SavedSearch = components["schemas"]["SearchOut"];
 export type SearchFilters = SavedSearch["filters"];
 export type Alerts = components["schemas"]["AlertsOut"];
 export type AlertChoices = Pick<Alerts, "projects" | "searches" | "subsidy" | "wage" | "frequency">;
+export type Simulation = components["schemas"]["SimulationIn"];
+export type SavedSimulation = components["schemas"]["SimulationOut"];
+export type AccountProfile = components["schemas"]["SubsidyProfileIn"];
+export type SavedProfile = components["schemas"]["SubsidyProfileOut"];
+export type Note = components["schemas"]["NoteOut"];
+export type Permission = components["schemas"]["PermissionOut"];
+/** The permissions an account gives apart from its own. */
+export type AccountPurpose = "account_sync" | "advisor_profile";
 type OpenAccountIn = components["schemas"]["OpenAccountIn"];
+type GivePermissionIn = components["schemas"]["GivePermissionIn"];
 type SetAlertsIn = components["schemas"]["SetAlertsIn"];
 
 /** Why a call failed, by what the page does about it. */
@@ -26,7 +35,9 @@ export type AccountFailure =
   | "no-account"
   /** Downloading and deleting ask for a sign-in of the last 15 minutes. */
   | "recent-sign-in"
-  /** No room for one more: followed projects or saved searches. */
+  /** Keeping it asks for the account_sync permission first (SPEC 17b). */
+  | "permission"
+  /** No room for one more: followed projects, saved searches or answers. */
   | "full"
   | "limit"
   | "invalid"
@@ -34,7 +45,7 @@ export type AccountFailure =
 
 export type Result<T> = { ok: true; data: T } | { ok: false; failure: AccountFailure };
 
-type Notice<Checkboxes> = {
+export type Notice<Checkboxes = readonly string[]> = {
   version: number;
   hash: string;
   html: string;
@@ -45,6 +56,8 @@ type Notice<Checkboxes> = {
 export type AccountNotice = Notice<[string, string]>;
 /** The notice of the emails, as /cuenta/aviso-correos.json gives it (SPEC 17b). */
 export type AlertNotice = Notice<[string]>;
+/** The notice of what the account keeps, as /cuenta/aviso-datos.json gives it (SPEC 17b). */
+export type SyncNotice = Notice<[string]>;
 
 const FAILURES = new Map<number, AccountFailure>([
   [401, "signed-out"],
@@ -137,7 +150,7 @@ export class AccountClient {
   /** The choices and, when they have just answered it, what the person said to the notice. */
   saveAlerts(
     choices: AlertChoices,
-    { answer, resume = false }: { answer?: { granted: boolean; notice: AlertNotice }; resume?: boolean } = {},
+    { answer, resume = false }: { answer?: { granted: boolean; notice: Notice }; resume?: boolean } = {},
   ): Promise<Result<Alerts>> {
     const { projects, searches, subsidy, wage, frequency } = choices;
     const body: SetAlertsIn = {
@@ -159,6 +172,69 @@ export class AccountClient {
       }),
     };
     return this.#call("PUT", "/me/alerts", body);
+  }
+
+  async simulation(): Promise<Result<SavedSimulation | null>> {
+    const read = await this.#call<{ simulation: SavedSimulation | null }>("GET", "/me/finances");
+    return read.ok ? { ok: true, data: read.data.simulation } : read;
+  }
+
+  saveSimulation(simulation: Simulation): Promise<Result<SavedSimulation>> {
+    return this.#keep("/me/finances", simulation);
+  }
+
+  deleteSimulation(): Promise<Result<undefined>> {
+    return this.#call("DELETE", "/me/finances");
+  }
+
+  async profile(): Promise<Result<SavedProfile | null>> {
+    const read = await this.#call<{ profile: SavedProfile | null }>("GET", "/me/profile");
+    return read.ok ? { ok: true, data: read.data.profile } : read;
+  }
+
+  saveProfile(profile: AccountProfile): Promise<Result<SavedProfile>> {
+    return this.#keep("/me/profile", profile);
+  }
+
+  deleteProfile(): Promise<Result<undefined>> {
+    return this.#call("DELETE", "/me/profile");
+  }
+
+  async notes(): Promise<Result<Note[]>> {
+    const read = await this.#call<{ notes: Note[] }>("GET", "/me/notes");
+    return read.ok ? { ok: true, data: read.data.notes } : read;
+  }
+
+  /** Only the answer: the API has no field for the question. */
+  saveNote(note: Pick<Note, "text" | "answered_on" | "projects">): Promise<Result<Note>> {
+    return this.#call("POST", "/me/notes", note);
+  }
+
+  deleteNote(id: string): Promise<Result<undefined>> {
+    return this.#call("DELETE", `/me/notes/${id}`);
+  }
+
+  /** Records the yes to the notice that was shown, for every device of the account. */
+  givePermission(purpose: AccountPurpose, notice: Notice): Promise<Result<Permission>> {
+    const body: GivePermissionIn = {
+      purpose_version: notice.version,
+      notice_version: notice.version,
+      notice_hash: notice.hash,
+      policy_version: notice.policyVersion,
+      granted: true,
+      locale: "es",
+    };
+    return this.#call("PUT", `/me/permissions/${purpose}`, body);
+  }
+
+  withdrawPermission(purpose: AccountPurpose): Promise<Result<undefined>> {
+    return this.#call("DELETE", `/me/permissions/${purpose}`);
+  }
+
+  /** On these two a 403 is the missing permission, not an old sign-in. */
+  async #keep<T>(path: string, body: unknown): Promise<Result<T>> {
+    const saved = await this.#call<T>("PUT", path, body);
+    return !saved.ok && saved.failure === "recent-sign-in" ? { ok: false, failure: "permission" } : saved;
   }
 
   async #me(method: string, body?: unknown): Promise<Result<Me>> {
@@ -216,6 +292,9 @@ export const fetchNotice = () => fetchJson<AccountNotice>("/cuenta/aviso.json");
 
 /** The notice of the emails, or null when it cannot be read. */
 export const fetchAlertNotice = () => fetchJson<AlertNotice>("/cuenta/aviso-correos.json");
+
+/** The notice of what the account keeps, or null when it cannot be read. */
+export const fetchSyncNotice = () => fetchJson<SyncNotice>("/cuenta/aviso-datos.json");
 
 /** Every project of the catalog as a card, retired ones too, by slug; null when it cannot be read. */
 export async function fetchCards(): Promise<ReadonlyMap<string, SearchItem> | null> {

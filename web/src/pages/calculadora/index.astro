@@ -1,11 +1,12 @@
 ---
 // "¿Qué puedo comprar?" (SPEC 11d): one island with the form cards of the kit's Tenancy
 // Application and the figures of its Rental Portfolio. The build hands it the catalog, to count
-// the projects that fit, and the reference rate. Nothing the person types leaves the browser.
+// the projects that fit, and the reference rate. What the person types leaves the browser only if
+// they save it in their account (SPEC 17b).
 import Calculator from "@/components/finance/Calculator";
 import TopicAlert from "@/components/follow/TopicAlert";
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { ALERTS_ENABLED } from "@/lib/account/config";
+import { ACCOUNT_DATA_ENABLED, ALERTS_ENABLED } from "@/lib/account/config";
 import { isWageSeason } from "@/lib/account/topics";
 import { listed, loadCatalog, sortByFrom } from "@/lib/catalog";
 import { buildReferenceRate } from "@/lib/reference-rate";
@@ -17,7 +18,7 @@ const reference = await buildReferenceRate();
 
 <BaseLayout
   title="Calculadora: ¿qué puedo comprar?"
-  description="Calcula hasta qué precio de vivienda sobre plano puedes llegar con tu ingreso y tu ahorro, cuánto pagarías al mes y qué proyectos del Valle de Aburrá caben. Tus datos no salen de tu navegador."
+  description={`Calcula hasta qué precio de vivienda sobre plano puedes llegar con tu ingreso y tu ahorro, cuánto pagarías al mes y qué proyectos del Valle de Aburrá caben. Tus datos no salen de tu navegador${ACCOUNT_DATA_ENABLED ? ", salvo que los guardes en tu cuenta" : ""}.`}
 >
   <header class="border-b-(length:--border-width-default) border-border">
     <div class="page flex flex-col items-center gap-3 py-8 text-center lg:py-12">

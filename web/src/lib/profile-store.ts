@@ -1,7 +1,8 @@
 /**
  * The subsidy profile in the browser (SPEC 15b): the household's income bracket and its caja,
- * two codes in one versioned localStorage key. It goes with each question to the advisor only
- * while the permission is in force; Sobreplano's servers never keep it.
+ * two codes and their day in one versioned localStorage key. It goes with each question to the
+ * advisor only while the permission is in force; our servers keep it only if the person saves it in
+ * their account (SPEC 17b).
  */
 import { readJson, removeKey, writeJson } from "./browser-storage";
 
@@ -40,8 +41,16 @@ export function readProfile(storage: Storage | null): StoredProfile | null {
 }
 
 /** Save the profile; false when the storage is missing or full. */
-export function writeProfile(storage: Storage | null, profile: StoredProfile): boolean {
-  return writeJson(storage, PROFILE_KEY, { incomeBracket: profile.incomeBracket, caja: profile.caja });
+export function writeProfile(storage: Storage | null, profile: StoredProfile, now: Date = new Date()): boolean {
+  const { incomeBracket, caja } = profile;
+  return writeJson(storage, PROFILE_KEY, { incomeBracket, caja, updatedAt: now.toISOString() });
+}
+
+/** When it was last saved here; null without a profile, or with one from before SPEC 17b. */
+export function profileUpdatedAt(storage: Storage | null): string | null {
+  const data = readJson(storage, PROFILE_KEY) as { updatedAt?: unknown } | null;
+  const at = data?.updatedAt;
+  return typeof at === "string" && !Number.isNaN(Date.parse(at)) ? at : null;
 }
 
 /** "Borrar perfil"; false when the storage could not be reached. */

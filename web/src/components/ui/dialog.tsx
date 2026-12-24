@@ -18,9 +18,11 @@ type Props = {
   title: string;
   children: ReactNode;
   fullOnPhone?: boolean;
+  /** 680 wide, for two cards side by side (SPEC 17b). */
+  wide?: boolean;
 };
 
-function Dialog({ open, onClose, title, children, fullOnPhone = false }: Props) {
+function Dialog({ open, onClose, title, children, fullOnPhone = false, wide = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -44,6 +46,7 @@ function Dialog({ open, onClose, title, children, fullOnPhone = false }: Props) 
       }}
       className={cn(
         "m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border-0 bg-bg-surface p-0 text-text-primary shadow-float backdrop:bg-bg-night/40",
+        wide && "sm:max-w-170",
         fullOnPhone &&
           "max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:shadow-none",
       )}

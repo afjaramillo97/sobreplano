@@ -5,8 +5,9 @@ import { lazy, Suspense } from "react";
 
 import { FollowAll } from "@/components/follow/FollowAll";
 import TopicAlert from "@/components/follow/TopicAlert";
+import { SaveAnswer } from "@/components/saved/SaveAnswer";
 import ProjectCard from "@/components/ProjectCard";
-import { ALERTS_ENABLED } from "@/lib/account/config";
+import { ACCOUNT_DATA_ENABLED, ALERTS_ENABLED } from "@/lib/account/config";
 import { isAboutSubsidies, stepSummary, usedRegulations } from "@/lib/advisor/labels";
 import type { LinkPolicy } from "@/lib/advisor/links";
 import type { StoredMessage } from "@/lib/advisor/store";
@@ -100,7 +101,7 @@ function AdvisorMessage({
         </>
       }
       after={
-        (projects.length > 0 || offerSubsidies) && (
+        (projects.length > 0 || offerSubsidies || ACCOUNT_DATA_ENABLED) && (
           <div className="flex w-full flex-col items-start gap-3">
           {projects.length > 0 && <ul
             className="grid w-full grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3"
@@ -118,7 +119,10 @@ function AdvisorMessage({
               </li>
             ))}
           </ul>}
-          {ALERTS_ENABLED && projects.length > 0 && <FollowAll projects={projects} />}
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {ALERTS_ENABLED && projects.length > 0 && <FollowAll projects={projects} />}
+            {ACCOUNT_DATA_ENABLED && <SaveAnswer message={message} />}
+          </div>
           {offerSubsidies && <TopicAlert topic="subsidy" className="w-full" />}
           </div>
         )

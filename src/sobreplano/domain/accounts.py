@@ -33,6 +33,9 @@ class PromptReason(StrEnum):
     HEADER = "header"
     ADVISOR_QUOTA = "advisor_quota"
     ADVISOR_BUDGET = "advisor_budget"
+    FOLLOW = "follow"  # the heart of a project (SPEC 17b)
+    SAVED_SEARCH = "saved_search"
+    TOPIC = "topic"  # the news about subsidies or the minimum wage
 
 
 @dataclass(frozen=True)

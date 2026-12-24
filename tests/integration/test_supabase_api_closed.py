@@ -56,6 +56,23 @@ def test_the_consent_and_bracket_tables_are_among_them(session: Session, table: 
     assert (table, True) in public_tables(session)
 
 
+@pytest.mark.parametrize(
+    "table",
+    [
+        "followed_projects",
+        "saved_searches",
+        "saved_search_matches",
+        "alert_preferences",
+        "alert_sends",
+        "project_states",
+        "project_changes",
+    ],
+)
+def test_the_alert_tables_are_among_them(session: Session, table: str) -> None:
+    # SPEC 17b: what a person follows is reached only through the API.
+    assert (table, True) in public_tables(session)
+
+
 @pytest.mark.parametrize("table", ["accounts", "site_events_daily"])
 def test_the_account_tables_are_among_them(session: Session, table: str) -> None:
     # SPEC 17a: the browser talks to Supabase only to sign in; accounts go through the API.

@@ -76,6 +76,7 @@ class UnitState:
     priced_on: date | None
     told_price_cop: int | None = None  # the last one told; the first one, if none was yet
     told_sold: bool = False
+    refused_price_cop: int | None = None  # held and discarded: never found again
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,8 @@ class ProjectState:
     told_from_price_cop: int | None = None
     awaiting_price: bool = False  # its next price is told as the first one
     told_gone: ProjectStatus | None = None  # sold out or withdrawn, once told
+    refused_from_price_cop: int | None = None
+    refused_gone: ProjectStatus | None = None
 
     @property
     def lacks_price(self) -> bool:
@@ -197,6 +200,8 @@ def project_changes(before: ProjectState, now: ProjectState) -> tuple[list[Chang
     if now.told_gone and before.status is now.status is ProjectStatus.CURRENT:
         changes.append(_change(now, ChangeKind.BACK))
         now = replace(now, told_gone=None)
+    if now.refused_gone and before.status is now.status is ProjectStatus.CURRENT:
+        now = replace(now, refused_gone=None)
     if before.sale_status is SaleStatus.LAUNCH and now.sale_status is SaleStatus.SELLING:
         changes.append(_change(now, ChangeKind.ON_SALE))
     sold, now = _units_sold(before, now)
@@ -214,7 +219,12 @@ def _with_memory(before: ProjectState, now: ProjectState) -> ProjectState:
     return replace(
         now,
         units=tuple(
-            replace(unit, told_price_cop=old.told_price_cop, told_sold=old.told_sold)
+            replace(
+                unit,
+                told_price_cop=old.told_price_cop,
+                told_sold=old.told_sold,
+                refused_price_cop=old.refused_price_cop,
+            )
             if (old := known.get(unit.id)) is not None
             else unit
             for unit in now.units
@@ -222,13 +232,17 @@ def _with_memory(before: ProjectState, now: ProjectState) -> ProjectState:
         told_from_price_cop=before.told_from_price_cop,
         awaiting_price=before.awaiting_price or now.lacks_price,
         told_gone=before.told_gone,
+        refused_from_price_cop=before.refused_from_price_cop,
+        refused_gone=before.refused_gone,
     )
 
 
 def _leaving(before: ProjectState, now: ProjectState) -> tuple[list[Change], ProjectState]:
     """Sold out, once two runs say so, or withdrawn, which already takes three runs."""
     sold_out = now.status is ProjectStatus.SOLD_OUT
-    if now.told_gone is now.status or (sold_out and before.status is not now.status):
+    if now.status in (now.told_gone, now.refused_gone):
+        return [], now
+    if sold_out and before.status is not now.status:
         return [], now
     kind = ChangeKind.SOLD_OUT if sold_out else ChangeKind.WITHDRAWN
     # Its sold unit types are part of the same news.
@@ -261,6 +275,7 @@ def _confirmed_units(before: ProjectState, now: ProjectState) -> set[UUID]:
         for unit in now.units
         if unit.price_cop is not None
         and unit.priced_on == now.day
+        and unit.price_cop != unit.refused_price_cop
         and unit.status is not PublicationStatus.SOLD
         and (old := known.get(unit.id)) is not None
         and (old.price_cop, old.priced_on) == (unit.price_cop, before.day)
@@ -271,6 +286,7 @@ def _from_price_confirmed(before: ProjectState, now: ProjectState) -> bool:
     return (
         now.from_price_cop is not None
         and now.from_price_cop == before.from_price_cop
+        and now.from_price_cop != now.refused_from_price_cop
         and (before.from_priced_on, now.from_priced_on) == (before.day, now.day)
     )
 
@@ -428,6 +444,63 @@ def detect_changes(before: Mapping[UUID, ProjectState], now: Iterable[ProjectSta
         changes += found
         photo.append(remembered)
     return Detection(hold_suspicious(changes, current), photo)
+
+
+def discard(state: ProjectState, change: Change) -> ProjectState:
+    """The photo once the owner refuses to tell a held change: as if it had never been found.
+
+    The earlier price is again the one to compare with, so when a scraper failure ends nothing is
+    told either. The refused price is remembered, or every run would find it again.
+    """
+    kind = change.kind
+    if kind in (ChangeKind.SOLD_OUT, ChangeKind.WITHDRAWN):
+        return replace(state, refused_gone=state.told_gone, told_gone=None)
+    if kind is ChangeKind.FIRST_PRICE:
+        return replace(
+            state,
+            awaiting_price=True,
+            refused_from_price_cop=state.told_from_price_cop,
+            units=tuple(replace(u, refused_price_cop=u.told_price_cop) for u in state.units),
+        )
+    if kind not in (*_REPRICED, ChangeKind.NEW_UNIT):
+        return state  # on sale, back and a sold unit type are not compared with a price
+    if change.unit_id is None:
+        return replace(
+            state,
+            told_from_price_cop=change.old_price_cop,
+            refused_from_price_cop=change.new_price_cop,
+        )
+    return replace(
+        state,
+        units=tuple(
+            replace(
+                unit, told_price_cop=change.old_price_cop, refused_price_cop=change.new_price_cop
+            )
+            if unit.id == change.unit_id
+            else unit
+            for unit in state.units
+        ),
+    )
+
+
+def as_told(listing: ProjectListing, state: ProjectState) -> ProjectListing:
+    """The listing with the prices already told, for the searches people saved.
+
+    A search is then as careful as the detector: a price of one day puts no project in range.
+    A price nobody has been told of yet counts as none.
+    """
+    told = {unit.id: unit.told_price_cop for unit in state.units}
+    units = [
+        replace(unit, latest_price=replace(unit.latest_price, price_cop=price))
+        if unit.latest_price is not None and (price := told.get(unit.id)) is not None
+        else replace(unit, latest_price=None)
+        for unit in listing.unit_types
+    ]
+    own = listing.from_price
+    if own is not None:
+        price = state.told_from_price_cop
+        own = None if price is None else replace(own, price_cop=price)
+    return replace(listing, unit_types=units, from_price=own)
 
 
 def hold_suspicious(changes: Sequence[Change], current_projects: Mapping[str, int]) -> list[Change]:

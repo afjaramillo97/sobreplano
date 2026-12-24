@@ -11,16 +11,26 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 import pytest
 
-from sobreplano.domain.catalog import SaleStatus
+from sobreplano.domain.catalog import Municipality, SaleStatus
 from sobreplano.domain.changes import (
     Change,
     ChangeKind,
     HoldReason,
     ProjectState,
     UnitState,
+    as_told,
     detect_changes,
+    discard,
 )
-from sobreplano.domain.listings import ProjectStatus, PublicationStatus
+from sobreplano.domain.listings import (
+    FromPrice,
+    LatestPrice,
+    ProjectListing,
+    ProjectStatus,
+    PublicationStatus,
+    UnitTypeListing,
+)
+from sobreplano.domain.pricing import ObservationSource
 
 DAY_1 = date(2026, 12, 13)
 M = 1_000_000
@@ -71,8 +81,8 @@ def state(
     )
 
 
-def runs(*days: ProjectState | Sequence[ProjectState]) -> list[Change]:
-    """Every change of a sequence of good runs, one a day."""
+def runs(*days: ProjectState | Sequence[ProjectState], discarding: bool = False) -> list[Change]:
+    """Every change of a sequence of good runs, one a day; discarding refuses the held ones."""
     photo: dict[UUID, ProjectState] = {}
     changes: list[Change] = []
     for number, projects in enumerate(days):
@@ -90,6 +100,9 @@ def runs(*days: ProjectState | Sequence[ProjectState]) -> list[Change]:
         detection = detect_changes(photo, dated)
         changes += detection.changes
         photo = {project.project_id: project for project in detection.photo}
+        for change in detection.changes:
+            if discarding and change.held:
+                photo[change.project_id] = discard(photo[change.project_id], change)
     return changes
 
 
@@ -354,3 +367,85 @@ def test_three_projects_leaving_or_selling_on_one_day_are_held(
     changes = runs(before, after, after)
     assert len(changes) == leaving
     assert {c.held for c in changes} == {held}
+
+
+# --- Discarded by the owner ------------------------------------------------------------------
+
+
+def test_a_discarded_price_is_not_found_again_and_neither_is_its_end() -> None:
+    a, wrong = state(unit(100)), state(unit(30))
+    assert len(runs(a, wrong, wrong, wrong, wrong, a, a, a, discarding=True)) == 1
+
+
+def test_after_a_discarded_price_the_next_one_is_compared_with_the_earlier() -> None:
+    a, wrong, b = state(unit(100)), state(unit(30)), state(unit(98))
+    changes = runs(a, wrong, wrong, b, b, discarding=True)
+    assert told(changes)[1:] == [(5, DOWN, 100, 98)]
+
+
+def test_a_discarded_from_price_is_not_found_again() -> None:
+    a, wrong = state(own=100), state(own=30)
+    assert len(runs(a, wrong, wrong, wrong, a, a, discarding=True)) == 1
+
+
+def test_discarded_sales_are_not_told_again_nor_is_their_return() -> None:
+    a = unit(300)
+    before = [state(a, slug=f"p{i}") for i in range(3)]
+    gone = [state(sold(a, 1), slug=f"p{i}", status=ProjectStatus.SOLD_OUT) for i in range(3)]
+    changes = runs(before, gone, gone, gone, before, before, before, discarding=True)
+    assert [c.kind for c in changes] == [ChangeKind.SOLD_OUT] * 3
+    # A real sale later is told.
+    later = runs(before, gone, gone, before, before, gone, gone, discarding=True)
+    assert len(later) == 6
+
+
+def test_a_discarded_first_price_waits_for_another() -> None:
+    empty = [state(status=ProjectStatus.NO_PRICE, slug="p")]
+    others = [state(unit(100), slug=f"o{i}") for i in range(5)]
+    moved = [state(unit(101), slug=f"o{i}") for i in range(5)]
+    wrong = [state(unit(28), slug="p"), *moved]
+    right = [state(unit(280), slug="p"), *moved]
+    changes = runs([*empty, *others], wrong, wrong, wrong, right, right, discarding=True)
+    firsts = [c for c in changes if c.kind is ChangeKind.FIRST_PRICE]
+    assert [(c.new_price_cop, c.held is None) for c in firsts] == [(28 * M, False), (280 * M, True)]
+
+
+# --- What the saved searches see -------------------------------------------------------------
+
+
+def test_a_search_sees_the_prices_told_and_not_todays() -> None:
+    today = date(2026, 12, 14)
+    a = replace(unit(208.8), priced_on=today, told_price_cop=244_300_000)
+    b = replace(unit(150, "40.00"), priced_on=today)  # new: nobody was told of it yet
+    listing = ProjectListing(
+        id=uuid5(NAMESPACE_URL, "p"),
+        slug="p",
+        name="P",
+        developer_name="Capital",
+        developer_slug="capital",
+        municipality=Municipality.BELLO,
+        neighborhood=None,
+        location=None,
+        source_url="https://example.com/p",
+        unit_types=[
+            UnitTypeListing(
+                id=u.id,
+                name=u.name,
+                private_area_m2=u.area_m2,
+                built_area_m2=None,
+                bedrooms=2,
+                bathrooms=2,
+                latest_price=LatestPrice(u.price_cop or 0, today, ObservationSource.SCRAPER),
+                first_price=None,
+                status=u.status,
+            )
+            for u in (a, b)
+        ],
+        from_price=FromPrice(150 * M, today, current=True),
+    )
+    seen = as_told(listing, replace(state(a, b), told_from_price_cop=244_300_000))
+    assert [u.latest_price and u.latest_price.price_cop for u in seen.unit_types] == [
+        244_300_000,
+        None,
+    ]
+    assert seen.from_price is not None and seen.from_price.price_cop == 244_300_000

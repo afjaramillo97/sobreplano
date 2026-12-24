@@ -1240,7 +1240,10 @@
         "enum": [
           "header",
           "advisor_quota",
-          "advisor_budget"
+          "advisor_budget",
+          "follow",
+          "saved_search",
+          "topic"
         ],
         "title": "PromptReason",
         "type": "string"

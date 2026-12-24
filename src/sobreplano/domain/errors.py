@@ -95,6 +95,10 @@ class IdentityUnavailableError(Exception):
     """Raised when a token cannot be checked now: the signing keys cannot be read."""
 
 
+class AccountLimitError(Exception):
+    """Raised when an account already keeps as many projects or searches as it may."""
+
+
 class RateLimitStoreError(Exception):
     """Raised when the rate limit counters cannot be read or written."""
 

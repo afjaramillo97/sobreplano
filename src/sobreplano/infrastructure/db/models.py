@@ -3,6 +3,7 @@
 import enum
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from geoalchemy2 import Geography, WKBElement, WKTElement
@@ -32,7 +33,9 @@ from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from sobreplano.domain.accounts import PromptReason, SignInMethod
+from sobreplano.domain.alerts import AlertFrequency, PauseReason, Review, SendKind
 from sobreplano.domain.catalog import HousingClass, Municipality, SaleStatus
+from sobreplano.domain.changes import ChangeKind, HoldReason
 from sobreplano.domain.consent import ConsentChannel, PurposeStatus, SubjectKind
 from sobreplano.domain.events import EventKind, SiteEventKind
 from sobreplano.domain.media import MediaKind
@@ -521,6 +524,119 @@ class AccountRow(TimestampsMixin, Base):
 
     user_id: Mapped[UUID] = mapped_column(primary_key=True)
     display_name: Mapped[str] = mapped_column(Text)
+
+
+def _account_id(*, primary_key: bool = False, index: bool = False) -> Mapped[UUID]:
+    """The key to the account a row belongs to: deleting the account deletes the row."""
+    return mapped_column(
+        ForeignKey("accounts.user_id", ondelete="CASCADE"), primary_key=primary_key, index=index
+    )
+
+
+class FollowedProjectRow(CreatedAtMixin, Base):
+    """Row of `followed_projects`: a project an account follows (SPEC 17b)."""
+
+    __tablename__ = "followed_projects"
+
+    user_id: Mapped[UUID] = _account_id(primary_key=True)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id"), primary_key=True, index=True
+    )
+
+
+class SavedSearchRow(IdMixin, CreatedAtMixin, Base):
+    """Row of `saved_searches`: a SearchCriteria with the name the person gave it."""
+
+    __tablename__ = "saved_searches"
+    __table_args__ = (
+        CheckConstraint(
+            "char_length(name) BETWEEN 1 AND 60 AND name = btrim(name)", name="name_length"
+        ),
+    )
+
+    user_id: Mapped[UUID] = _account_id(index=True)
+    name: Mapped[str] = mapped_column(Text)
+    criteria: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class SavedSearchMatchRow(CreatedAtMixin, Base):
+    """Row of `saved_search_matches`: a project a search has found, told once at most."""
+
+    __tablename__ = "saved_search_matches"
+
+    search_id: Mapped[UUID] = mapped_column(
+        ForeignKey("saved_searches.id", ondelete="CASCADE"), primary_key=True
+    )
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id"), primary_key=True, index=True
+    )
+    known: Mapped[bool] = mapped_column(Boolean)  # it was there when the search was saved
+
+
+class AlertPreferencesRow(TimestampsMixin, Base):
+    """Row of `alert_preferences`: what an account wants to be told. Not the permission."""
+
+    __tablename__ = "alert_preferences"
+
+    user_id: Mapped[UUID] = _account_id(primary_key=True)
+    projects: Mapped[bool] = mapped_column(Boolean)
+    searches: Mapped[bool] = mapped_column(Boolean)
+    subsidy: Mapped[bool] = mapped_column(Boolean)
+    wage: Mapped[bool] = mapped_column(Boolean)
+    frequency: Mapped[AlertFrequency] = mapped_column(_str_enum(AlertFrequency, "alert_frequency"))
+    paused_reason: Mapped[PauseReason | None] = mapped_column(
+        _str_enum(PauseReason, "pause_reason")
+    )
+    resumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AlertSendRow(IdMixin, CreatedAtMixin, Base):
+    """Row of `alert_sends`: an email, stored before it is sent so it is never sent twice."""
+
+    __tablename__ = "alert_sends"
+    __table_args__ = (UniqueConstraint("user_id", "kind", "reference"),)
+
+    user_id: Mapped[UUID] = _account_id()
+    kind: Mapped[SendKind] = mapped_column(_str_enum(SendKind, "send_kind"))
+    reference: Mapped[str] = mapped_column(Text)  # the day, or the news
+    covers_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ProjectStateRow(TimestampsMixin, Base):
+    """Row of `project_states`: the last photo of a project and what was told of it."""
+
+    __tablename__ = "project_states"
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class ProjectChangeRow(IdMixin, CreatedAtMixin, Base):
+    """Row of `project_changes`. A trigger allows one update: the review of a held change."""
+
+    __tablename__ = "project_changes"
+    __table_args__ = (
+        CheckConstraint(
+            "(review IS NULL) = (reviewed_at IS NULL) AND (review IS NULL OR held IS NOT NULL)",
+            name="review_only_if_held",
+        ),
+        UniqueConstraint(
+            "project_id", "day", "kind", "unit_type_id", postgresql_nulls_not_distinct=True
+        ),
+    )
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[ChangeKind] = mapped_column(_str_enum(ChangeKind, "change_kind"))
+    unit_type_id: Mapped[UUID | None] = mapped_column(ForeignKey("unit_types.id"), index=True)
+    unit_name: Mapped[str | None] = mapped_column(Text)  # as it was that day
+    area_m2: Mapped[Decimal | None] = mapped_column(Numeric(7, 2))
+    old_price_cop: Mapped[int | None] = mapped_column(BigInteger)
+    new_price_cop: Mapped[int | None] = mapped_column(BigInteger)
+    held: Mapped[HoldReason | None] = mapped_column(_str_enum(HoldReason, "hold_reason"))
+    review: Mapped[Review | None] = mapped_column(_str_enum(Review, "review"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ConsentPurposeRow(CreatedAtMixin, Base):

@@ -858,7 +858,7 @@ export interface components {
          * @description What the person was doing when the site offered them an account.
          * @enum {string}
          */
-        PromptReason: "header" | "advisor_quota" | "advisor_budget";
+        PromptReason: "header" | "advisor_quota" | "advisor_budget" | "follow" | "saved_search" | "topic";
         /**
          * PublicationStatus
          * @description Whether the developer still publishes a unit type's price.

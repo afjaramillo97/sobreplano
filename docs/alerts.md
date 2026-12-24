@@ -24,7 +24,11 @@ developer. It reuses the API's own statuses (`domain/listings.py`) and creates n
 It is compared with **the last price told**, not with yesterday's, and a move under **0.5 %** is not
 told: it stays compared with that price, so small moves add up. The photo remembers what was told
 (`told_price_cop`, `told_from_price_cop`, `awaiting_price`, `told_sold`, `told_gone`). A held change counts as told, so it is
-not found again every day; discarding one must put the earlier price back (step 5).
+not found again every day. Discarding one (`discard` in `domain/changes.py`) puts the earlier price back
+and remembers the refused one, so neither the failure nor its end is told.
+
+**The saved searches see the prices already told** (`as_told`), not today's: a price of one day puts no
+project in range.
 
 What is **not** told, on purpose:
 

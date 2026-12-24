@@ -217,8 +217,9 @@ searches and what each must find, written by hand in `interface/cli/search_vecto
 rule: change it in both languages, add its case there and run
 `uv run python -m sobreplano.interface.cli.search_vectors`; CI fails if the file is stale.
 
-**A launch without a current price** is listed as "Lanzamiento · precio por publicar", last in the
-price orders and out of any price filter, had it a price before or not (Reserva de los Bosques). The
+**A launch without a current price** is listed as "Lanzamiento · sin precio publicado", last in the
+price orders and out of any price filter, had it a price before or not. If it had one, the card says it
+with its day: "Último precio: $ 2.905,2 millones, el 3 dic 2026" (Reserva de los Bosques). The
 status `price-pending` exists only in the site (`toProjectView`): the API still says `not_published`
 or `no_price`.
 

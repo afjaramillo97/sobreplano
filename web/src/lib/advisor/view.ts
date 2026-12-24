@@ -21,6 +21,7 @@ export function cardProject(item: SearchItem): CardProject {
     status: item.status,
     launch: item.launch,
     projectFrom: item.projectFrom,
+    lastPrice: item.lastPrice,
     from: cheapest
       ? {
           name: cheapest.name,

@@ -54,7 +54,7 @@ const PROJECT_STATUS: Record<ApiProjectStatus, ProjectStatus> = {
 export function unpricedLabel(status: ProjectStatus | undefined): string {
   if (status === "sold-out") return "Vendido";
   if (status === "withdrawn" || status === "not-published") return "Ya no se publica";
-  if (status === "price-pending") return "Lanzamiento · precio por publicar";
+  if (status === "price-pending") return "Lanzamiento · sin precio publicado";
   return "Sin precio publicado";
 }
 
@@ -71,7 +71,7 @@ export function isVis(housingClass: HousingClass): boolean {
 
 /**
  * Whether the project is on offer: neither sold, nor withdrawn, nor without a price it had,
- * unless it is a launch, whose price is still to come.
+ * unless it is a launch, which may publish one again.
  */
 export function isOffered(status: ProjectStatus): boolean {
   return status === "current" || status === "no-price" || status === "price-pending";
@@ -147,6 +147,8 @@ export type ProjectView = {
   projectFrom: ProjectPrice | null;
   /** Only without being on offer: the cheapest price seen on lastObservedOn. */
   lastSeen: LastSeen | null;
+  /** Only of a launch without a current price that once had one: the cheapest of its last day. */
+  lastPrice: ProjectPrice | null;
   /** Current ones first, by price; then the rest, by name. */
   unitTypes: UnitTypeView[];
   /** The cover's small copy (or the cover), on the developer's site; null without images. */
@@ -279,6 +281,11 @@ export function toProjectView(project: ProjectOut): ProjectView {
   // With a current unit type the day is its price's; the project's own price may be newer.
   const ownDay = from === null ? (ownPrice?.observed_on ?? null) : null;
   const lastObservedOn = ownDay !== null && (unitDay === null || ownDay > unitDay) ? ownDay : unitDay;
+  const seen: LastSeen | null =
+    cheapestSeenOn(unitTypes, lastObservedOn) ??
+    (ownPrice
+      ? { name: null, lastPriceCop: ownPrice.price_cop, observedOn: ownPrice.observed_on }
+      : null);
   return {
     slug: project.slug,
     name: project.name,
@@ -297,12 +304,11 @@ export function toProjectView(project: ProjectOut): ProjectView {
       from === null && status === "current" && ownPrice?.current
         ? { priceCop: ownPrice.price_cop, observedOn: ownPrice.observed_on }
         : null,
-    lastSeen: isOffered(status)
-      ? null
-      : (cheapestSeenOn(unitTypes, lastObservedOn) ??
-        (ownPrice
-          ? { name: null, lastPriceCop: ownPrice.price_cop, observedOn: ownPrice.observed_on }
-          : null)),
+    lastSeen: isOffered(status) ? null : seen,
+    lastPrice:
+      status === "price-pending" && seen?.lastPriceCop != null && seen.observedOn !== null
+        ? { priceCop: seen.lastPriceCop, observedOn: seen.observedOn }
+        : null,
     unitTypes,
     coverImageUrl: project.cover_image_url ? safeMediaUrl(project.cover_image_url, hosts) : null,
     media: toMediaView(project.media, hosts),

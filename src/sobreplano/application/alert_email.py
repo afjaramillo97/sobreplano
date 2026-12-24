@@ -234,7 +234,7 @@ def _single(news: ProjectNews) -> str:
 
 def _price(project: FoundProject) -> str:
     if project.from_price_cop is None or project.seen_on is None:
-        return "precio por publicar"
+        return "sin precio publicado"
     return f"desde {cop(project.from_price_cop)} · {short_date(project.seen_on)}"
 
 

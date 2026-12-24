@@ -79,6 +79,7 @@ describe("toCompareItem", () => {
     lastObservedOn: "2026-11-02",
     from: current,
     projectFrom: null,
+    lastPrice: null,
     unitTypes: [current, view("B", null, "not-published")],
   } as unknown as ProjectView;
 

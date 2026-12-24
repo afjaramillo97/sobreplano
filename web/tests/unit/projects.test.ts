@@ -294,7 +294,7 @@ describe("a project no longer on offer (SPEC 16)", () => {
   });
 });
 
-describe("a launch whose price is still to come (SPEC 17b)", () => {
+describe("a launch without a current price (SPEC 17b)", () => {
   const launch = { sale_status: "launch" as const };
 
   it("is on offer, had it a price before or not: Reserva de los Bosques", () => {
@@ -305,8 +305,25 @@ describe("a launch whose price is still to come (SPEC 17b)", () => {
     for (const view of [never, before]) {
       expect(view).toMatchObject({ status: "price-pending", from: null, lastSeen: null });
       expect(isOffered(view.status)).toBe(true);
-      expect(unpricedLabel(view.status)).toBe("Lanzamiento · precio por publicar");
+      expect(unpricedLabel(view.status)).toBe("Lanzamiento · sin precio publicado");
     }
+  });
+
+  it("remembers its last price, the cheapest of that day, or its own", () => {
+    const pending = { ...launch, status: "not_published" as const };
+    const day = "2026-12-03";
+    const units = [
+      retired("Tipo A", [2_905_200_000, day]),
+      retired("Tipo B", [3_100_000_000, day]),
+      retired("Tipo C", [2_000_000_000, "2026-11-01"]),
+    ];
+    const lastPrice = { priceCop: 2_905_200_000, observedOn: day };
+    expect(toProjectView(project(units, pending)).lastPrice).toEqual(lastPrice);
+    const own = { price_cop: 2_905_200_000, observed_on: day, current: false };
+    expect(toProjectView(project([], { ...pending, from_price: own })).lastPrice).toEqual(lastPrice);
+    expect(toProjectView(project([], { ...launch, status: "no_price" })).lastPrice).toBeNull();
+    // Any other project without a price keeps saying it in lastSeen.
+    expect(toProjectView(project(units, { status: "not_published" })).lastPrice).toBeNull();
   });
 
   it("is any other launch once it has a price, and never a sold one", () => {

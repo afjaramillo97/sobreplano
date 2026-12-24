@@ -23,6 +23,7 @@ const item: SearchItem = {
   launch: false,
   vis: false,
   projectFrom: null,
+  lastPrice: null,
   lastObservedOn: "2026-11-02",
   coverImageUrl: null,
   units: [

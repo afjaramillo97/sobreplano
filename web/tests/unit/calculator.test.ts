@@ -28,6 +28,7 @@ function item(slug: string, ...prices: number[]): SearchItem {
     launch: false,
     vis: false,
     projectFrom: null,
+    lastPrice: null,
     units: prices.map((priceCop, i) => ({
       name: `Tipo ${i + 1}`,
       bedrooms: 2,

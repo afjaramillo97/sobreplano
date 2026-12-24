@@ -56,6 +56,7 @@ function item(name: string, units: SearchUnit[], extra: Partial<SearchItem> = {}
     launch: false,
     vis: false,
     projectFrom: null,
+    lastPrice: null,
     units: [...units].sort((a, b) => a.priceCop - b.priceCop),
     ...extra,
   };
@@ -109,6 +110,7 @@ describe("toSearchItem", () => {
     housingClass: "unknown",
     from: null,
     projectFrom: null,
+    lastPrice: null,
     lastSeen: null,
     unitTypes: [
       current("Tipo B", 400),

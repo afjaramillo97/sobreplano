@@ -143,7 +143,7 @@ def test_names_are_escaped_and_never_break_the_subject() -> None:
 def test_a_launch_found_without_a_price() -> None:
     project = replace(FOUND, from_price_cop=None, seen_on=None)
     text = alert_email(digest(searches=(SearchNews("Lanzamientos", (project,)),)), LINKS).text
-    assert "Trópico, precio por publicar" in text
+    assert "Trópico, sin precio publicado" in text
 
 
 def test_the_owner_gets_the_held_changes_with_their_commands() -> None:

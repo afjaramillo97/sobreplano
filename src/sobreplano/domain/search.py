@@ -135,7 +135,7 @@ def is_price_pending(project: ProjectListing) -> bool:
 
 
 def is_offered(project: ProjectListing) -> bool:
-    """Whether the site lists it: on sale, or a launch whose price is still to come."""
+    """Whether the site lists it: on sale, or a launch without a current price."""
     return project.status in (ProjectStatus.CURRENT, ProjectStatus.NO_PRICE) or is_price_pending(
         project
     )

@@ -47,6 +47,8 @@ export type CardProject = {
   launch?: boolean;
   /** The project's own "desde" (SPEC 16), shown when no unit type has a current price. */
   projectFrom?: ProjectPrice | null;
+  /** The last price of a launch that has none now, said with its day (SPEC 17b). */
+  lastPrice?: ProjectPrice | null;
   /** The cover's small copy on the developer's site (SPEC 14); our drawing without one. */
   coverImageUrl?: string | null;
 };
@@ -70,6 +72,10 @@ type Props = Omit<React.ComponentProps<"a">, "href" | "children"> & {
       and dots; the photos after the cover are fetched on the first hover, focus or swipe. */
   images?: readonly string[] | undefined;
 };
+
+function lastPriceLine({ priceCop, observedOn }: ProjectPrice): string {
+  return `Último precio: ${formatMillions(priceCop)}, el ${formatDate(observedOn)}`;
+}
 
 /** A horizontal move this long, and longer than the vertical one, is a swipe, not a tap. */
 const SWIPE_PX = 40;
@@ -202,7 +208,12 @@ export default function ProjectCard({
             </p>
           </div>
         ) : (
-          <p className="text-label text-text-secondary">{unpricedLabel(project.status)}</p>
+          <div className="flex flex-col">
+            <p className="text-label text-text-secondary">{unpricedLabel(project.status)}</p>
+            {project.lastPrice && (
+              <p className="text-body-sm text-text-muted">{lastPriceLine(project.lastPrice)}</p>
+            )}
+          </div>
         )}
         {project.launch && project.status !== "price-pending" && (
           <p className="self-start rounded-sm bg-action-soft px-2 text-caption font-bold text-action-soft-text">
@@ -342,7 +353,12 @@ function SmallCard({ project, from, place, className, ...linkProps }: SmallCardP
             </span>
           </>
         ) : (
-          <span className="text-body-sm text-text-muted">{unpricedLabel(project.status)}</span>
+          <>
+            <span className="text-body-sm text-text-muted">{unpricedLabel(project.status)}</span>
+            {project.lastPrice && (
+              <span className="text-body-sm text-text-muted">{lastPriceLine(project.lastPrice)}</span>
+            )}
+          </>
         )}
         <span className="text-body-sm text-text-muted">{place}</span>
       </span>

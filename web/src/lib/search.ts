@@ -43,6 +43,8 @@ export type SearchItem = {
   units: SearchUnit[];
   /** The project's own "desde", only without current unit types (SPEC 16). */
   projectFrom: ProjectPrice | null;
+  /** Shown, never searched: the last price of a launch that has none now (SPEC 17b). */
+  lastPrice: ProjectPrice | null;
   /** Name, neighborhood, municipality and developer, lower case and without accents. */
   searchText: string;
 };
@@ -144,6 +146,7 @@ export function toSearchItem(project: ProjectView): SearchItem {
     coverImageUrl: project.coverImageUrl,
     units,
     projectFrom: project.projectFrom,
+    lastPrice: project.lastPrice,
     searchText: normalizeText(
       [
         project.name,

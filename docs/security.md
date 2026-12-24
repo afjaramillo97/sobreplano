@@ -60,7 +60,7 @@ answers 503.
 | Threat | Control | Tested in | What remains |
 | --- | --- | --- | --- |
 | Reading or changing another person's account | The id comes only from the verified token; no route takes one | `tests/integration/test_api_me.py` | |
-| A forged or foreign token | Only `ES256`, with this project's keys, `iss`, `aud`, `exp` and a UUID `sub`; an unknown `kid` refetches the JWKS at most once a minute | `tests/unit/infrastructure/test_token_verifier.py`, `tests/integration/test_api_me.py` | A stolen token works until it expires, up to an hour |
+| A forged or foreign token | Only `ES256`, with this project's keys, `iss`, `aud`, `exp` and a UUID `sub`; an unknown `kid` refetches the JWKS at most once a minute | `tests/unit/infrastructure/test_token_verifier.py`, `tests/integration/test_api_me.py` | A stolen token works until it expires, up to an hour. While the JWKS does not answer, a key Supabase has just withdrawn still serves, up to 24 hours |
 | A stolen session exporting or deleting the account | Both ask for a sign-in of the last 15 minutes (`amr`, which a refresh does not renew) | `tests/integration/test_api_me.py`, `web/tests/e2e/accounts.spec.ts` | It can still read the account and change the name |
 | Registering someone else's email with a password, and waiting | "Confirm email" on; `POST /me` clears the password and closes every other session | `tests/integration/test_api_me.py`; end to end against a real Supabase Auth on 2026-12-23 | |
 | Finding out who has an account | The second screen is the same for every email, and so is the message | `web/tests/e2e/accounts.spec.ts` | |

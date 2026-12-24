@@ -170,6 +170,71 @@ def test_without_the_keys_nothing_can_be_said(world: World) -> None:
         world.verifier.verify(world.token())
 
 
+def test_in_an_outage_the_keys_kept_serve_for_a_day(world: World) -> None:
+    world.verifier.verify(world.token())
+    world.down = True
+    world.now += timedelta(hours=24)
+    assert world.verifier.verify(world.token()).user_id == USER
+    world.now += timedelta(seconds=1)
+    with pytest.raises(IdentityUnavailableError):
+        world.verifier.verify(world.token())
+
+
+def test_in_an_outage_an_unknown_key_cannot_be_checked(world: World) -> None:
+    world.verifier.verify(world.token())
+    world.down = True
+    world.now += timedelta(hours=1)
+    with pytest.raises(IdentityUnavailableError):
+        world.verifier.verify(world.token(Key("two")))
+    # Whoever has a known one still gets in, whatever others send.
+    assert world.verifier.verify(world.token()).user_id == USER
+
+
+def test_in_an_outage_a_forged_signature_is_still_refused(world: World) -> None:
+    world.verifier.verify(world.token())
+    world.down = True
+    world.now += timedelta(hours=1)
+    with pytest.raises(InvalidTokenError):
+        world.verifier.verify(world.token(Key(world.key.kid)))
+
+
+@pytest.mark.parametrize("had_keys", [True, False])
+def test_an_outage_is_not_asked_about_in_every_request(world: World, had_keys: bool) -> None:
+    if had_keys:
+        world.verifier.verify(world.token())
+        world.now += timedelta(hours=1)
+    before = world.fetches
+    world.down = True
+
+    def ask() -> None:
+        if had_keys:
+            world.verifier.verify(world.token())
+        else:
+            with pytest.raises(IdentityUnavailableError):
+                world.verifier.verify(world.token())
+
+    for _ in range(5):
+        ask()
+    assert world.fetches == before + 1
+    world.now += timedelta(seconds=30)
+    ask()
+    assert world.fetches == before + 2
+
+
+def test_when_the_outage_ends_the_keys_are_read_again(world: World) -> None:
+    world.verifier.verify(world.token())
+    world.down = True
+    world.now += timedelta(hours=1)
+    world.verifier.verify(world.token())
+    new = Key("two")
+    world.published, world.down = [new], False
+    world.now += timedelta(seconds=30)
+    assert world.verifier.verify(world.token(new)).user_id == USER
+    # The key Supabase withdrew no longer serves.
+    with pytest.raises(InvalidTokenError):
+        world.verifier.verify(world.token())
+
+
 def test_the_error_does_not_carry_the_token(world: World) -> None:
     token = world.token(aud="anon")
     with pytest.raises(InvalidTokenError) as caught:

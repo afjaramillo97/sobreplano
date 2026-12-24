@@ -20,8 +20,10 @@ browser ── code or Google ──> Supabase Auth        only to sign in, rene
   nobody's: `GET /me` is `404` and the advisor counts the IP. `unfinished_accounts_deleted`, at night,
   deletes the registrations of more than 24 hours without an account.
 - **The token** is an ES256 JWT of one hour. The API accepts only `ES256`, this project's `iss`,
-  `aud: authenticated`, a valid `exp` and a UUID `sub`; it keeps the JWKS 10 minutes. A bad token is a
-  `401`, never an anonymous visitor in silence: the browser renews it and tries once more.
+  `aud: authenticated`, a valid `exp` and a UUID `sub`; it keeps the JWKS 10 minutes. If Supabase
+  does not answer when they are due, the keys it has serve for up to 24 hours, and it asks again at
+  most every 30 seconds; without keys, with older ones or with an unknown `kid` it is a `503`. A bad
+  token is a `401`, never an anonymous visitor in silence: the browser renews it and tries once more.
 - **The person always comes from the token.** No route of `/me` takes an id.
 
 | Route | What it does |

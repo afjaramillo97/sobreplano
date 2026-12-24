@@ -16,8 +16,8 @@ import { expect, hydrated, PAGES, type Page, test, VIEWPORTS } from "./fixtures"
 
 const SLUG = "mirador-de-los-guaduales";
 const NAME = "Mirador de los Guaduales";
-// The API's hash of legal/notices/alerts/v1.es.md (migration 0019).
-const NOTICE_HASH = "4e3a2061f5c850d821be6cca51a55d0f0e195645685682f71ad78443ad690d74";
+// The API's hash of legal/notices/alerts/v2.es.md (migration 0020).
+const NOTICE_HASH = "010e3b339386ea6b045ec04560982e0ea67f126fac80462931381f9f14176d94";
 const QUESTION = `¿Te avisamos por correo si ${NAME} cambia de precio o se vende?`;
 const PERMISSION = /^Autorizo que Sobreplano me envíe por correo los avisos/;
 
@@ -91,7 +91,7 @@ test.describe("the heart", () => {
     expect(api.to("PUT", "/me/alerts")[0]?.body).toMatchObject({
       projects: true,
       frequency: "weekly",
-      answer: { granted: true, notice_version: 1, notice_hash: NOTICE_HASH, locale: "es" },
+      answer: { granted: true, notice_version: 2, notice_hash: NOTICE_HASH, locale: "es" },
     });
     // It is still followed on the next page, and once more stops following without a question.
     await page.reload();

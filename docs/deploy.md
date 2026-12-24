@@ -42,7 +42,7 @@ All AWS resources live in the `sobreplano-prod` account, region `us-east-1`. Sig
 | GitHub secret | `KIT_REPO_TOKEN` | Read-only token for the private kit repository (SPEC 11a); see [The site's private kit](#the-sites-private-kit-spec-11a) |
 | `.env` (local) | `TF_STATE_BUCKET`, `TF_VAR_alert_email`, `TF_VAR_supabase_url`, `TF_VAR_accounts_enabled` | Terraform's backend bucket and variables, kept out of the public repo |
 | GitHub secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `deploy-web.yml` (SPEC 12); see [Secrets and settings](#secrets-and-settings) |
-| GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY`; for the accounts (SPEC 17a) `PUBLIC_ACCOUNTS_ENABLED`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_GOOGLE_CLIENT_ID`, `PUBLIC_AUTH_TURNSTILE_SITE_KEY`; for the alerts (SPEC 17b) `PUBLIC_ALERTS_ENABLED`, unset until the shadow period ends | `deploy-web.yml`; public values |
+| GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY`; for the accounts (SPEC 17a) `PUBLIC_ACCOUNTS_ENABLED`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_GOOGLE_CLIENT_ID`, `PUBLIC_AUTH_TURNSTILE_SITE_KEY`; for the alerts (SPEC 17b) `PUBLIC_ALERTS_ENABLED`, unset until the shadow period ends; for saving in the account `PUBLIC_ACCOUNT_DATA_ENABLED`, unset until 2027-01-22 | `deploy-web.yml`; public values |
 
 Upload or rotate the SSM parameters with `scripts/sync-ssm-secrets.sh` (`--dry-run` to preview). Terraform only knows the parameter names, so the values never enter its state. The Lambda reads them once per container, so a rotated value takes effect at the next cold start. To force one, run `deploy-scraper.yml` by hand (`workflow_dispatch`): a new deploy starts fresh containers. Do not edit the function's settings in the console or the CLI; Terraform would show the change as drift.
 
@@ -575,6 +575,23 @@ not know `ALERT_LINK_KEY` and stops at start, so `terraform apply` before the me
 **When `sobreplano-ses-complaints` fires:** somebody marked an email of ours as spam. If it was an alert,
 their alerts are already off. One is a person; several after the same morning are a reason to go back to
 `shadow` and look at that email: Gmail asks for less than 1 in 1,000, and the codes share the domain.
+
+### Saving in the account (SPEC 17b, part B, by hand, once)
+
+**Not done yet.** Each step needs the owner's OK.
+
+1. **By 2027-01-18:** merge the small pull request with only policy v5, so the build of the 19th has it. The
+   footer announces it from the 19th, three days before it rules, by itself.
+2. **On 2027-01-22,** when v5 rules, outside 5:45–6:45 Bogotá: migration `0020` in the cloud, then the
+   merge of part B at once, and wait for `deploy-api.yml` and `deploy-web.yml`. From the migration on, a yes
+   to `advisor_profile` v1 no longer counts, and only the new site can ask for v2. In between, the advisor
+   answers without the profile.
+3. **The same day:** the repository variable `PUBLIC_ACCOUNT_DATA_ENABLED=true` and `deploy-web.yml`. To turn
+   off, delete the variable and deploy: what was saved stays, and `DELETE /me` and "Descargar mis datos"
+   still cover it.
+
+**Why not merge part B earlier with the switch off:** the site would already show `advisor_profile` v2,
+which says that a yes given with the account counts on every device. That is not true until step 3.
 
 ### First rollout (2026-12-01)
 

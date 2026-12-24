@@ -4,11 +4,13 @@
 //   the caja stay disabled until both are checked (pantalla 2). "Guardar perfil" records the
 //   permission on the server and only then keeps the profile in the browser.
 // - MyProfile: see and change the profile, delete it, download it, withdraw the permission and
-//   the id to quote by email (pantalla 4).
+//   the id to quote by email (pantalla 4). With accounts, also save it in the account (SPEC 17b).
 //
 // The notice is our own file from legal/, rendered to HTML at build time, so it is trusted.
 import { useId, useState } from "react";
 
+import { KeepLine } from "@/components/saved/KeepLine";
+import type { KeptState } from "@/components/saved/useKept";
 import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Select } from "@/components/ui/select";
@@ -126,18 +128,19 @@ type ConsentProps = {
   notice: ProfileNotice;
   minimumWage: number | null;
   suggestion: IncomeBracket | null;
+  /** The profile there already is: asking again must not mean filling it in again. */
+  initial: StoredProfile | null;
   /** Records the permission and keeps the profile; resolves false when it could not. */
   onSave: (profile: StoredProfile) => Promise<boolean>;
 };
 
 /** Pantallas 1 and 2: the notice, the two boxes and, once both are checked, the fields. */
-export function ProfileConsent({ notice, minimumWage, suggestion, onSave }: ConsentProps) {
+export function ProfileConsent({ notice, minimumWage, suggestion, initial, onSave }: ConsentProps) {
   const [permission, setPermission] = useState(false);
   const [adult, setAdult] = useState(false);
-  const [value, setValue] = useState<{ incomeBracket: IncomeBracket | ""; caja: Caja | "" }>({
-    incomeBracket: "",
-    caja: "",
-  });
+  const [value, setValue] = useState<{ incomeBracket: IncomeBracket | ""; caja: Caja | "" }>(
+    initial ?? { incomeBracket: "", caja: "" },
+  );
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const checked = permission && adult;
@@ -201,6 +204,8 @@ export function ProfileConsent({ notice, minimumWage, suggestion, onSave }: Cons
 
 type MyProfileProps = {
   profile: StoredProfile | null;
+  /** What the account keeps of it; null with that part of the site off. */
+  kept: KeptState | null;
   /** The browser's consent id, to quote by email; null before the first permission. */
   subjectRef: string | null;
   records: ConsentRecord[];
@@ -217,6 +222,7 @@ type MyProfileProps = {
 /** Pantalla 4, "Mi perfil": see, change, delete, download, withdraw, and the record's id. */
 export function MyProfile({
   profile,
+  kept,
   subjectRef,
   records,
   authorized,
@@ -238,6 +244,12 @@ export function MyProfile({
     value.incomeBracket !== "" &&
     value.caja !== "" &&
     (value.incomeBracket !== profile.incomeBracket || value.caja !== profile.caja);
+
+  const forget = () => {
+    onDelete();
+    setValue({ incomeBracket: "", caja: "" });
+    setStatus("Borramos tu perfil de este navegador.");
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -264,6 +276,7 @@ export function MyProfile({
           <Button type="submit" variant="soft" disabled={!changed}>
             Guardar cambios
           </Button>
+          {kept && <KeepLine kind="profile" state={kept} canSave onForget={forget} />}
         </form>
       ) : (
         <div className="flex flex-col items-start gap-3">
@@ -291,17 +304,8 @@ export function MyProfile({
       )}
 
       <div className="flex flex-wrap gap-2">
-        {profile && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              onDelete();
-              setValue({ incomeBracket: "", caja: "" });
-              setStatus("Borramos tu perfil de este navegador.");
-            }}
-          >
+        {profile && !kept && (
+          <Button type="button" size="sm" variant="outline" onClick={forget}>
             Borrar perfil
           </Button>
         )}
@@ -319,7 +323,8 @@ export function MyProfile({
               const ok = await onWithdraw();
               setValue({ incomeBracket: "", caja: "" });
               setWithdrawFailed(!ok);
-              setStatus(ok ? "Retiraste tu autorización y borramos tu perfil." : null);
+              const there = kept?.savedAt ? " de este navegador. El de tu cuenta se borra en Guardado" : "";
+              setStatus(ok ? `Retiraste tu autorización y borramos tu perfil${there}.` : null);
             }}
           >
             Retirar autorización
@@ -339,7 +344,8 @@ export function MyProfile({
         </div>
       )}
       <p className="text-caption text-text-muted">
-        Tu perfil se queda en este navegador y solo se envía con tus preguntas al asesor.{" "}
+        Tu perfil se queda en este navegador{kept ? ", salvo que lo guardes en tu cuenta," : ""} y solo se envía con tus
+        preguntas al asesor.{" "}
         <a href="/privacidad/" className="font-bold text-action-soft-text underline underline-offset-2">
           Política de tratamiento de datos
         </a>

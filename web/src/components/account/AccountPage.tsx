@@ -1,25 +1,39 @@
 // "Mi cuenta" (SPEC 17a), after the kit's Settings: the tabs on the left with the purple bar
 // (underlined on a phone) and one white card with its sections. Everything comes from GET /me;
 // downloading and deleting ask for a sign-in of the last 15 minutes, which the same window does.
-import { type ReactNode, type SubmitEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, type SubmitEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { AlertsTab } from "@/components/follow/AlertsTab";
 import { FollowingTab } from "@/components/follow/FollowingTab";
 import { SearchesTab } from "@/components/follow/SearchesTab";
+import { TabLoading } from "@/components/follow/TabParts";
+import type { SavedContext } from "@/components/saved/SavedTab";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type AccountClient, type AccountFailure, accountClient, type Deleted, type Me, type Result } from "@/lib/account/api";
-import { accountsConfig, ALERTS_ENABLED } from "@/lib/account/config";
+import {
+  type AccountClient,
+  type AccountFailure,
+  accountClient,
+  type AccountPurpose,
+  type Deleted,
+  type Me,
+  type Result,
+} from "@/lib/account/api";
+import { ACCOUNT_DATA_ENABLED, accountsConfig, ALERTS_ENABLED } from "@/lib/account/config";
 import { CONNECTION_TEXT, signInMethodsText } from "@/lib/account/labels";
 import { openSignIn } from "@/lib/account/open";
+import { lastAnswer } from "@/lib/account/permissions";
 import { forgetAccount, onAccountChange, savedAccount, savedToken } from "@/lib/account/session";
 import { formatDate } from "@/lib/format";
 import { bogotaDay } from "@/lib/legal";
 import { cn } from "@/lib/utils";
 import { TextInput } from "./TextInput";
 
-type Tab = "#mi-cuenta" | "#siguiendo" | "#busquedas" | "#avisos" | "#permisos";
+// Its Markdown is most of the weight, and most visits do not open it.
+const SavedTab = lazy(() => import("@/components/saved/SavedTab"));
+
+type Tab = "#mi-cuenta" | "#siguiendo" | "#busquedas" | "#avisos" | "#guardado" | "#permisos";
 const TABS: readonly { hash: Tab; label: string }[] = [
   { hash: "#mi-cuenta", label: "Mi cuenta" },
   // The emails link to #avisos (application/alert_email.py).
@@ -30,10 +44,11 @@ const TABS: readonly { hash: Tab; label: string }[] = [
         { hash: "#avisos", label: "Avisos" },
       ] as const)
     : []),
+  ...(ACCOUNT_DATA_ENABLED ? [{ hash: "#guardado", label: "Guardado" } as const] : []),
   { hash: "#permisos", label: "Permisos y datos" },
 ];
 /** The tabs with cards or rows of their own take the whole column, without the white card. */
-const WIDE: ReadonlySet<Tab> = new Set(["#siguiendo", "#busquedas"]);
+const WIDE: ReadonlySet<Tab> = new Set(["#siguiendo", "#busquedas", "#guardado"]);
 
 type State =
   | { kind: "loading" }
@@ -51,7 +66,8 @@ function failureText(failure: AccountFailure): string {
   return CONNECTION_TEXT;
 }
 
-export default function AccountPage() {
+/** `saved` is what the build gives to "Guardado"; null with that part of the site off. */
+export default function AccountPage({ saved }: { saved: SavedContext | null }) {
   const api = useMemo<AccountClient | null>(() => (accountsConfig() ? accountClient() : null), []);
   const [state, setState] = useState<State>({ kind: "loading" });
   const [tab, setTab] = useState<Tab>("#mi-cuenta");
@@ -161,8 +177,19 @@ export default function AccountPage() {
           <SearchesTab key={state.me.id} api={api} />
         ) : api && tab === "#avisos" ? (
           <AlertsTab key={state.me.id} api={api} email={state.me.email} />
+        ) : api && saved && tab === "#guardado" ? (
+          <Suspense fallback={<TabLoading label="Cargando lo que guardaste…" />}>
+            <SavedTab key={state.me.id} api={api} context={saved} />
+          </Suspense>
         ) : (
-          api && <Permissions api={api} me={state.me} onDeleted={(record) => setState({ kind: "deleted", record })} />
+          api && (
+            <Permissions
+              api={api}
+              me={state.me}
+              onMe={(me) => setState({ kind: "ready", me })}
+              onDeleted={(record) => setState({ kind: "deleted", record })}
+            />
+          )
         )}
       </div>
     </div>
@@ -237,8 +264,9 @@ async function recently<T>(email: string, action: () => Promise<Result<T>>): Pro
 }
 
 type PanelProps = { api: AccountClient; me: Me; onDeleted: (record: Deleted) => void };
+type EditProps = PanelProps & { onMe: (me: Me) => void };
 
-function Profile({ api, me, onMe, onDeleted }: PanelProps & { onMe: (me: Me) => void }) {
+function Profile({ api, me, onMe, onDeleted }: EditProps) {
   const [name, setName] = useState(me.display_name);
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -319,12 +347,53 @@ function Profile({ api, me, onMe, onDeleted }: PanelProps & { onMe: (me: Me) => 
   );
 }
 
-function Permissions({ api, me, onDeleted }: PanelProps) {
+/** The permissions given apart from the account's own, and what withdrawing each one does (SPEC 17b). */
+const OPTIONAL: readonly { purpose: AccountPurpose; title: string; text: string; done: string }[] = [
+  {
+    purpose: "account_sync",
+    title: "Guardar tus datos en tu cuenta",
+    text: "Si lo retiras, borramos de tu cuenta tu simulación y tu perfil. Lo que hay en este navegador se queda.",
+    done: "Retiraste el permiso y borramos de tu cuenta tu simulación y tu perfil.",
+  },
+  {
+    purpose: "advisor_profile",
+    title: "Usar tu perfil con el asesor",
+    text: "Vale en todos tus dispositivos. Si lo retiras, el asesor deja de recibirlo.",
+    done: "Retiraste el permiso: el asesor ya no recibe tu perfil.",
+  },
+];
+
+function Permissions({ api, me, onMe, onDeleted }: EditProps) {
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The API lists them oldest first: the newest "yes" to the account is the one in force.
   const permission = me.permissions.findLast((event) => event.purpose_code === "account" && event.granted);
+
+  const [status, setStatus] = useState("");
+  const message = useRef<HTMLParagraphElement>(null);
+  // "Retirar" goes away with its row: the focus goes to what happened, which is then read.
+  useEffect(() => {
+    if (status) message.current?.focus();
+  }, [status]);
+  const given = ACCOUNT_DATA_ENABLED
+    ? OPTIONAL.flatMap((option) => {
+        const answer = lastAnswer(me.permissions, option.purpose);
+        return answer?.granted ? [{ ...option, answer }] : [];
+      })
+    : [];
+
+  const withdraw = async ({ purpose, done }: (typeof OPTIONAL)[number]) => {
+    setBusy(true);
+    setError(null);
+    setStatus("");
+    const withdrawn = await api.withdrawPermission(purpose);
+    const now = withdrawn.ok ? await api.read() : withdrawn;
+    setBusy(false);
+    if (!now.ok) return setError(failureText(now.failure));
+    onMe(now.data);
+    setStatus(done);
+  };
 
   const download = async () => {
     setBusy(true);
@@ -352,6 +421,9 @@ function Permissions({ api, me, onDeleted }: PanelProps) {
           </a>
           .
         </p>
+        <p ref={message} tabIndex={-1} className="mt-3 text-body-sm font-bold text-text-primary outline-hidden empty:hidden">
+          {status}
+        </p>
       </div>
       {permission && (
         <Section
@@ -363,7 +435,25 @@ function Permissions({ api, me, onDeleted }: PanelProps) {
           </Button>
         </Section>
       )}
-      <Section
+      {given.map((option) => (
+        <Section
+          key={option.purpose}
+          title={option.title}
+          text={`Lo autorizaste el ${day(option.answer.created_at)} · aviso v${option.answer.purpose_version}. ${option.text}`}
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="danger"
+            disabled={busy}
+            aria-label={`Retirar: ${option.title}`}
+            onClick={() => void withdraw(option)}
+          >
+            Retirar
+          </Button>
+        </Section>
+      ))}
+      {!given.some(({ purpose }) => purpose === "advisor_profile") && <Section
         title="Tu perfil de subsidio"
         text={
           <>
@@ -374,8 +464,11 @@ function Permissions({ api, me, onDeleted }: PanelProps) {
             .
           </>
         }
-      />
-      <Section title="Tus datos" text="Un archivo JSON con todo lo que guardamos de ti.">
+      />}
+      <Section
+        title="Tus datos"
+        text={`Un archivo JSON con todo lo que guardamos de ti${ACCOUNT_DATA_ENABLED ? ", incluido lo de Guardado" : ""}.`}
+      >
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void download()}>
           Descargar mis datos
         </Button>

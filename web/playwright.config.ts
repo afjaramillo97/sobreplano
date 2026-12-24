@@ -22,7 +22,7 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     // Safari's engine for what only failed there in SPEC 17a: signing in, and what opens it.
-    { name: "webkit", use: { ...devices["Desktop Safari"] }, testMatch: "following.spec.ts" },
+    { name: "webkit", use: { ...devices["Desktop Safari"] }, testMatch: ["following.spec.ts", "saved.spec.ts"] },
   ],
   webServer: [
     {

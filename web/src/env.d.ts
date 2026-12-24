@@ -12,6 +12,9 @@ interface ImportMetaEnv {
   readonly PUBLIC_ACCOUNTS_ENABLED?: string;
   /** "true" shows the hearts, "Guardar esta búsqueda" and the alerts (SPEC 17b); needs accounts. */
   readonly PUBLIC_ALERTS_ENABLED?: string;
+  /** "true" lets the account keep the simulation, the subsidy profile and the advisor's answers
+   *  (SPEC 17b, part B); needs accounts. Not before 2027-01-22, when policy v5 rules. */
+  readonly PUBLIC_ACCOUNT_DATA_ENABLED?: string;
   /** The Supabase project the sign-in talks to; required with accounts on. */
   readonly PUBLIC_SUPABASE_URL?: string;
   /** Its publishable key; required with accounts on. */

@@ -25,6 +25,13 @@ const API_HASHES = {
   en: "8d30aa7d282dd41e06d19e291ff32734df7895c8126f87bb61e0ce72fd9c29e2",
 };
 
+// Migration 0020 (SPEC 17b, part B).
+const PART_B_HASHES = {
+  "account_sync/v1.es": "49140bcfbadeefcfdaf1dbcf4238e8dd5660e73e5f696deff2f106958eea80fb",
+  "advisor_profile/v2.es": "a2f4e56ea248488fdcff14bf281dad6a217c8af8362be717210f2c2f54284cd9",
+  "alerts/v2.es": "010e3b339386ea6b045ec04560982e0ea67f126fac80462931381f9f14176d94",
+};
+
 const ACCOUNT_HASHES = {
   es: "76f98214b84ef30f49c3ce1fe533ef9e834e1a0925a43a916205859b8ab86a94",
   en: "944ec9d8ef58f8c990c509ae3c60396439acedee40cc7f74b59ee9021f8ecddc",
@@ -33,6 +40,10 @@ const ACCOUNT_HASHES = {
 describe("noticeHash", () => {
   it.each(Object.entries(ACCOUNT_HASHES))("gives the API's hash of the account's %s notice", async (lang, hash) => {
     expect(await noticeHash(read(`notices/account/v1.${lang}.md`))).toBe(hash);
+  });
+
+  it.each(Object.entries(PART_B_HASHES))("gives the API's hash of %s", async (name, hash) => {
+    expect(await noticeHash(read(`notices/${name}.md`))).toBe(hash);
   });
 
   it.each(Object.entries(API_HASHES))("gives the API's hash of the %s notice", async (lang, hash) => {

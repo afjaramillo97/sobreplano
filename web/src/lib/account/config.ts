@@ -20,6 +20,12 @@ export const ACCOUNTS_ENABLED = import.meta.env.PUBLIC_ACCOUNTS_ENABLED === "tru
  */
 export const ALERTS_ENABLED = ACCOUNTS_ENABLED && import.meta.env.PUBLIC_ALERTS_ENABLED === "true";
 
+/**
+ * Whether the account keeps the simulation, the subsidy profile and the advisor's answers (SPEC
+ * 17b, part B). Not before policy v5 rules, on 2027-01-22: until then nothing leaves the browser.
+ */
+export const ACCOUNT_DATA_ENABLED = ACCOUNTS_ENABLED && import.meta.env.PUBLIC_ACCOUNT_DATA_ENABLED === "true";
+
 /** The settings, or null with accounts off or half configured. */
 export function accountsConfig(): AccountsConfig | null {
   const env = import.meta.env;

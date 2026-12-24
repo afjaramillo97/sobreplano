@@ -20,6 +20,12 @@ PUBLISHED_NOTICES = {
     "account/v1.en.md": "944ec9d8ef58f8c990c509ae3c60396439acedee40cc7f74b59ee9021f8ecddc",
     "alerts/v1.es.md": "4e3a2061f5c850d821be6cca51a55d0f0e195645685682f71ad78443ad690d74",
     "alerts/v1.en.md": "e266b1bebd32c58f88e9a85c1902e4b104f8e0cd5960397ec8d70e1f1a28c15f",
+    "advisor_profile/v2.es.md": "a2f4e56ea248488fdcff14bf281dad6a217c8af8362be717210f2c2f54284cd9",
+    "advisor_profile/v2.en.md": "7681da700addf88186d39fed2c27da69175938ca2742b1ac8b9b403261144812",
+    "alerts/v2.es.md": "010e3b339386ea6b045ec04560982e0ea67f126fac80462931381f9f14176d94",
+    "alerts/v2.en.md": "efbeb88007d536c8679f266563776b4f0b6be8e3c0a9f4c3231c87a7acf404b2",
+    "account_sync/v1.es.md": "49140bcfbadeefcfdaf1dbcf4238e8dd5660e73e5f696deff2f106958eea80fb",
+    "account_sync/v1.en.md": "3aaca4c8fc08ea5bac78123080caee434c9d47ff989d377390e1d58295c0469b",
 }
 PLACEHOLDERS = ("[dirección de correspondencia]", "[teléfono]", "[fecha de publicación]")
 
@@ -41,26 +47,29 @@ def test_published_notice_keeps_its_hash(name: str, digest: str) -> None:
 def test_every_notice_file_is_pinned() -> None:
     files = {
         path.relative_to(LEGAL / "notices").as_posix()
-        for purpose in ("advisor_profile", "account", "alerts")
+        for purpose in ("advisor_profile", "account", "alerts", "account_sync")
         for path in (LEGAL / "notices" / purpose).glob("v*.md")
     }
     assert files == set(PUBLISHED_NOTICES)
 
 
 @pytest.mark.parametrize(
-    ("purpose", "migration", "constant"),
+    ("notice", "migration", "constant"),
     [
-        ("advisor_profile", "0013_advisor_profile_notice_v1", "ADVISOR_PROFILE_V1_HASHES"),
-        ("account", "0017_account_notice_v1", "ACCOUNT_V1_HASHES"),
-        ("alerts", "0019_alerts_notice_v1", "ALERTS_V1_HASHES"),
+        ("advisor_profile/v1", "0013_advisor_profile_notice_v1", "ADVISOR_PROFILE_V1_HASHES"),
+        ("account/v1", "0017_account_notice_v1", "ACCOUNT_V1_HASHES"),
+        ("alerts/v1", "0019_alerts_notice_v1", "ALERTS_V1_HASHES"),
+        ("advisor_profile/v2", "0020_account_data", "ADVISOR_PROFILE_V2_HASHES"),
+        ("alerts/v2", "0020_account_data", "ALERTS_V2_HASHES"),
+        ("account_sync/v1", "0020_account_data", "ACCOUNT_SYNC_V1_HASHES"),
     ],
 )
 def test_the_seeded_purpose_has_the_files_hashes(
-    purpose: str, migration: str, constant: str
+    notice: str, migration: str, constant: str
 ) -> None:
     assert getattr(_migration(migration), constant) == {
-        "es": PUBLISHED_NOTICES[f"{purpose}/v1.es.md"],
-        "en": PUBLISHED_NOTICES[f"{purpose}/v1.en.md"],
+        "es": PUBLISHED_NOTICES[f"{notice}.es.md"],
+        "en": PUBLISHED_NOTICES[f"{notice}.en.md"],
     }
 
 
@@ -73,6 +82,22 @@ def test_published_policy_has_no_placeholder(path: Path) -> None:
 @pytest.mark.parametrize("name", PUBLISHED_NOTICES)
 def test_a_notice_has_its_permission_and_asks_the_age_once(name: str) -> None:
     content = (LEGAL / "notices" / name).read_text(encoding="utf-8")
-    # The alerts ask an account that already confirmed it.
-    boxes = 1 if name.startswith("alerts/") else 2
+    # These two ask an account, which already confirmed it.
+    boxes = 1 if name.startswith(("alerts/", "account_sync/")) else 2
     assert sum(line.startswith("- [ ] ") for line in content.splitlines()) == boxes
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        n
+        for n in PUBLISHED_NOTICES
+        if n.startswith(("account_sync/", "alerts/v2", "advisor_profile/v2"))
+    ],
+)
+def test_a_new_notice_names_the_controller_right_before_the_checkboxes(name: str) -> None:
+    # legal/README.md, rule 7: first what is kept and why.
+    above = (LEGAL / "notices" / name).read_text(encoding="utf-8").split("\n\n- [ ] ")[0]
+    *text, controller = above.split("\n\n")
+    assert "Andrés Felipe Jaramillo Rueda · datos@viviendasobreplano.com" in controller
+    assert not any("Jaramillo Rueda" in paragraph for paragraph in text)

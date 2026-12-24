@@ -101,17 +101,31 @@ def opening(**changes: Any) -> dict[str, Any]:
     }
 
 
+def put_in_force(session: Session, purpose: str, notice_hash: str, version: int = 1) -> None:
+    """Leave one version of a purpose in force, with a notice of the tests, whatever was seeded."""
+    session.execute(
+        text("UPDATE consent_purposes SET status = 'retired' WHERE code = :code"),
+        {"code": purpose},
+    )
+    session.execute(
+        text(
+            "INSERT INTO consent_purposes (code, version, status, notice_hashes, created_on)"
+            " VALUES (:code, :version, 'active', :hashes, current_date)"
+            " ON CONFLICT (code, version) DO UPDATE"
+            " SET status = 'active', notice_hashes = excluded.notice_hashes"
+        ),
+        {
+            "code": purpose,
+            "version": version,
+            "hashes": json.dumps({"es": notice_hash, "en": "b" * 64}),
+        },
+    )
+
+
 @pytest.fixture
 def world(session: Session) -> Iterator[World]:
-    for purpose in ("account", "alerts"):
-        session.execute(
-            text(
-                "INSERT INTO consent_purposes (code, version, status, notice_hashes, created_on)"
-                " VALUES (:code, 1, 'active', :hashes, current_date)"
-                " ON CONFLICT (code, version) DO UPDATE SET notice_hashes = excluded.notice_hashes"
-            ),
-            {"code": purpose, "hashes": json.dumps({"es": NOTICE, "en": "b" * 64})},
-        )
+    for purpose in ("account", "alerts", "account_sync", "advisor_profile"):
+        put_in_force(session, purpose, NOTICE)
     verifier = FakeVerifier()
     app = create_app(load_settings().model_copy(update={"alert_link_key": SecretStr(LINK_KEY)}))
     app.dependency_overrides[get_session] = lambda: session

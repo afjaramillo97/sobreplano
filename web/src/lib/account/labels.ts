@@ -14,6 +14,8 @@ export const REASON_LINES: Record<PromptReason, string | null> = {
   follow: "Guarda los proyectos que te interesan y te avisamos si cambia su precio.",
   saved_search: "Guarda esta búsqueda y te avisamos cuando un proyecto nuevo la cumpla.",
   topic: "Te avisamos por correo cuando haya una novedad.",
+  save_note: "Guarda esta respuesta y encuéntrala en tu cuenta.",
+  sync: "Con tu cuenta tienes tus datos en todos tus dispositivos.",
 };
 
 /** The invitation in the advisor. */

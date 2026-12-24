@@ -74,6 +74,25 @@ _STORED_DATA = {
         FROM alert_sends WHERE user_id = :id ORDER BY created_at, reference
         """
     ),
+    "account_profiles": text(
+        """
+        SELECT income_bracket, caja, created_at, updated_at
+        FROM account_profiles WHERE user_id = :id
+        """
+    ),
+    "account_finances": text(
+        """
+        SELECT income_cop, savings_cop, vis, months_to_delivery, rate_ea_pct, years,
+            down_payment_pct, created_at, updated_at
+        FROM account_finances WHERE user_id = :id
+        """
+    ),
+    "advisor_notes": text(
+        """
+        SELECT text, answered_on, projects, created_at AS saved_at
+        FROM advisor_notes WHERE user_id = :id ORDER BY created_at, id
+        """
+    ),
 }
 _DELETE_UNFINISHED = text(
     """

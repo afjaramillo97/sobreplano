@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from sobreplano.application.ask_advisor import AskAdvisor
 from sobreplano.domain.ports import (
+    AccountDataRepository,
     AccountRepository,
     AlertPreferencesRepository,
     CatalogChangeRepository,
@@ -21,6 +22,7 @@ from sobreplano.domain.ports import (
     SiteEventRepository,
 )
 from sobreplano.infrastructure.advisor.checkpointer import open_checkpointer
+from sobreplano.infrastructure.db.account_data_repository import SqlAccountDataRepository
 from sobreplano.infrastructure.db.account_repository import SqlAccountRepository
 from sobreplano.infrastructure.db.catalog_change_repository import SqlCatalogChangeRepository
 from sobreplano.infrastructure.db.consent_repository import SqlConsentRepository
@@ -97,6 +99,14 @@ def get_account_repository(session: SessionDep) -> AccountRepository:
 
 
 AccountRepositoryDep = Annotated[AccountRepository, Depends(get_account_repository)]
+
+
+def get_account_data_repository(session: SessionDep) -> AccountDataRepository:
+    """What an account keeps, on the request's session."""
+    return SqlAccountDataRepository(session)
+
+
+AccountDataRepositoryDep = Annotated[AccountDataRepository, Depends(get_account_data_repository)]
 
 
 def get_follow_repository(session: SessionDep) -> FollowRepository:

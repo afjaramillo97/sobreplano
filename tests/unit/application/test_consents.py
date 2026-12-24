@@ -110,3 +110,19 @@ def test_a_yes_to_an_old_version_does_not_count() -> None:
     consents.add(event(subject))
     consents.purpose = replace(PURPOSE, version=2)
     assert profile_for_turn(consents, PROFILE, subject).status is ProfileStatus.CONSENT_MISSING
+
+
+def test_with_an_account_its_last_answer_decides() -> None:
+    consents = FakeConsents()
+    browser, account = uuid4(), uuid4()
+    used, missing = ProfileStatus.USED, ProfileStatus.CONSENT_MISSING
+    assert profile_for_turn(consents, PROFILE, None, account).status is missing
+    consents.add(event(browser))
+    # The account never answered: what this browser allowed still counts, and only here.
+    assert profile_for_turn(consents, PROFILE, browser, account).status is used
+    assert profile_for_turn(consents, PROFILE, None, account).status is missing
+    consents.add(event(account, subject_kind=SubjectKind.USER))
+    assert profile_for_turn(consents, PROFILE, None, account).status is used
+    consents.add(event(account, subject_kind=SubjectKind.USER, granted=False))
+    # Withdrawn in the account: an old yes of the browser does not bring it back.
+    assert profile_for_turn(consents, PROFILE, browser, account).status is missing

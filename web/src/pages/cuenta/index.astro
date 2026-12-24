@@ -3,13 +3,29 @@
 // engines and of the sitemap; with accounts off the page says so and loads nothing.
 import AccountPage from "@/components/account/AccountPage";
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { ACCOUNTS_ENABLED, ALERTS_ENABLED } from "@/lib/account/config";
+import type { SavedContext } from "@/components/saved/SavedTab";
+import { ACCOUNT_DATA_ENABLED, ACCOUNTS_ENABLED, ALERTS_ENABLED } from "@/lib/account/config";
+import { allowedHostsFrom, projectPages } from "@/lib/advisor/links";
 import { loadCatalog } from "@/lib/catalog";
 import { imgSrcDirective, mediaHostsFrom } from "@/lib/media";
+import { buildReferenceRate } from "@/lib/reference-rate";
+import { loadRegulationSources } from "@/lib/regulations";
 
 // "Siguiendo" shows the covers of any project, retired ones too (SPEC 17b).
 const imgSrc = ALERTS_ENABLED && imgSrcDirective(mediaHostsFrom(await loadCatalog()));
 if (imgSrc) Astro.csp?.insertDirective(imgSrc);
+
+// "Guardado": today's rate for the simulation, and which links an answer may keep.
+let saved: SavedContext | null = null;
+if (ACCOUNT_DATA_ENABLED) {
+  const catalog = await loadCatalog();
+  saved = {
+    reference: await buildReferenceRate(),
+    developerHosts: allowedHostsFrom(catalog.map((project) => project.sourceUrl)),
+    officialHosts: allowedHostsFrom(await loadRegulationSources()),
+    pages: projectPages(catalog),
+  };
+}
 ---
 
 <BaseLayout title="Mi cuenta" description="Tu cuenta en Sobreplano: tu nombre, tus permisos y tus datos." noindex>
@@ -17,7 +33,7 @@ if (imgSrc) Astro.csp?.insertDirective(imgSrc);
   <div class="-mb-20 bg-bg-subtle pb-20">
     {
       ACCOUNTS_ENABLED ? (
-        <AccountPage client:load />
+        <AccountPage client:load saved={saved} />
       ) : (
         <div class="page flex flex-col gap-3 py-16">
           <h1 class="text-h2 text-text-primary">Mi cuenta</h1>

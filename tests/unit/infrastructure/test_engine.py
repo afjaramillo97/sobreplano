@@ -14,17 +14,21 @@ LOCAL = "postgresql+psycopg://postgres:postgres@127.0.0.1:54322/postgres"
 
 
 def test_transaction_pooler_turns_prepared_statements_off() -> None:
-    assert engine_options(POOLER_TRANSACTION) == {"connect_args": {"prepare_threshold": None}}
+    assert engine_options(POOLER_TRANSACTION) == {
+        "hide_parameters": True,
+        "connect_args": {"prepare_threshold": None},
+    }
 
 
 def test_session_pooler_and_local_keep_the_defaults() -> None:
-    assert engine_options(POOLER_SESSION) == {}
-    assert engine_options(LOCAL) == {}
+    assert engine_options(POOLER_SESSION) == {"hide_parameters": True}
+    assert engine_options(LOCAL) == {"hide_parameters": True}
 
 
 def test_null_pool_is_opt_in() -> None:
-    assert engine_options(LOCAL, null_pool=True) == {"poolclass": NullPool}
+    assert engine_options(LOCAL, null_pool=True) == {"hide_parameters": True, "poolclass": NullPool}
     assert engine_options(POOLER_TRANSACTION, null_pool=True) == {
+        "hide_parameters": True,
         "connect_args": {"prepare_threshold": None},
         "poolclass": NullPool,
     }

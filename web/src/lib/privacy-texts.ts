@@ -30,6 +30,11 @@ const alertNotices = import.meta.glob<string>("../../../legal/notices/alerts/v*.
   import: "default",
   eager: true,
 });
+const syncNotices = import.meta.glob<string>("../../../legal/notices/account_sync/v*.es.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 const chatNotices = import.meta.glob<string>("../../../legal/notices/advisor_chat/v*.es.md", {
   query: "?raw",
   import: "default",
@@ -91,6 +96,11 @@ export async function loadAccountNotice() {
 /** The notice of the alert emails (SPEC 17b); /cuenta/aviso-correos.json serves it. */
 export async function loadAlertNotice() {
   return { ...(await noticeOf(alertNotices)), policyVersion: currentPolicy().version };
+}
+
+/** The notice of what the account keeps (SPEC 17b); /cuenta/aviso-datos.json serves it. */
+export async function loadSyncNotice() {
+  return { ...(await noticeOf(syncNotices)), policyVersion: currentPolicy().version };
 }
 
 /** What the advisor's island needs: the profile notice with its hash, and the chat's line. */

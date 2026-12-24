@@ -44,6 +44,15 @@ Since SPEC 17b (`docs/alerts.md`), all of them `404` before the last screen:
 | `GET`, `PUT /me/alerts` | What to tell and how often. The `PUT` may carry the answer to the `alerts` notice, and `resume` after a bounce or a complaint |
 | `POST /alerts/unsubscribe?token=` | Stops the emails with the signed link of one, without a session or Turnstile. Limit group `consent` |
 
+And what the account keeps (part B, `docs/frontend.md`):
+
+| Route | What it does |
+| --- | --- |
+| `GET`, `PUT`, `DELETE /me/finances` | The calculator's simulation. The `PUT` is `403` without `account_sync` |
+| `GET`, `PUT`, `DELETE /me/profile` | The subsidy profile, as two codes. Same rule. Keeping it does not let the advisor use it |
+| `GET`, `POST /me/notes`, `DELETE /me/notes/{id}` | Saved answers, never their question. Saving one twice keeps one; `409` past 50 |
+| `PUT`, `DELETE /me/permissions/{purpose}` | Give or withdraw `account_sync` or `advisor_profile`. Withdrawing the first deletes the simulation and the profile |
+
 `GET /me/export` brings them under `saved`, by table; a test fails if a table with a key to `accounts`
 is missing there.
 
@@ -61,7 +70,8 @@ page); the advisor's invitation, when it shows. The Monday report has them.
 
 **Two switches:** `ACCOUNTS_ENABLED` in the API decides the quota and `PUBLIC_ACCOUNTS_ENABLED`, when
 the site is built, whether there is anything to see. Off, the site is as before. Following and the
-alerts have their own switch, `PUBLIC_ALERTS_ENABLED` (`docs/alerts.md`).
+alerts have their own switch, `PUBLIC_ALERTS_ENABLED` (`docs/alerts.md`), and so does saving in the
+account, `PUBLIC_ACCOUNT_DATA_ENABLED` (`docs/deploy.md`).
 
 ## What was checked before writing code
 

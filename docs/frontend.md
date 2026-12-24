@@ -31,6 +31,7 @@ The price history is never written into the HTML. Only the browser asks for it, 
 | `PUBLIC_TURNSTILE_SITE_KEY` | The advisor (SPEC 12). Without it messages go without a Turnstile token, as against a local API | `1x00000000000000000000BB` (Cloudflare's invisible test key) |
 | `PUBLIC_ACCOUNTS_ENABLED` | Accounts (SPEC 17a). `true` shows "Ingresar" and the invitations; then the next two are required | `true` |
 | `PUBLIC_ALERTS_ENABLED` | Hearts, saved searches and alerts (SPEC 17b). `true` needs the accounts on, or the build fails | `true` |
+| `PUBLIC_ACCOUNT_DATA_ENABLED` | Saving the simulation, the subsidy profile and answers in the account (SPEC 17b, part B). Same condition | `true` |
 | `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The sign-in and the CSP | `http://127.0.0.1:55321`, any text (the tests answer for Supabase) |
 | `PUBLIC_GOOGLE_CLIENT_ID` | Google's button; without it only the code shows | `e2e.apps.googleusercontent.com` |
 | `PUBLIC_AUTH_TURNSTILE_SITE_KEY` | The sign-in's own Turnstile widget | `1x00000000000000000000BB` |
@@ -344,6 +345,30 @@ How it works end to end is in [alerts.md](alerts.md); here, the site's side. All
   `account-fakes.ts` answering for Supabase and the API. That file **also runs in WebKit**, Safari's
   engine: `node_modules/.bin/playwright install webkit` once.
 
+## Saving in the account (SPEC 17b, part B)
+
+All of it is behind `PUBLIC_ACCOUNT_DATA_ENABLED`; with it off the calculator and "Mi perfil" are as
+before and `/cuenta/` has no "Guardado".
+
+- **Nothing goes up by itself.** `KeepLine` (`components/saved/`) shows where the data is: only here,
+  saved, or changed since. Each change goes up with a tap.
+- **The order of a save** is in `settle` (`lib/account/keeping.ts`): sign in, read the account's copy,
+  let the person choose if there are two versions, ask for the permission, send. The permission is
+  read from `GET /me` first, so no amount leaves the browser without it. "Ahora no" sends nothing.
+- **Two versions.** `sobreplano.guardado.v1` remembers which version of the account this browser has
+  seen. A change over a version it has seen is a change; a different one it has not seen opens the window, with
+  neither marked. "Decidir después" changes neither, and the next visit asks again. The
+  calculator asks on load; the profile, when "Mi perfil" opens, never over the conversation.
+- **Another device.** A browser without data shows the account's, **in memory only**: on a shared
+  computer nothing is left after signing out. It is written when the person edits or chooses it.
+- **The advisor's permission** goes to the account when there is a session, and its last answer rules.
+  A yes given before in this browser is confirmed once ("Ahora no" counts as asked).
+- **Answers.** `lib/account/answers.ts` is the page's one list of saved answers, known by their text
+  and day. The question is never sent.
+- **`/cuenta/#guardado`** loads apart, because of its Markdown. Today's rate, the hosts an answer may
+  link to and the project pages come from the build.
+- **Tests.** `tests/unit/kept.test.ts` and `tests/e2e/saved.spec.ts` (Chromium and WebKit).
+
 ## The norms the advisor uses (SPEC 15c)
 
 `/normas/` is a static page built from `GET /regulations` and `GET /minimum-wages`
@@ -383,6 +408,7 @@ Everything is computed in the browser: no API call, and income and savings never
 | --- | --- | --- |
 | `sobreplano.finanzas.v1` (`lib/finances-store.ts`) | Income, savings, VIS or not, months, rate, term, down payment | "Olvidar mis datos" |
 | `sobreplano.comparar.v1` (`lib/compare-store.ts`) | Up to 4 slugs | "Quitar todos" |
+| `sobreplano.guardado.v1` (`lib/account/kept.ts`) | The account's id, the dates of the versions seen here and whether the advisor's question was asked. No amount | Another account's sign-in |
 
 Without `localStorage` (private mode, full quota) the islands work in memory and say so.
 
@@ -394,7 +420,7 @@ To refresh the fallback, in a pull request: `pnpm --dir web rate:update`, then r
 
 ### JavaScript budget
 
-`/calculadora/` and `/comparar/`: at most 90 KB gzip of initial JavaScript (89.5 kB and 85.8 kB when written; React alone is about 68). **Both are over it**: 97.1 and 93.7 kB on 2026-12-24, and 95.6 and 93.3 before SPEC 17b (`docs/backlog.md`). Their islands join classes with `cx`, not `cn` (tailwind-merge), import `button-variants.ts` rather than `button.tsx`, and use `finance/NativeSelect.tsx` instead of `ui/select.tsx`, whose icon brings every icon. CI does not check this budget.
+`/calculadora/` and `/comparar/`: at most 90 KB gzip of initial JavaScript (89.5 kB and 85.8 kB when written; React alone is about 68). **Both are over it**: 100.1 and 93.7 kB on 2026-12-24 (100.0 with saving off), and 95.6 and 93.3 before SPEC 17b (`docs/backlog.md`). Their islands join classes with `cx`, not `cn` (tailwind-merge), import `button-variants.ts` rather than `button.tsx`, and use `finance/NativeSelect.tsx` instead of `ui/select.tsx`, whose icon brings every icon. CI does not check this budget.
 
 ## Running it locally
 
@@ -444,7 +470,7 @@ To update them after an intended change, run the build and the comparison in the
 docker run --rm -v "$PWD:/work" -v sobreplano-web-node-modules:/work/web/node_modules -w /work/web \
   -e CI=1 -e SOBREPLANO_API_URL=http://host.docker.internal:8000 -e PUBLIC_API_URL=http://host.docker.internal:8000 \
   -e PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000BB -e PUBLIC_MEDIA_TEST_ORIGIN=http://127.0.0.1:4410 \
-  -e PUBLIC_ACCOUNTS_ENABLED=true -e PUBLIC_ALERTS_ENABLED=true -e PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 \
+  -e PUBLIC_ACCOUNTS_ENABLED=true -e PUBLIC_ALERTS_ENABLED=true -e PUBLIC_ACCOUNT_DATA_ENABLED=true -e PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 \
   -e PUBLIC_SUPABASE_PUBLISHABLE_KEY=e2e -e PUBLIC_GOOGLE_CLIENT_ID=e2e.apps.googleusercontent.com \
   -e PUBLIC_AUTH_TURNSTILE_SITE_KEY=1x00000000000000000000BB \
   mcr.microsoft.com/playwright:v1.65.1-noble \

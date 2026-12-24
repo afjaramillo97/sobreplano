@@ -8,13 +8,17 @@
 //
 // The subsidy profile (SPEC 15b) lives here too: it goes with a question only while the last
 // local record is a "yes" to the notice of this build, the person has not turned it off for
-// the conversation, and the server has not answered consent_missing since.
+// the conversation, and the server has not answered consent_missing since. With an account, its
+// last answer decides, and the profile may be the one it keeps (SPEC 17b).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Icon from "@/components/Icon";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useKept } from "@/components/saved/useKept";
 import { Sheet } from "@/components/ui/sheet";
-import { ACCOUNTS_ENABLED } from "@/lib/account/config";
+import type { Permission } from "@/lib/account/api";
+import { ACCOUNT_DATA_ENABLED, ACCOUNTS_ENABLED } from "@/lib/account/config";
+import { sameProfile, wasAdvisorAsked } from "@/lib/account/kept";
 import { INVITATIONS } from "@/lib/account/labels";
 import { openSignIn } from "@/lib/account/open";
 import { accessToken, onAccountChange, savedAccount } from "@/lib/account/session";
@@ -47,6 +51,7 @@ import { localStorageOrNull } from "@/lib/browser-storage";
 import { readFinances } from "@/lib/finances-store";
 import {
   addRecord,
+  type ConsentRecord,
   EMPTY_PRIVACY,
   exportData,
   isAuthorized,
@@ -60,6 +65,7 @@ import {
   clearProfile,
   type IncomeBracket,
   profileForApi,
+  profileUpdatedAt,
   readProfile,
   type StoredProfile,
   suggestBracket,
@@ -109,6 +115,18 @@ const QUOTA_ERRORS: ReadonlySet<AdvisorError["kind"]> = new Set([
 
 /** The session of a finished account; anyone else asks without one (SPEC 17a). */
 const session = (renew: boolean) => (savedAccount() ? accessToken(renew) : null);
+
+/** The code of what the account keeps, only for who is signed in (SPEC 17b). */
+const loadKeeping = () => import("@/lib/account/keeping");
+const signedIn = () => ACCOUNT_DATA_ENABLED && savedAccount() !== null;
+
+/** An answer of the account, as the browser keeps its own. */
+const recordOf = (answer: Permission): ConsentRecord => ({
+  id: answer.id,
+  at: answer.created_at,
+  version: answer.purpose_version,
+  granted: answer.granted,
+});
 
 /** The API the browser talks to; the page says so when it is missing instead of failing. */
 const API_URL = import.meta.env.PUBLIC_API_URL as string | undefined;
@@ -165,15 +183,32 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
   const [refused, setRefused] = useState(false);
   // "Responder sin mi perfil", for the open conversation only.
   const [withoutProfile, setWithoutProfile] = useState(false);
-  const authorized = isAuthorized(privacy, noticeVersion);
-  const outdated = needsNewPermission(privacy, noticeVersion);
+  // The account's last answer; null without a session or when it has never said (SPEC 17b).
+  const [answer, setAnswer] = useState<Permission | null>(null);
+  const current = answer?.purpose_version === noticeVersion;
+  const authorized = answer ? answer.granted && current : isAuthorized(privacy, noticeVersion);
+  const outdated = answer ? answer.granted && !current : needsNewPermission(privacy, noticeVersion);
   const profileOn = authorized && profile !== null && !refused;
   // The values send() reads after its awaits.
-  const outgoing = useRef<{ profile: StoredProfile; subject: string } | null>(null);
+  const outgoing = useRef<{ profile: StoredProfile; subject: string | null } | null>(null);
   outgoing.current =
-    profileOn && !withoutProfile && privacy.subjectRef && profile
-      ? { profile, subject: privacy.subjectRef }
+    profileOn && !withoutProfile && (answer || privacy.subjectRef)
+      ? { profile, subject: answer ? null : privacy.subjectRef }
       : null;
+  // Bumped when the account's profile takes the place of the one in the form.
+  const [profileKey, setProfileKey] = useState(0);
+  const kept = useKept({
+    thing: (keeping) => keeping.profile(),
+    same: sameProfile,
+    value: profile,
+    changedAt: () => profileUpdatedAt(privacyStorage.current),
+    take: (saved, chosen) => {
+      if (saved && chosen) writeProfile(privacyStorage.current, saved);
+      setProfile(saved ?? readProfile(privacyStorage.current));
+      setProfileKey((key) => key + 1);
+    },
+    asks: false, // not over a conversation: when "Mi perfil" opens
+  });
 
   const active = activeId ? findConversation(store, activeId) : null;
   const projectSlug = active ? active.projectSlug : contextSlug;
@@ -220,6 +255,27 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
     });
   }, []);
 
+  // What the account answered about the profile; who only said so in this browser is asked once.
+  useEffect(() => {
+    if (viewer !== "account" || !ACCOUNT_DATA_ENABLED) return setAnswer(null);
+    let mine = true;
+    const read = async () => {
+      const keeping = await loadKeeping();
+      const said = await keeping.advisorAnswer();
+      if (!mine || said === undefined) return;
+      setAnswer(said);
+      const local = localStorageOrNull();
+      const here = isAuthorized(readPrivacy(local), noticeVersion) && readProfile(local) !== null;
+      if (said || !here || wasAdvisorAsked()) return;
+      const given = await keeping.confirmAdvisor({ ...texts.notice, policyVersion: texts.policyVersion });
+      if (mine && given) setAnswer(given);
+    };
+    void read().catch(() => null); // its code did not load: this browser's permission still counts
+    return () => {
+      mine = false;
+    };
+  }, [viewer, noticeVersion, texts]);
+
   // The footer's "Mi perfil" on this same page changes only the hash.
   useEffect(() => {
     const onHash = () => {
@@ -240,6 +296,14 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
     });
   }, [sheet, minimumWage]);
 
+  // Two different profiles, and nobody has chosen: it is asked where the profile is.
+  const undecided = kept.status === "unsaved" ? kept.savedAt : null;
+  useEffect(() => {
+    if (sheet === "profile" && undecided) void kept.ask();
+    // Once each time it opens, not after "Decidir después".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheet, undecided]);
+
   const savePrivacy = useCallback((next: StoredPrivacy) => {
     setPrivacy(next);
     writePrivacy(privacyStorage.current, next);
@@ -248,6 +312,22 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
   /** Pantalla 2: record the permission, then keep the profile; false when it could not. */
   const authorize = async (chosen: StoredProfile): Promise<boolean> => {
     if (!API_URL) return false;
+    const accept = () => {
+      writeProfile(privacyStorage.current, chosen);
+      setProfile(chosen);
+      setProfileKey((key) => key + 1);
+      setRefused(false);
+      setSheet("profile");
+      return true;
+    };
+    if (signedIn()) {
+      // In the account's name: it holds on every device.
+      const keeping = await loadKeeping().catch(() => null);
+      const given = await keeping?.allowAdvisor({ ...texts.notice, policyVersion: texts.policyVersion });
+      if (!given?.ok) return false;
+      setAnswer(given.data);
+      return accept();
+    }
     const withId = withSubject(privacy);
     savePrivacy(withId);
     const recorded = await postConsent(
@@ -264,17 +344,20 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
     );
     if (!recorded.ok) return false;
     savePrivacy(addRecord(withId, { id: recorded.id, at: recorded.createdAt, version: noticeVersion, granted: true }));
-    writeProfile(privacyStorage.current, chosen);
-    setProfile(chosen);
-    setRefused(false);
-    setSheet("profile");
-    return true;
+    return accept();
   };
 
   /** "Retirar autorización": the profile goes first, then the event; false if it was not recorded. */
   const withdraw = async (): Promise<boolean> => {
     clearProfile(privacyStorage.current);
     setProfile(null);
+    if (answer?.granted) {
+      const keeping = await loadKeeping().catch(() => null);
+      if (!(await keeping?.withdrawAdvisor())?.ok) return false;
+      setAnswer({ ...answer, granted: false, created_at: new Date().toISOString() });
+      // This browser's own yes would count again after signing out: it goes too.
+      if (!isAuthorized(privacy, noticeVersion)) return true;
+    }
     if (!API_URL || !privacy.subjectRef) return false;
     const recorded = await postConsent(
       API_URL,
@@ -306,7 +389,7 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
   const closeSheet = (open: boolean) => {
     if (open) return;
     // Closed without both boxes: the notice does not open by itself again (pantalla 1).
-    if (sheet === "consent" && !isAuthorized(privacy, noticeVersion)) {
+    if (sheet === "consent" && !authorized) {
       savePrivacy({ ...privacy, promptDismissed: true });
     }
     setSheet(null);
@@ -750,14 +833,17 @@ export default function AdvisorPage({ items, allowedHosts, pages, privacy: texts
             notice={texts.notice}
             minimumWage={minimumWage}
             suggestion={suggestion}
+            initial={profile}
             onSave={authorize}
           />
         )}
         {sheet === "profile" && (
           <MyProfile
+            key={profileKey}
             profile={profile}
+            kept={ACCOUNT_DATA_ENABLED ? kept : null}
             subjectRef={privacy.subjectRef}
-            records={privacy.records}
+            records={answer ? [recordOf(answer)] : privacy.records}
             authorized={authorized}
             minimumWage={minimumWage}
             onChange={(next) => {

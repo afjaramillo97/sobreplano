@@ -74,6 +74,14 @@ export function linkPolicy(allowedHosts: readonly string[], pages: Record<string
   };
 }
 
+/** The links of an answer's Markdown that leave the site and the policy lets through, in order. */
+export function linksIn(markdown: string, policy: LinkPolicy): SafeLink[] {
+  return [...markdown.matchAll(/\]\(\s*<?(https:[^\s)>]+)/g)].flatMap(([, href = ""]) => {
+    const link = policy(href);
+    return link?.external ? [link] : [];
+  });
+}
+
 function projectLink(path: string): SafeLink | null {
   let url: URL;
   try {

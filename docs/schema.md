@@ -265,6 +265,20 @@ key to `accounts` has `ON DELETE CASCADE`.
 
 `site_events_daily` also accepts the reasons `follow`, `saved_search` and `topic`.
 
+## What an account keeps (SPEC 17b, part B)
+
+Migration `0020`. Three tables with RLS and no grants; their key to `accounts` has `ON DELETE CASCADE`.
+
+- **`account_finances`** and **`account_profiles`**: one row per account, the calculator's simulation
+  and the subsidy profile. Written only with `account_sync` in force; withdrawing it deletes both rows
+  in the same transaction. "Puedes comprar hasta" is not stored: it depends on the day's rate.
+- **`advisor_notes`**: at most 50 answers per account, with their day and their projects. There is no
+  column for the question. They need no other permission: the `account` notice covers what the person
+  decides to keep, so withdrawing `account_sync` leaves them.
+
+It also seeds the notices `account_sync` v1, `advisor_profile` v2 and `alerts` v2, and retires the
+versions before them. `site_events_daily` accepts the reasons `save_note` and `sync`.
+
 ## Project media (SPEC 14)
 
 `project_media` holds **URLs only**: the browser loads each image from the developer's own site,
@@ -334,4 +348,4 @@ Migration `0012` (and `0013`, which replaced the v1 notice's hashes after a corr
 
 ## Not in the schema yet
 
-The subsidy profile, simulation and answers an account may keep (SPEC 17b, part B), construction progress, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.
+Construction progress, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.

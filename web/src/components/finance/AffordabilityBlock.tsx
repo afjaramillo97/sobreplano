@@ -4,6 +4,7 @@
 // declares VIS starts with the VIS rate, which the person can change here (SPEC 16).
 import { useState } from "react";
 
+import { ACCOUNT_DATA_ENABLED } from "@/lib/account/config";
 import { type ProjectFit, projectFit } from "@/lib/affordability";
 import { maxPaymentToIncome } from "@/lib/finance";
 import { formatThousands, parseWhole, readIncome, readSavings } from "@/lib/finance-fields";
@@ -188,7 +189,9 @@ export default function AffordabilityBlock({
         <p className="text-body-sm text-text-muted">
           {memoryOnly
             ? "Este navegador no deja guardar datos: se pierden al salir de la página."
-            : "Tus datos se guardan solo en este navegador."}
+            : ACCOUNT_DATA_ENABLED
+              ? "Lo que escribes aquí se guarda solo en este navegador."
+              : "Tus datos se guardan solo en este navegador."}
         </p>
         <button type="button" onClick={forgetAll} className={linkClass}>
           Olvidar mis datos

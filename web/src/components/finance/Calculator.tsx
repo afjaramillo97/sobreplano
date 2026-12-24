@@ -1,10 +1,16 @@
 // "¿Qué puedo comprar?" (SPEC 11d §6): the form at the left, the result at the right (below on a
 // phone), recomputed as the person types. The maths is lib/calculator.ts; the data is saved in
-// this browser only, and the only thing that leaves the page is precio_max, in the search link.
+// this browser. Only two things leave the page: precio_max, in the search link, and the simulation
+// when the person saves it in their account (SPEC 17b).
 import { cx } from "class-variance-authority";
 import { useId, useState } from "react";
 
+import { KeepLine } from "@/components/saved/KeepLine";
+import { useKept } from "@/components/saved/useKept";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { ACCOUNT_DATA_ENABLED } from "@/lib/account/config";
+import { hasMoney, sameSimulation } from "@/lib/account/kept";
+import { localStorageOrNull } from "@/lib/browser-storage";
 import { calculate, type CalculatorResult } from "@/lib/calculator";
 import { maxPaymentToIncome, maxYears, minYears } from "@/lib/finance";
 import {
@@ -18,7 +24,13 @@ import {
   readRate,
   readSavings,
 } from "@/lib/finance-fields";
-import { EMPTY_FINANCES, type Housing, rateEaPct, type StoredFinances } from "@/lib/finances-store";
+import {
+  EMPTY_FINANCES,
+  type Housing,
+  rateEaPct,
+  readFinances,
+  type StoredFinances,
+} from "@/lib/finances-store";
 import {
   formatCop,
   formatCount,
@@ -68,7 +80,7 @@ type Props = { items: SearchItem[]; reference: ReferenceRate };
 
 export default function Calculator({ items, reference }: Props) {
   const [texts, setTexts] = useState<Texts>(() => textsOf(EMPTY_FINANCES));
-  const { finances, memoryOnly, update, forget } = useFinances((saved) => setTexts(textsOf(saved)), {
+  const { finances, memoryOnly, update, take, forget } = useFinances((saved) => setTexts(textsOf(saved)), {
     readHousing: true,
   });
   // Bumped by "Olvidar mis datos", so the fields start over without their old errors.
@@ -133,6 +145,20 @@ export default function Calculator({ items, reference }: Props) {
     setTexts(textsOf(EMPTY_FINANCES));
     setFormKey((key) => key + 1);
   }
+
+  const kept = useKept({
+    thing: (keeping) => keeping.simulation(reference),
+    same: sameSimulation,
+    value: hasMoney(finances) ? finances : null,
+    changedAt: () => readFinances(localStorageOrNull())?.updatedAt ?? null,
+    take: (saved, chosen) => {
+      const shown = saved ?? readFinances(localStorageOrNull()) ?? EMPTY_FINANCES;
+      take(shown, chosen);
+      setTexts(textsOf(shown));
+      setFormKey((key) => key + 1);
+    },
+    asks: true,
+  });
 
   return (
     <div className="page py-8 lg:py-12">
@@ -237,6 +263,15 @@ export default function Calculator({ items, reference }: Props) {
             />
           </section>
 
+          {ACCOUNT_DATA_ENABLED ? (
+            <KeepLine
+              kind="simulation"
+              state={kept}
+              canSave={hasMoney(finances) && valid}
+              memoryOnly={memoryOnly}
+              onForget={forgetAll}
+            />
+          ) : (
           <div className="flex flex-col items-start gap-3">
             <p className="text-body-sm text-text-secondary">
               {memoryOnly
@@ -251,6 +286,7 @@ export default function Calculator({ items, reference }: Props) {
               Olvidar mis datos
             </button>
           </div>
+          )}
         </div>
 
         <Result

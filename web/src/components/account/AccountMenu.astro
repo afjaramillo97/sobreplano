@@ -5,7 +5,7 @@
 // says which one shows. Nothing of Supabase, Google or Turnstile loads until the window opens.
 import Icon from "@/components/Icon";
 import { buttonVariants } from "@/components/ui/button";
-import { ALERTS_ENABLED } from "@/lib/account/config";
+import { ACCOUNT_DATA_ENABLED, ALERTS_ENABLED } from "@/lib/account/config";
 import { cn } from "@/lib/utils";
 
 const itemClass =
@@ -55,6 +55,14 @@ const itemClass =
             Búsquedas
           </a>
         </>
+      )
+    }
+    {
+      ACCOUNT_DATA_ENABLED && (
+        <a href="/cuenta/#guardado" class={itemClass}>
+          <Icon name="bookmark-outline" size={20} />
+          Guardado
+        </a>
       )
     }
     <button type="button" data-sign-out class={itemClass}>

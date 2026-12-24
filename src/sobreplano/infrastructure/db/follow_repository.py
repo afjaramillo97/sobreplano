@@ -40,7 +40,7 @@ _USER_OF_EMAIL = text(
 )
 
 
-def _lock_account(session: Session, user_id: UUID) -> None:
+def lock_account(session: Session, user_id: UUID) -> None:
     """Make two requests of one account wait for each other, so that neither passes a limit."""
     session.execute(
         select(AccountRow.user_id).where(AccountRow.user_id == user_id).with_for_update()
@@ -62,7 +62,7 @@ class SqlFollowRepository:
         project_id = self._session.scalar(select(ProjectRow.id).where(ProjectRow.slug == slug))
         if project_id is None:
             return False
-        _lock_account(self._session, user_id)
+        lock_account(self._session, user_id)
         followed = self.followed(user_id)
         if project_id in followed:
             return True
@@ -113,7 +113,7 @@ class SqlSavedSearchRepository:
         Raises:
             AccountLimitError: if the account already has MAX_SAVED_SEARCHES.
         """
-        _lock_account(self._session, search.user_id)
+        lock_account(self._session, search.user_id)
         saved = self._session.scalar(
             select(func.count())
             .select_from(SavedSearchRow)

@@ -5,6 +5,7 @@ import {
   clearProfile,
   PROFILE_KEY,
   profileForApi,
+  profileUpdatedAt,
   readProfile,
   suggestBracket,
   writeProfile,
@@ -14,11 +15,16 @@ import { MemoryStorage } from "./memory-storage";
 const WAGE_2026 = 1_750_905;
 
 describe("the profile store", () => {
-  it("round-trips two codes and nothing else", () => {
+  it("round-trips two codes and when, and nothing else", () => {
     const storage = new MemoryStorage();
     expect(readProfile(storage)).toBeNull();
-    writeProfile(storage, { incomeBracket: "over_2_up_to_4", caja: "none" });
-    expect(JSON.parse(storage.getItem(PROFILE_KEY) ?? "")).toEqual({ incomeBracket: "over_2_up_to_4", caja: "none" });
+    writeProfile(storage, { incomeBracket: "over_2_up_to_4", caja: "none" }, new Date("2026-12-24T15:00:00Z"));
+    expect(JSON.parse(storage.getItem(PROFILE_KEY) ?? "")).toEqual({
+      incomeBracket: "over_2_up_to_4",
+      caja: "none",
+      updatedAt: "2026-12-24T15:00:00.000Z",
+    });
+    expect(profileUpdatedAt(storage)).toBe("2026-12-24T15:00:00.000Z");
     expect(readProfile(storage)).toEqual({ incomeBracket: "over_2_up_to_4", caja: "none" });
     clearProfile(storage);
     expect(readProfile(storage)).toBeNull();

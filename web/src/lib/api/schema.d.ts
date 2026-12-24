@@ -245,6 +245,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/finances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Simulation
+         * @description The simulation the account keeps.
+         */
+        get: operations["read_simulation_me_finances_get"];
+        /**
+         * Save Simulation
+         * @description Save the simulation over the one before. 403 without the `account_sync` permission.
+         */
+        put: operations["save_simulation_me_finances_put"];
+        post?: never;
+        /**
+         * Delete Simulation
+         * @description Delete the account's simulation; the same answer if there was none.
+         */
+        delete: operations["delete_simulation_me_finances_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/follows": {
         parameters: {
             query?: never;
@@ -284,6 +312,110 @@ export interface paths {
          * @description Stop following a project; the same answer if it was not followed.
          */
         delete: operations["unfollow_me_follows__slug__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Notes
+         * @description The answers the account keeps.
+         */
+        get: operations["read_notes_me_notes_get"];
+        put?: never;
+        /**
+         * Save Note
+         * @description Keep an answer; the same one twice is kept once. 409: the account keeps too many.
+         *
+         *     A slug that is not in the catalog is left out.
+         */
+        post: operations["save_note_me_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Note
+         * @description Delete an answer; 404 if the account keeps no such one.
+         */
+        delete: operations["delete_note_me_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/permissions/{purpose}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give Permission
+         * @description Record the yes to a notice, on every device of the account. Saves no data by itself.
+         *
+         *     422 when the notice is not the published one.
+         */
+        put: operations["give_permission_me_permissions__purpose__put"];
+        post?: never;
+        /**
+         * Withdraw Permission
+         * @description Withdraw a permission; the same answer if it was not given.
+         *
+         *     Without `account_sync` the simulation and the profile are deleted at once; the answers stay.
+         */
+        delete: operations["withdraw_permission_me_permissions__purpose__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Profile
+         * @description The subsidy profile the account keeps.
+         */
+        get: operations["read_profile_me_profile_get"];
+        /**
+         * Save Profile
+         * @description Save the profile over the one before. 403 without the `account_sync` permission.
+         *
+         *     It does not let the advisor use it: that is `advisor_profile`, and it travels in each turn.
+         */
+        put: operations["save_profile_me_profile_put"];
+        post?: never;
+        /**
+         * Delete Profile
+         * @description Delete the account's profile; the same answer if there was none.
+         */
+        delete: operations["delete_profile_me_profile_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -524,8 +656,8 @@ export interface components {
          * ChatIn
          * @description A user message; without thread_id it starts a new conversation.
          *
-         *     profile and consent_subject travel together: the server looks up that subject's
-         *     permission before the turn and uses the profile only if it is in force.
+         *     profile comes with consent_subject, the browser's own id, or with an account: the server
+         *     looks up that permission before the turn and uses the profile only if it is in force.
          */
         ChatIn: {
             /** Consent Subject */
@@ -762,6 +894,30 @@ export interface components {
             /** Price Cop */
             price_cop: number;
         };
+        /**
+         * GivePermissionIn
+         * @description A yes to a notice, as it was shown. "Ahora no" sends nothing.
+         */
+        GivePermissionIn: {
+            /**
+             * Granted
+             * @constant
+             */
+            granted: true;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "es" | "en";
+            /** Notice Hash */
+            notice_hash: string;
+            /** Notice Version */
+            notice_version: number;
+            /** Policy Version */
+            policy_version: number;
+            /** Purpose Version */
+            purpose_version: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -901,6 +1057,57 @@ export interface components {
          * @enum {string}
          */
         Municipality: "medellin" | "bello" | "itagui" | "envigado" | "sabaneta" | "la_estrella" | "caldas" | "copacabana" | "girardota" | "barbosa";
+        /**
+         * NoteIn
+         * @description An answer of the advisor. There is no field for the question, and an extra one is a 422.
+         */
+        NoteIn: {
+            /**
+             * Answered On
+             * Format: date
+             */
+            answered_on: string;
+            /**
+             * Projects
+             * @default []
+             */
+            projects: string[];
+            /** Text */
+            text: string;
+        };
+        /**
+         * NoteOut
+         * @description A saved answer.
+         */
+        NoteOut: {
+            /**
+             * Answered On
+             * Format: date
+             */
+            answered_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Projects */
+            projects: string[];
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * NotesOut
+         * @description The saved answers, the last one first.
+         */
+        NotesOut: {
+            /** Notes */
+            notes: components["schemas"]["NoteOut"][];
+        };
         /**
          * ObservationSource
          * @description How a price was obtained.
@@ -1119,7 +1326,7 @@ export interface components {
          * @description What the person was doing when the site offered them an account.
          * @enum {string}
          */
-        PromptReason: "header" | "advisor_quota" | "advisor_budget" | "follow" | "saved_search" | "topic";
+        PromptReason: "header" | "advisor_quota" | "advisor_budget" | "follow" | "saved_search" | "topic" | "save_note" | "sync";
         /**
          * PublicationStatus
          * @description Whether the developer still publishes a unit type's price.
@@ -1180,6 +1387,20 @@ export interface components {
             filters: components["schemas"]["SearchFilters"];
             /** Name */
             name: string;
+        };
+        /**
+         * SavedProfileOut
+         * @description The profile, or null if the account keeps none.
+         */
+        SavedProfileOut: {
+            profile: components["schemas"]["SubsidyProfileOut"] | null;
+        };
+        /**
+         * SavedSimulationOut
+         * @description The simulation, or null if the account keeps none.
+         */
+        SavedSimulationOut: {
+            simulation: components["schemas"]["SimulationOut"] | null;
         };
         /**
          * SearchFilters
@@ -1279,6 +1500,51 @@ export interface components {
          */
         SignInMethod: "email" | "google";
         /**
+         * SimulationIn
+         * @description What the calculator starts from. The domain checks the ranges.
+         */
+        SimulationIn: {
+            /** Down Payment Pct */
+            down_payment_pct: number | string;
+            /** Income Cop */
+            income_cop: number | null;
+            /** Months To Delivery */
+            months_to_delivery: number | null;
+            /** Rate Ea Pct */
+            rate_ea_pct: number | string | null;
+            /** Savings Cop */
+            savings_cop: number | null;
+            /** Vis */
+            vis: boolean;
+            /** Years */
+            years: number;
+        };
+        /**
+         * SimulationOut
+         * @description The simulation in the account and when it was saved.
+         */
+        SimulationOut: {
+            /** Down Payment Pct */
+            down_payment_pct: string;
+            /** Income Cop */
+            income_cop: number | null;
+            /** Months To Delivery */
+            months_to_delivery: number | null;
+            /** Rate Ea Pct */
+            rate_ea_pct: string | null;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /** Savings Cop */
+            savings_cop: number | null;
+            /** Vis */
+            vis: boolean;
+            /** Years */
+            years: number;
+        };
+        /**
          * SiteEventIn
          * @description An invitation to open an account that was shown, and why.
          *
@@ -1291,6 +1557,27 @@ export interface components {
              * @constant
              */
             site: "auth_prompt";
+        };
+        /**
+         * SubsidyProfileIn
+         * @description The subsidy profile: two codes, never free text.
+         */
+        SubsidyProfileIn: {
+            caja: components["schemas"]["CajaOption"];
+            income_bracket: components["schemas"]["IncomeBracket"];
+        };
+        /**
+         * SubsidyProfileOut
+         * @description The profile in the account and when it was saved.
+         */
+        SubsidyProfileOut: {
+            caja: components["schemas"]["CajaOption"];
+            income_bracket: components["schemas"]["IncomeBracket"];
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
         };
         /**
          * UnitTypeDetailOut
@@ -1795,6 +2082,77 @@ export interface operations {
             };
         };
     };
+    read_simulation_me_finances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSimulationOut"];
+                };
+            };
+        };
+    };
+    save_simulation_me_finances_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_simulation_me_finances_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     read_follows_me_follows_get: {
         parameters: {
             query?: never;
@@ -1870,6 +2228,223 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    read_notes_me_notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotesOut"];
+                };
+            };
+        };
+    };
+    save_note_me_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note_me_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_permission_me_permissions__purpose__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purpose: "account_sync" | "advisor_profile";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GivePermissionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_permission_me_permissions__purpose__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purpose: "account_sync" | "advisor_profile";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_profile_me_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedProfileOut"];
+                };
+            };
+        };
+    };
+    save_profile_me_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubsidyProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubsidyProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_profile_me_profile_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -218,7 +218,7 @@ no design gets no text.
 
 | Purpose | Code | Spec | Status |
 | --- | --- | --- | --- |
-| The advisor uses the household's income bracket and caja | `advisor_profile` v2 | 15b, 17b | v1 active until migration `0020`, which retires it: a yes to v1 no longer counts and v2 is asked. With a session it is recorded for the account |
+| The advisor uses the household's income bracket and caja | `advisor_profile` v2 | 15b, 17b | Active since 2026-12-24, when migration `0020` retired v1: a yes to v1 no longer counts and v2 is asked. With a session it is recorded for the account |
 | Create and keep the account | `account` v1 | 17a | Active once accounts are turned on |
 | Email the alerts the person chooses | `alerts` v2 | 17b | Seeded (v1 was never asked); asked once `PUBLIC_ALERTS_ENABLED` is on. Not before policy v4 rules (2027-01-08) |
 | Keep the subsidy profile and the simulation in the account | `account_sync` v1 | 17b, part B | Seeded; asked once `PUBLIC_ACCOUNT_DATA_ENABLED` is on. Not before policy v5 rules (2027-01-22) |

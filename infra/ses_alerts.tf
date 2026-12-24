@@ -12,6 +12,11 @@ resource "aws_sesv2_configuration_set" "alerts" {
   }
 
   # No tracking options: no pixel and no rewritten link.
+
+  # SES gives back an empty delivery_options that we never set: every plan would want to remove it.
+  lifecycle {
+    ignore_changes = [delivery_options]
+  }
 }
 
 resource "aws_sns_topic" "ses_feedback" {

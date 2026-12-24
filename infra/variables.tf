@@ -84,10 +84,10 @@ variable "alert_schedules" {
   description = "Alert task -> EventBridge Scheduler expression, in America/Bogota time (SPEC 17b)."
   type        = map(string)
   # The detection waits for the slowest scraper: 6:15, three tries of 10 minutes and their waits.
-  # The Lambda itself skips the holidays.
+  # The Lambda itself skips the holidays. The hour of the emails is also SEND_AT, in the code.
   default = {
     "detect_changes" = "cron(53 6 * * ? *)"
-    "send_alerts"    = "cron(23 8 ? * MON-SAT *)"
+    "send_alerts"    = "cron(23 9 ? * MON-SAT *)"
   }
 }
 

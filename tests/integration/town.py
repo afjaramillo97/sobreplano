@@ -40,8 +40,8 @@ from sobreplano.infrastructure.holiday_calendar import is_colombian_holiday
 HASH = "a" * 64
 # The changes are dated by the test, in January 2026: what the database's clock dates (a withdrawal,
 # a release) then comes after all of them, as it would.
-SUNDAY, MONDAY, TUESDAY = (datetime(2026, 1, day, 13, 23, tzinfo=UTC) for day in (18, 19, 20))
-HOLIDAY = datetime(2026, 1, 12, 13, 23, tzinfo=UTC)
+SUNDAY, MONDAY, TUESDAY = (datetime(2026, 1, day, 14, 23, tzinfo=UTC) for day in (18, 19, 20))
+HOLIDAY = datetime(2026, 1, 12, 14, 23, tzinfo=UTC)
 FOLLOWED = datetime(2026, 1, 2, tzinfo=UTC)
 
 

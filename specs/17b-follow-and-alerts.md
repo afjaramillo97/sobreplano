@@ -97,7 +97,7 @@ Después de las corridas, la tarea `detect_changes` compara el catálogo con la 
 
 - **Uno al día como máximo, y solo si hay algo.** **Semanal (por defecto), los lunes, o diario.** Si el lunes es festivo, el resumen llega el siguiente día hábil.
 - **El semanal cuenta el cambio neto:** compara el precio del envío anterior con el de hoy. Uno que subió y volvió a su valor en la semana no aparece.
-- Sale a las 8:23, de lunes a sábado y nunca en festivo; lo del domingo o festivo llega el siguiente día hábil. Es el horario de la Ley 2300 de 2023, aunque un aviso que la persona pidió quizá no lo exija.
+- Sale a las 9:23, de lunes a sábado y nunca en festivo; lo del domingo o festivo llega el siguiente día hábil. Es el horario de la Ley 2300 de 2023, aunque un aviso que la persona pidió quizá no lo exija.
 - Desde `alertas@viviendasobreplano.com`. Asunto con el dato, no con un gancho: "Velvet bajó a $ 605.000.000" o "3 cambios en tus proyectos".
 - Cuerpo: cada proyecto con su cambio, precio anterior y nuevo, fecha y enlace a la ficha; después, los que empezaron a cumplir cada búsqueda. **Una línea fija:** "Precios que publica la constructora. Confírmalos con su sala de ventas."
 - Texto plano y HTML sin imágenes ni píxel de apertura. Los enlaces no llevan nada que identifique a la persona.
@@ -115,7 +115,7 @@ Dos temas que se activan aparte en `/cuenta/` y en un botón "Avísame" donde vi
 - El texto es un archivo revisado, `news/{fecha}-{tema}.es.md`, con su fuente oficial. **La vigilancia del 15c detecta; Andrés redacta o aprueba; nada sale solo.** El clasificador ya tuvo dos falsos positivos (#73 y #74).
 - `send-news.yml` corre primero en seco (cuántos lo recibirían y una muestra a Andrés) y envía con la aprobación del environment `alerts`.
 - El correo no menciona el ingreso ni la caja de la persona.
-- **Sale en día hábil de 9:00 a 19:00, y el sábado hasta las 15:00:** después de los avisos de las 8:23. El aviso promete máximo un correo al día, así que a quien ya recibió uno le llega otro día, al volver a correr `send-news.yml`. _(24 dic.)_
+- **Sale en día hábil de 10:00 a 19:00, y el sábado hasta las 15:00:** después de los avisos de las 9:23. El aviso promete máximo un correo al día, así que a quien ya recibió uno le llega otro día, al volver a correr `send-news.yml`. _(24 dic.)_
 
 ### Darse de baja
 
@@ -255,7 +255,7 @@ Un commit por paso, en inglés.
 8. **Legal:** aviso `alerts` v1 en dos idiomas y política v4. Commit `feat:`.
 9. **Noticias:** `news/`, `send-news.yml` y la tarea `send_news`. Commit `feat:`.
 10. **Infraestructura:** programación, remitente, configuration set, SNS, `ALERT_LINK_KEY` y alarma de quejas. `terraform apply` con el OK de Andrés. Commit `feat:`. Dos ajustes por lo visto en el 17a:
-    - `sobreplano-ses-sends` avisa con 100 correos por hora **de toda la cuenta**: con 100 personas recibiendo avisos a las 8:23 sonaría cada mañana. Los avisos llevan su configuration set y la alarma de los códigos deja de contarlos.
+    - `sobreplano-ses-sends` avisa con 100 correos por hora **de toda la cuenta**: con 100 personas recibiendo avisos a las 9:23 sonaría cada mañana. Los avisos llevan su configuration set y la alarma de los códigos deja de contarlos.
     - **Outlook dejó el código en no deseado** (`docs/backlog.md`). Antes de encender los avisos se agrega el MAIL FROM propio, que ayuda pero no garantiza nada con Outlook, y se repite la prueba en Gmail y Outlook. Si los avisos caen ahí, no se encienden: su reputación es la del mismo dominio que los códigos.
     - **La lista de supresión de SES queda apagada para los avisos.** Viene activa en la cuenta: una queja por un aviso dejaría a esa persona también sin códigos de ingreso, y reactivar los avisos en `/cuenta/` no serviría. La pausa la lleva nuestra base. _(24 dic.)_
     - **La Lambda de mantenimiento pasa de 1 a 2 ejecuciones a la vez**, para que un rebote que llega durante el envío no choque con él. _(24 dic.)_
@@ -346,6 +346,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** "Retirar" y "Borrar" sin una segunda pregunta, como en la parte A: lo del navegador se queda. _(24 dic.)_
 - **Sí:** "Solo guardarlo" es un no y queda registrado; cerrar la ventana no es una respuesta, y otra página vuelve a preguntar. _(24 dic.)_
 - **Sí:** "Desde" encima del precio en todas las tarjetas, también sin corazón, para que no haya dos versiones de la misma tarjeta. _(24 dic.)_
+- **Sí:** los avisos salen a las 9:23 y las noticias desde las 10:00. **No:** a las 8:23, como al principio: los estudios ponen el pico de aperturas entre las 9 y las 11, aunque con poca diferencia. **No:** de noche: el horario de la Ley 2300 termina a las 7 p. m. (`docs/alerts.md`). _(Andrés, 24 dic.)_
 - **Sí:** esperar dos corridas para avisar un precio. En ocho semanas de historia, esta regla y la del 0,5 % bajan los avisos de precio de 76 a 46.
 
 ## Riesgos identificados

@@ -10,10 +10,17 @@ Two tasks of the maintenance Lambda, after the scrapers:
    (`project_changes`). Only the developers with a good run that day; one already photographed that day
    is left alone, or a single run would count as two. It also records which projects each saved search
    has started to find, never one seen for the first time that day nor one with a held change.
-2. **`send_alerts`** at 8:23, Monday to Saturday and never on a holiday of Colombia
+2. **`send_alerts`** at 9:23, Monday to Saturday and never on a holiday of Colombia
    (`domain/working_days.py`, with the `holidays` package). What changes on a Sunday or a holiday waits
    for the next working day. An email that covers several days tells the net change
    (`domain/digest.py`): a price that fell and came back is not told.
+
+**Why 9:23** (chosen 2026-12-24, before the first email). Studies of marketing emails put most opens
+between 9 and 11 in the morning ([MailerLite](https://www.mailerlite.com/blog/best-time-to-send-email),
+2.1 million campaigns), with small differences between hours; none is about Colombia or property alerts.
+Clicks may be higher in the evening, but Ley 2300 de 2023 ends the day at 19:00, and at 15:00 on Saturday.
+We cannot measure it here: the emails have no pixel nor tracked links. The hour is in two places,
+`infra/variables.tf` and `SEND_AT`, and a test compares them.
 
 ```
 uv run --env-file .env python -m sobreplano.interface.cli.detect_changes          # print; --apply keeps
@@ -88,7 +95,7 @@ uv run --env-file .env python -m sobreplano.interface.cli.send_news 2027-01-08-w
 3. Approve the `alerts` environment and it is sent. Without a required reviewer there, the workflow stops.
 
 - **It needs no shadow period and ignores `ALERTS_MODE`:** the text is reviewed, not detected.
-- **When.** On working days from 9:00 to 19:00, to 15:00 on Saturday: after the alerts of 8:23.
+- **When.** On working days from 10:00 to 19:00, to 15:00 on Saturday: after the alerts of 9:23.
 - **One email a day at most**, as the notice says. Who already got one that day is left for another:
   the workflow says how many, and running it again on another day reaches only them.
 - **About the wage**, it adds which of the followed projects are under that year's VIS cap and which are

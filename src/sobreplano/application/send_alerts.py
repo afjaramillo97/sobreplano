@@ -35,7 +35,8 @@ from sobreplano.domain.working_days import (
 )
 
 BOGOTA = ZoneInfo("America/Bogota")
-SEND_AT = time(8, 23, tzinfo=BOGOTA)
+# The same as the schedule in infra/variables.tf; why this hour, in docs/alerts.md.
+SEND_AT = time(9, 23, tzinfo=BOGOTA)
 
 
 @dataclass(frozen=True)

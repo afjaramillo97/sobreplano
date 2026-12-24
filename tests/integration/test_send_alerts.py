@@ -37,7 +37,7 @@ def test_who_never_chose_gets_only_the_weekly_email(town: Town) -> None:
     assert town.preferences.get(ana) is None
     town.change(datetime(2026, 1, 14, 12, tzinfo=UTC), 310, 298)
     for day in (14, 15, 16, 17):
-        assert town.run(datetime(2026, 1, day, 13, 23, tzinfo=UTC)) == SendReport()
+        assert town.run(datetime(2026, 1, day, 14, 23, tzinfo=UTC)) == SendReport()
     assert town.run(MONDAY) == SendReport(sent=1)
     town.change(MONDAY + timedelta(hours=1), 298, 305)
     assert town.run(TUESDAY) == SendReport()
@@ -100,7 +100,7 @@ def test_the_weekly_email_covers_the_week_with_its_net_changes(town: Town) -> No
     ana = town.person("ana@example.com", town.velvet)
     town.preferences.save(ana, AlertPreferences(frequency=AlertFrequency.WEEKLY))
     town.change(datetime(2026, 1, 14, 12, tzinfo=UTC), 310, 298)
-    assert town.run(datetime(2026, 1, 15, 13, 23, tzinfo=UTC)) == SendReport()
+    assert town.run(datetime(2026, 1, 15, 14, 23, tzinfo=UTC)) == SendReport()
     town.change(datetime(2026, 1, 16, 12, tzinfo=UTC), 298, 290)
     assert town.run(MONDAY) == SendReport(sent=1)
     text_ = town.emails[0].text
@@ -164,7 +164,7 @@ def test_a_search_tells_what_it_found_if_it_still_matches(session: Session, town
 
 
 def morning(day: int) -> datetime:
-    return datetime(2026, 1, day, 13, 23, tzinfo=UTC)
+    return datetime(2026, 1, day, 14, 23, tzinfo=UTC)
 
 
 def test_the_week_opens_in_shadow_with_both_copies(town: Town) -> None:

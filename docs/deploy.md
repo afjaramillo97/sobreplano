@@ -545,7 +545,8 @@ Many people is a good day: raise the limit in Supabase and `ses_sends_alarm_thre
 
 ### Alerts by email (SPEC 17b, by hand, once)
 
-**Not done yet.** Each step needs the owner's OK. **The order matters:** an image without this code does
+**Steps 1 to 4 were done on 2026-12-24;** the shadow period starts with them. Each of the others needs the
+owner's OK. **The order matters:** an image without this code does
 not know `ALERT_LINK_KEY` and stops at start, so `terraform apply` before the merge takes the API down.
 
 1. **Migrate the cloud** to `0019`, outside 5:45–6:45 Bogotá. The running code ignores the new tables.
@@ -553,7 +554,7 @@ not know `ALERT_LINK_KEY` and stops at start, so `terraform apply` before the me
 3. **The key:** `openssl rand -base64 32` into `.env.cloud` as `ALERT_LINK_KEY`, then
    `scripts/sync-ssm-secrets.sh --dry-run` and without it. Kept forever.
 4. **`terraform plan`, then `apply`** (`infra/ses_alerts.tf`): the configuration set `sobreplano-alerts`,
-   its SNS topic to the maintenance Lambda, the schedules of 6:53 and 8:23, the permission to send as
+   its SNS topic to the maintenance Lambda, the schedules of 6:53 and 9:23, the permission to send as
    `alertas@`, the MAIL FROM, the alarm of complaints and the role's `environment:alerts`. From the
    next morning the owner gets the shadow copies (`docs/alerts.md`).
    Then check that the suppression is really off for that set, or a complaint about an alert would also

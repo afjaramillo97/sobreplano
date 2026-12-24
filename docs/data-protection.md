@@ -28,7 +28,7 @@ policy in item 6, in [terms-of-use.md](terms-of-use.md).
 | OpenAI | The advisor's messages and, with the permission, the subsidy profile | United States | API data is not used for training; abuse-monitoring logs up to 30 days; zero data retention only on approval ([Your data](https://developers.openai.com/api/docs/guides/your-data)). The DPA is part of the Services Agreement ([DPA](https://openai.com/policies/data-processing-addendum/)) |
 | Langfuse | Traces of the advisor's turns (quality and cost), masked | United States (`us.cloud.langfuse.com`) | Hobby plan: 30 days of access, **no automatic deletion**; the trace deletion API is available ([retention](https://langfuse.com/faq/all/data-access-vs-data-retention), [deletion](https://langfuse.com/docs/data-deletion)) |
 | Supabase | Conversations (7 days), consent events, rate-limit keys; accounts: email, name, what Google gives, sessions, and its platform logs with emails and IPs | United States (`us-east-1`) | Platform logs: 24 hours on the Free plan ([pricing](https://supabase.com/pricing)) |
-| Amazon Web Services | API and scraper Lambdas, CloudWatch logs, SES for replies and for the sign-in codes | United States (`us-east-1`) | |
+| Amazon Web Services | API and scraper Lambdas, CloudWatch logs, SES for replies, the sign-in codes and the alerts | United States (`us-east-1`) | |
 | Cloudflare | The site, the Worker in front of the API, Turnstile, Email Routing | Global network, United States company | [Cloudflare cookies](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/) |
 
 Third parties the visitor's browser reaches directly, outside our processing: OpenFreeMap (map
@@ -136,6 +136,8 @@ power to sanction (CPACA, art. 52).
 | Requests to the model | OpenAI | Up to 30 days | OpenAI's terms |
 | Tokens and cost per conversation (`llm_usage`) | Supabase | No limit; after the conversation is deleted only its UUID is left | |
 | Account: email, name, what Google gives (full name, photo link) | Supabase (`auth.users`, `accounts`) | While the account exists | `DELETE /me` |
+| Followed projects, saved searches and what they found | Supabase (`followed_projects`, `saved_searches`, `saved_search_matches`) | Until the person removes them or the account | `/cuenta/`, `DELETE /me` |
+| Alert choices and the day of each email | Supabase (`alert_preferences`, `alert_sends`) | While the account exists; withdrawing the permission stops the emails and keeps the rows, so nothing is sent twice | `DELETE /me` |
 | Registration never finished | Supabase (`auth.users`) | 24 hours, until the next night | `unfinished_accounts_deleted`, every night at 3:00 |
 | Session | Browser (`sobreplano.sesion.v1`, `sobreplano.cuenta.v1`) and Supabase | Until signing out or deleting the account | "Cerrar sesión" |
 | Sign-in logs (email, IP) | Supabase's platform | 24 hours | Supabase's plan; the copy in the database is off (docs/deploy.md) |
@@ -211,7 +213,8 @@ no design gets no text.
 | --- | --- | --- | --- |
 | The advisor uses the household's income bracket and caja | `advisor_profile` v1 | 15b | Active |
 | Create and keep the account | `account` v1 | 17a | Active once accounts are turned on |
-| Keep the subsidy profile, saved projects and alerts in the account | — | 17b | Future. Each with its own permission |
+| Email the alerts the person chooses | `alerts` v1 | 17b | Seeded; asked once `PUBLIC_ALERTS_ENABLED` is on. Not before policy v4 rules (2027-01-08) |
+| Keep the subsidy profile and the simulation in the account | — | 17b, part B | Future, with its own permission and a policy v5 |
 | Contact a developer named on the button | — | 20 | Future. Sending the form is the unequivocal conduct. The `account` permission does not cover it: its notice says the data is not shared (`docs/backlog.md`) |
 | Share the profile with other developers, banks or insurers | — | 20+ | Future. Optional, per category, with a published, versioned list of names |
 | Offers sent by Sobreplano without handing over the data | — | 20+ | Future. Ley 2300 de 2023: channel and time slot chosen by the person |

@@ -3,7 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 
 import type { Alerts, Follow, SavedSearch } from "../../src/lib/account/api";
-import { expect, type Page, type Route } from "./fixtures";
+import { expect, type Page, POLICY_IN_FORCE, type Route } from "./fixtures";
 
 export const ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 export const EMAIL = "ana@ejemplo.com";
@@ -60,7 +60,7 @@ export function me(name: string) {
         id: "11111111-2222-4333-8444-555555555555",
         purpose_code: "account",
         purpose_version: 1,
-        policy_version: 3,
+        policy_version: POLICY_IN_FORCE.version,
         granted: true,
         created_at: "2026-12-23T15:00:00Z",
       },

@@ -16,7 +16,7 @@ import {
   simulate,
   toCode,
 } from "./account-fakes";
-import { expect, FAKE_TOKEN, hydrated, PAGES, type Page, settle, test, VIEWPORTS } from "./fixtures";
+import { expect, FAKE_TOKEN, hydrated, PAGES, type Page, POLICY_IN_FORCE, settle, test, VIEWPORTS } from "./fixtures";
 
 test.describe("the sign-in window", () => {
   test("creates an account with a code, without leaving the page", async ({ page }) => {
@@ -59,7 +59,7 @@ test.describe("the sign-in window", () => {
       purpose_version: 1,
       notice_version: 1,
       notice_hash: NOTICE_HASH,
-      policy_version: 3,
+      policy_version: POLICY_IN_FORCE.version,
       granted: true,
       age_confirmed: true,
       locale: "es",

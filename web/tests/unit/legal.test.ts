@@ -121,6 +121,21 @@ describe("which policy rules", () => {
     expect(policyToAnnounce(policies, day)?.version ?? null).toBe(version);
   });
 
+  it("announces version 4, the one of the alerts, three days before it rules", () => {
+    const real = [1, 2, 3, 4].map((version) => parsePolicy(read(`policy/v${version}.es.md`)));
+    expect(policyInForce(real, "2027-01-07").version).toBe(3);
+    expect(policyToAnnounce(real, "2027-01-04")).toBeNull();
+    expect(policyToAnnounce(real, "2027-01-05")?.version).toBe(4);
+    expect(policyInForce(real, "2027-01-08").version).toBe(4);
+  });
+
+  it.each([1, 2, 3, 4])("version %i says the same in both languages: number, date and sections", (version) => {
+    const [es, en] = ["es", "en"].map((lang) => parsePolicy(read(`policy/v${version}.${lang}.md`)));
+    expect([en?.version, en?.effectiveOn]).toEqual([es?.version, es?.effectiveOn]);
+    const shape = (body = "") => body.split("\n").map((line) => /^(#+ \d*|\||- |\d+\.|\*\*)/.exec(line)?.[1] ?? "");
+    expect(shape(en?.body)).toEqual(shape(es?.body));
+  });
+
   it("counts the days in Bogotá", () => {
     expect(bogotaDay(new Date("2027-01-10T04:59:00Z"))).toBe("2027-01-09");
     expect(bogotaDay(new Date("2027-01-10T05:00:00Z"))).toBe("2027-01-10");

@@ -198,7 +198,7 @@ Migraciones `0018_follow_and_alerts` (parte A) con `0019_alerts_notice_v1`, que 
 >
 > - [ ] Autorizo que Sobreplano guarde en mi cuenta los datos que elija de mi perfil de subsidio y mi simulación, en los términos anteriores.
 
-**Política v4:** la v3 con lo seguido, los avisos y los datos sincronizados en las secciones 2, 6 y 8; "Datos que nunca salen de tu navegador" pasa a "salvo que los guardes en tu cuenta"; y la sección 10 distingue los avisos que la persona pide de la publicidad, que sigue sin existir. **Se anuncia 3 días antes en el pie:** la v3 pudo regir el mismo día porque no existía ninguna cuenta; ahora ya las hay. Si la parte B sale después, sus párrafos van en una v5.
+**Política v4:** la v3 con lo seguido, los avisos y los datos sincronizados en las secciones 2, 6 y 8; "Datos que nunca salen de tu navegador" pasa a "salvo que los guardes en tu cuenta"; y la sección 10 distingue los avisos que la persona pide de la publicidad, que sigue sin existir. **Se anuncia 3 días antes en el pie:** la v3 pudo regir el mismo día porque no existía ninguna cuenta; ahora ya las hay. Si la parte B sale después, sus párrafos van en una v5. _(24 dic: la v4 cubre solo la parte A, porque la B no existe todavía; lo sincronizado y el cambio de "Datos que nunca salen de tu navegador" van en la v5. Rige desde el 8 de enero de 2027, cuando la sombra ya puede haber terminado. Mientras no se fusione, la fecha se puede mover.)_
 
 ## Plan de implementación
 

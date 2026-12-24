@@ -764,6 +764,26 @@
         "title": "IncomeBracket",
         "type": "string"
       },
+      "LatestMatchOut": {
+        "description": "The newest project a search has found since it was saved.",
+        "properties": {
+          "found_at": {
+            "format": "date-time",
+            "title": "Found At",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "found_at"
+        ],
+        "title": "LatestMatchOut",
+        "type": "object"
+      },
       "LatestPriceOut": {
         "description": "Most recent observed price of a unit type.",
         "properties": {
@@ -1786,7 +1806,7 @@
         "type": "object"
       },
       "SearchOut": {
-        "description": "A saved search and how many projects it finds today.",
+        "description": "A saved search, how many projects it finds today and the newest one.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -1800,6 +1820,16 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "latest_match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestMatchOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "matching": {
             "title": "Matching",
@@ -1815,6 +1845,7 @@
           "name",
           "filters",
           "matching",
+          "latest_match",
           "created_at"
         ],
         "title": "SearchOut",

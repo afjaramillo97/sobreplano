@@ -116,13 +116,21 @@ class SaveSearchIn(BaseModel):
     filters: SearchFilters
 
 
+class LatestMatchOut(BaseModel):
+    """The newest project a search has found since it was saved."""
+
+    slug: str
+    found_at: datetime
+
+
 class SearchOut(BaseModel):
-    """A saved search and how many projects it finds today."""
+    """A saved search, how many projects it finds today and the newest one."""
 
     id: UUID
     name: str
     filters: SearchFilters
     matching: int
+    latest_match: LatestMatchOut | None
     created_at: datetime
 
 
@@ -349,6 +357,9 @@ def _search(found: FoundSearch) -> SearchOut:
         name=search.name,
         filters=SearchFilters.model_validate(vars(search.criteria)),
         matching=found.matching,
+        latest_match=(
+            LatestMatchOut(slug=found.latest[0], found_at=found.latest[1]) if found.latest else None
+        ),
         created_at=search.created_at,
     )
 

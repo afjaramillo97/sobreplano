@@ -49,10 +49,11 @@ def whole_catalog(listings: ProjectListingQuery) -> list[ProjectListing]:
 
 @dataclass(frozen=True)
 class FoundSearch:
-    """A saved search and how many projects it finds today."""
+    """A saved search, how many projects it finds today and the newest one it has found."""
 
     search: SavedSearch
     matching: int
+    latest: tuple[str, datetime] | None = None  # slug, and when it started to match
 
 
 @dataclass(frozen=True)
@@ -79,9 +80,16 @@ def searches_of(
 ) -> list[FoundSearch]:
     """The searches of an account, the last one first, with what they find today."""
     saved = searches.of(user_id)
-    catalog: Sequence[ProjectListing] = whole_catalog(listings) if saved else ()
+    if not saved:
+        return []
+    catalog: Sequence[ProjectListing] = whole_catalog(listings)
+    latest = searches.latest_found(user_id)
     return [
-        FoundSearch(search, sum(matches_search(project, search.criteria) for project in catalog))
+        FoundSearch(
+            search,
+            sum(matches_search(project, search.criteria) for project in catalog),
+            latest.get(search.id),
+        )
         for search in saved
     ]
 

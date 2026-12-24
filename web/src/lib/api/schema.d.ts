@@ -796,6 +796,19 @@ export interface components {
          */
         IncomeBracket: "up_to_2" | "over_2_up_to_4" | "over_4" | "undisclosed";
         /**
+         * LatestMatchOut
+         * @description The newest project a search has found since it was saved.
+         */
+        LatestMatchOut: {
+            /**
+             * Found At
+             * Format: date-time
+             */
+            found_at: string;
+            /** Slug */
+            slug: string;
+        };
+        /**
          * LatestPriceOut
          * @description Most recent observed price of a unit type.
          */
@@ -1210,7 +1223,7 @@ export interface components {
         };
         /**
          * SearchOut
-         * @description A saved search and how many projects it finds today.
+         * @description A saved search, how many projects it finds today and the newest one.
          */
         SearchOut: {
             /**
@@ -1224,6 +1237,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            latest_match: components["schemas"]["LatestMatchOut"] | null;
             /** Matching */
             matching: number;
             /** Name */

@@ -131,6 +131,9 @@ def test_a_search_comes_back_as_it_was_and_tells_each_project_once(
     assert searches.matches()[saved.id] == {new.id: False}
     assert searches.found_since(user, LONG_AGO) == [(saved.id, new.id)]
     assert searches.found_since(add_account(session), LONG_AGO) == []
+    slug, when = searches.latest_found(user)[saved.id]
+    assert (slug, when.tzinfo is not None) == (new.slug, True)
+    assert searches.latest_found(add_account(session)) == {}
 
     assert not searches.delete(add_account(session), saved.id)
     assert searches.delete(user, saved.id)

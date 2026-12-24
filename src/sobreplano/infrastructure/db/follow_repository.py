@@ -206,6 +206,22 @@ class SqlSavedSearchRepository:
         )
         return [(search_id, project_id) for search_id, project_id in rows]
 
+    def latest_found(self, user_id: UUID) -> dict[UUID, tuple[str, datetime]]:
+        """The newest project each search has found since it was saved: its slug, and when."""
+        rows = self._session.execute(
+            select(SavedSearchMatchRow.search_id, ProjectRow.slug, SavedSearchMatchRow.created_at)
+            .join(SavedSearchRow, SavedSearchRow.id == SavedSearchMatchRow.search_id)
+            .join(ProjectRow, ProjectRow.id == SavedSearchMatchRow.project_id)
+            .where(SavedSearchRow.user_id == user_id, SavedSearchMatchRow.known.is_(False))
+            .distinct(SavedSearchMatchRow.search_id)
+            .order_by(
+                SavedSearchMatchRow.search_id,
+                SavedSearchMatchRow.created_at.desc(),
+                ProjectRow.slug,
+            )
+        )
+        return {search_id: (slug, when) for search_id, slug, when in rows}
+
 
 class SqlAlertPreferencesRepository:
     """AlertPreferencesRepository in the caller's session."""

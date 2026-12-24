@@ -72,6 +72,8 @@ type Props = {
   municipalities: Municipality[];
   onOpenFilters: () => void;
   onPreloadFilters: () => void;
+  /** "Guardar esta búsqueda" (SPEC 17b): at the right of the chips, or under them on a phone. */
+  save?: ReactNode;
 };
 
 function municipalityLabel(selected: Municipality[]): string {
@@ -88,6 +90,7 @@ export function FilterBar({
   municipalities,
   onOpenFilters,
   onPreloadFilters,
+  save,
 }: Props) {
   const [open, setOpen] = useState<QuickFilterKey | null>(null);
   const popoverId = useId();
@@ -197,30 +200,33 @@ export function FilterBar({
       )}
 
       {chips.length > 0 && (
-        <ul aria-label="Filtros activos" className="flex flex-wrap items-center gap-2">
-          {chips.map((chip) => (
-            <li key={chip.id}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <ul aria-label="Filtros activos" className="flex flex-wrap items-center gap-2 sm:min-h-(--size-control-sm)">
+            {chips.map((chip) => (
+              <li key={chip.id}>
+                <button
+                  type="button"
+                  aria-label={`Quitar filtro: ${chip.label}`}
+                  onClick={() => update(() => chip.without)}
+                  className="inline-flex h-8 items-center gap-1 rounded-full bg-action-soft pr-2 pl-3 text-body-sm font-bold text-action-soft-text outline-hidden transition-colors duration-(--duration-fast) hover:bg-bg-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring focus-visible:outline-solid motion-reduce:transition-none"
+                >
+                  {chip.label}
+                  <Icon name="close-outline" size={16} />
+                </button>
+              </li>
+            ))}
+            <li>
               <button
                 type="button"
-                aria-label={`Quitar filtro: ${chip.label}`}
-                onClick={() => update(() => chip.without)}
-                className="inline-flex h-8 items-center gap-1 rounded-full bg-action-soft pr-2 pl-3 text-body-sm font-bold text-action-soft-text outline-hidden transition-colors duration-(--duration-fast) hover:bg-bg-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring focus-visible:outline-solid motion-reduce:transition-none"
+                onClick={() => update(clearFilters)}
+                className="h-8 rounded-md px-2 text-body-sm font-bold text-action-soft-text underline-offset-4 outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring focus-visible:outline-solid"
               >
-                {chip.label}
-                <Icon name="close-outline" size={16} />
+                Limpiar todo
               </button>
             </li>
-          ))}
-          <li>
-            <button
-              type="button"
-              onClick={() => update(clearFilters)}
-              className="h-8 rounded-md px-2 text-body-sm font-bold text-action-soft-text underline-offset-4 outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring focus-visible:outline-solid"
-            >
-              Limpiar todo
-            </button>
-          </li>
-        </ul>
+          </ul>
+          {save}
+        </div>
       )}
     </div>
   );

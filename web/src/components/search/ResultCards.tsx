@@ -1,6 +1,8 @@
 // The cards of the search results, and the "desde" each one shows. Shared by the list and the
 // map's floating card.
+import FollowButton from "@/components/follow/FollowButton";
 import ProjectCard, { type CardUnit } from "@/components/ProjectCard";
+import { ALERTS_ENABLED } from "@/lib/account/config";
 import { isComparisonFull } from "@/lib/compare-store";
 import type { SearchResult } from "@/lib/search";
 import { cn } from "@/lib/utils";
@@ -58,6 +60,7 @@ export function ResultCards({
               onPointerLeave={onHighlight && (() => onHighlight(null))}
               onFocus={onHighlight && (() => onHighlight(slug))}
               onBlur={onHighlight && (() => onHighlight(null))}
+              follow={ALERTS_ENABLED && <FollowButton slug={slug} name={result.item.name} />}
               action={
                 compare && (
                   <CompareCheckbox

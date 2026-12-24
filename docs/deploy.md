@@ -42,7 +42,7 @@ All AWS resources live in the `sobreplano-prod` account, region `us-east-1`. Sig
 | GitHub secret | `KIT_REPO_TOKEN` | Read-only token for the private kit repository (SPEC 11a); see [The site's private kit](#the-sites-private-kit-spec-11a) |
 | `.env` (local) | `TF_STATE_BUCKET`, `TF_VAR_alert_email`, `TF_VAR_supabase_url`, `TF_VAR_accounts_enabled` | Terraform's backend bucket and variables, kept out of the public repo |
 | GitHub secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `deploy-web.yml` (SPEC 12); see [Secrets and settings](#secrets-and-settings) |
-| GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY`; for the accounts (SPEC 17a) `PUBLIC_ACCOUNTS_ENABLED`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_GOOGLE_CLIENT_ID`, `PUBLIC_AUTH_TURNSTILE_SITE_KEY` | `deploy-web.yml`; public values |
+| GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY`; for the accounts (SPEC 17a) `PUBLIC_ACCOUNTS_ENABLED`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_GOOGLE_CLIENT_ID`, `PUBLIC_AUTH_TURNSTILE_SITE_KEY`; for the alerts (SPEC 17b) `PUBLIC_ALERTS_ENABLED`, unset until the shadow period ends | `deploy-web.yml`; public values |
 
 Upload or rotate the SSM parameters with `scripts/sync-ssm-secrets.sh` (`--dry-run` to preview). Terraform only knows the parameter names, so the values never enter its state. The Lambda reads them once per container, so a rotated value takes effect at the next cold start. To force one, run `deploy-scraper.yml` by hand (`workflow_dispatch`): a new deploy starts fresh containers. Do not edit the function's settings in the console or the CLI; Terraform would show the change as drift.
 

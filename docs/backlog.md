@@ -336,3 +336,13 @@ Raised in SPEC 17a (2026-12-23). To look at before advertising the site.
 - **An option:** a custom MAIL FROM (a subdomain of ours instead of `amazonses.com`), with Terraform
   and an MX and a TXT record in Cloudflare. It gives no guarantee with Outlook. DMARC asks for strict SPF
   alignment (`aspf=s`), so a subdomain would still pass through DKIM only.
+
+## JavaScript over budget in the calculator and the comparison
+
+Raised in SPEC 17b (2026-12-24). `/calculadora/` first loads 97.1 kB gzip and `/comparar/` 93.7, over
+the 90 of SPEC 11d; before SPEC 17b they were 95.6 and 93.3. CI does not check it.
+
+- **An option:** `lib/icons.ts` ships each icon twice, the kit's and our fallback, even when the kit
+  is there, and every island that shows one icon brings all of them (6.8 kB). Leaving out the
+  fallbacks that the build does not need saves about 1 kB on every page with an island.
+- A check in CI of each page's first load, so the next one is seen when it happens.

@@ -28,6 +28,10 @@ who follows every project, and nobody else gets anything: "[Sombra]", the daily 
 working day of the week also "[Sombra semanal]", with the net change since the previous weekly one.
 Each only if it has something to tell. With `ALERTS_MODE=live` each account gets its own.
 
+**The site shows nothing of this meanwhile.** `PUBLIC_ALERTS_ENABLED`, a variable of the site's build,
+stays off until the shadow ends: a heart promises an email. Then, in this order: `ALERTS_MODE=live`,
+`PUBLIC_ALERTS_ENABLED=true` and `deploy-web.yml`. What the site does is in `docs/frontend.md`.
+
 **Held changes** reach the owner the same day, with the two commands that decide. Released, they leave
 in the next email; discarded, neither the wrong price nor its end is ever told.
 

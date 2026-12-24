@@ -32,6 +32,7 @@
   --color-map-park: #DCEBD3;
   --color-map-water: #CFE3F2;
   --color-red-50: #FEF2F2;
+  --color-red-400: #F06565;
   --color-red-700: #B91C1C;
   --color-headline-violet: #7B5BE6;
   --color-headline-pink: #B9479F;
@@ -149,6 +150,7 @@
   --color-action-dark: var(--color-navy-900);
   --color-action-soft: var(--color-purple-94);
   --color-action-soft-text: var(--color-purple-600);
+  --color-follow-on: var(--color-red-400);
   --color-focus-ring: var(--color-purple-500);
   --color-change-bg: var(--color-purple-500);
   --color-change-fold: var(--color-purple-600);
@@ -205,6 +207,7 @@
   --color-action-dark: var(--color-action-dark);
   --color-action-soft: var(--color-action-soft);
   --color-action-soft-text: var(--color-action-soft-text);
+  --color-follow-on: var(--color-follow-on);
   --color-focus-ring: var(--color-focus-ring);
   --color-change-bg: var(--color-change-bg);
   --color-change-fold: var(--color-change-fold);

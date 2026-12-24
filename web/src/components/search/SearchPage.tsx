@@ -9,6 +9,7 @@ import { useComparison } from "@/components/compare/useComparison";
 import Icon from "@/components/Icon";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ALERTS_ENABLED } from "@/lib/account/config";
 import { addToComparison, removeFromComparison } from "@/lib/compare-store";
 import { formatCount } from "@/lib/format";
 import {
@@ -29,12 +30,14 @@ import {
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { FilterBar } from "./FilterBar";
-import { FiltersSheet, preloadFiltersSheet } from "./FiltersSheet";
 import { ResultCards } from "./ResultCards";
 import { useSearchState } from "./useSearchState";
 
 // MapLibre is most of the map's weight: it loads only when the map is shown.
 const ResultsMap = lazy(() => import("./ResultsMap"));
+const loadFiltersSheet = () => import("./FiltersSheet");
+const FiltersSheet = lazy(loadFiltersSheet);
+const SaveSearchButton = lazy(() => import("./SaveSearchButton"));
 
 const LIST_ID = "resultados";
 
@@ -62,6 +65,8 @@ export default function SearchPage({ items }: { items: SearchItem[] }) {
   const histogram = useMemo(() => priceHistogram(items, state), [items, state]);
   const chips = activeChips(state, developerNames);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Mounted from the first opening on: closing it must give the focus back.
+  const [filtersUsed, setFiltersUsed] = useState(false);
 
   const comparison = useComparison();
   // A saved project that left the catalog does not count: the comparison would drop it.
@@ -275,8 +280,19 @@ export default function SearchPage({ items }: { items: SearchItem[] }) {
             chips={chips}
             histogram={histogram}
             municipalities={municipalities}
-            onOpenFilters={() => setFiltersOpen(true)}
-            onPreloadFilters={preloadFiltersSheet}
+            onOpenFilters={() => {
+              setFiltersUsed(true);
+              setFiltersOpen(true);
+            }}
+            onPreloadFilters={() => void loadFiltersSheet()}
+            save={
+              ALERTS_ENABLED && (
+                // The button's own height meanwhile, so the cards do not jump.
+                <Suspense fallback={<div className="h-(--size-control-md) sm:h-(--size-control-sm)" />}>
+                  <SaveSearchButton state={state} chips={chips} developers={developerNames} />
+                </Suspense>
+              )
+            }
           />
         </div>
 
@@ -345,17 +361,21 @@ export default function SearchPage({ items }: { items: SearchItem[] }) {
           </div>
         </div>
 
-        <FiltersSheet
-          open={filtersOpen}
-          onOpenChange={setFiltersOpen}
-          state={state}
-          update={update}
-          count={results.length}
-          histogram={histogram}
-          areaRange={areas}
-          municipalities={municipalities}
-          developers={developers}
-        />
+        {filtersUsed && (
+          <Suspense fallback={null}>
+            <FiltersSheet
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              state={state}
+              update={update}
+              count={results.length}
+              histogram={histogram}
+              areaRange={areas}
+              municipalities={municipalities}
+              developers={developers}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );

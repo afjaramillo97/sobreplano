@@ -147,8 +147,9 @@ Las mismas reglas del 17a: manda el kit Estatery, se cambia solo lo necesario, y
 | --- | --- | --- | --- |
 | Corazón en la tarjeta | *Dashboard Renter - Favorited Properties*, *Login* (web) | Círculo blanco de 48 px con borde, **dentro de la tarjeta, a la derecha del precio**; contorno morado sin seguir, relleno rojo al seguir | "Desde" pasa encima del precio: con el corazón al lado, "$ 1.645,7 millones" no cabe en una línea. El corazón no compite con "Comparar", que ya ocupa la esquina de la foto. Lleva `aria-pressed` y un nombre ("Seguir Velvet"), para no depender del color |
 | Siguiendo | *Favorited Properties v1* | Barra con filtro y orden sobre las tarjetas; una columna en el celular | Dos columnas y no tres: el menú de `/cuenta/` ocupa la izquierda. Cada tarjeta termina con su último cambio y su fecha, en lugar de la cinta de cambio. Sin "Remove all" ni cambio de vista: un borrado masivo no hace falta |
+| "Guardar esta búsqueda" | — | Botón `outline` | A la derecha de los filtros activos; en el celular, debajo de ellos y a todo el ancho |
 | Búsquedas guardadas | El kit no trae; ancla en la lista de *Dashboard Property Manager - Notification* | Fila con título, fecha y borde | El título es el nombre de la búsqueda; debajo, los filtros en los chips del buscador y cuántos proyectos cumplen hoy |
-| Avisos | *Settings - Notifications* | Interruptor general, grupos con casillas y separadores, opciones de radio al final | Radio: "Semanal", primero y marcado, y "Diario". Es una pestaña de `/cuenta/` |
+| Avisos | *Settings - Notifications* | Interruptor general, grupos con casillas y separadores, opciones de radio al final | Radio: "Semanal", primero y marcado, y "Diario". Es una pestaña de `/cuenta/`. Al encender, el aviso y su casilla se abren ahí mismo, y lo demás queda atenuado hasta autorizar |
 | Preguntas de permiso | La ventana del 17a | — | Dos botones: principal y `outline` |
 | Respuestas guardadas | *Message* | La burbuja del asesor | Con la fecha en primer lugar |
 | "Lanzamiento · sin precio publicado" | La etiqueta de venta que ya existe (SPEC 16) | — | El texto va donde iría el precio, en `text-secondary` |
@@ -246,7 +247,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [x] `docs/alerts.md` tiene el detector corrido sobre toda la historia, con los casos de Velvet, Puerto Vallarta y Verdeventura resueltos sin aviso falso. _(24 dic: `uv run --env-file .env.cloud python -m sobreplano.interface.cli.replay_changes`, solo lectura → 55 enviados y 44 retenidos, igual que en `docs/alerts.md`. De Velvet no sale nada desde el 14 dic; de Puerto Vallarta solo su `first_price` del 23, que es cierto; de Verdeventura no sale nada sin retener.)_
 - [x] Tests, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; tablas nuevas cerradas al API de Supabase. _(24 dic, parte A hasta el paso 6: `pytest -m "not integration"` → `1840 passed, 2 skipped`; `pytest -m integration` → `409 passed`, con `test_supabase_api_closed.py`; `ruff check` → `All checks passed!`; `pyright` → `0 errors`; `lint-imports` → `2 kept, 0 broken`; `alembic check` → `No new upgrade operations detected`. Se repite al cerrar la parte A.)_
 - [x] Los mismos vectores de búsqueda pasan en Vitest y en pytest. _(24 dic: `uv run pytest tests/unit/domain/test_search.py` → `36 passed`; `pnpm --dir web exec vitest run tests/unit/search-vectors.test.ts` → `26 passed`; `search_vectors --check` → `up to date`.)_
-- [ ] Tocar el corazón sin sesión, registrarse y volver deja el proyecto seguido sin otro clic.
+- [x] Tocar el corazón sin sesión, registrarse y volver deja el proyecto seguido sin otro clic. _(24 dic: `playwright test following accounts` → `77 passed`; el caso "without a session signs in, follows without another click" pasa en Chromium y en WebKit. Con Supabase y la API simulados: con el correo y el Google reales se prueba al encender.)_
 - [ ] El corazón, Siguiendo y Avisos están comparados con su pantalla del kit en escritorio y celular, y cada diferencia está en "Diseño visual".
 - [x] Vender la tipología más barata no produce un `price_up`. _(24 dic: `uv run --env-file .env pytest tests/unit/domain/test_changes.py -k "cheapest"` → `2 passed`.)_
 - [x] Un salto de 26 % queda retenido y llega a Andrés; al liberarlo sale en el correo siguiente. _(24 dic: `uv run --env-file .env pytest tests/unit/domain/test_changes.py tests/integration/test_send_alerts.py tests/integration/test_detect_changes.py -k "jump or released"` → `4 passed`. Con un buzón de prueba; el correo real a Andrés se ve en la sombra.)_
@@ -254,7 +255,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [x] Correr `send_alerts` dos veces el mismo día envía un solo correo. En domingo y en festivo no envía ninguno. _(24 dic: `uv run --env-file .env pytest tests/integration/test_send_alerts.py -k "claimed or holiday_and_it_waits"` → `2 passed`.)_
 - [x] Sin el permiso `alerts` no sale ningún correo a esa cuenta, aunque siga proyectos. _(24 dic: `uv run --env-file .env pytest tests/integration/test_send_alerts.py tests/integration/test_api_alerts.py -k "only_who_said or never_turns"` → `2 passed`.)_
 - [ ] Un correo real en Gmail muestra "Cancelar suscripción", con DKIM que cubre las dos cabeceras de baja; un clic apaga los avisos. Abrir el enlace sin tocar el botón no da de baja.
-- [ ] El corazón, los avisos y la baja se prueban también en Safari (WebKit): en el 17a el botón de Google fallaba solo en iPhone y Playwright corre Chromium.
+- [x] El corazón, los avisos y la baja se prueban también en Safari (WebKit): en el 17a el botón de Google fallaba solo en iPhone y Playwright corre Chromium. _(24 dic: `playwright.config.ts` corre `following.spec.ts` también en WebKit, aquí y en CI → `22 passed`. Encontró dos fallas de foco que Chromium no muestra, corregidas. Un iPhone de verdad se prueba al encender.)_
 - [ ] El aviso llega a la bandeja de entrada en Gmail y en Outlook, y el envío de la mañana no dispara `sobreplano-ses-sends`.
 - [ ] Un rebote y una queja del simulador de SES apagan los avisos de su cuenta.
 - [ ] El periodo en sombra de dos semanas termina sin un aviso falso, ni en la copia diaria ni en la semanal (tabla en el PR).
@@ -283,6 +284,9 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** los avisos nuevos (`alerts` y `account_sync`) identifican al Responsable con su nombre y su correo; "persona natural", el domicilio, la dirección y el teléfono quedan en la política enlazada. Los avisos ya publicados (`account` v1 y `advisor_profile` v1) no se tocan. _(Andrés, 24 dic.)_
 - **No:** píxel de apertura ni enlaces con seguimiento. Se mide cuántos correos salen y cuántas bajas hay.
 - **Sí:** los lanzamientos sin precio vigente entran al listado. **No:** solo los que nunca lo tuvieron: hoy no habría ninguno.
+- **Sí:** un interruptor aparte para el sitio, `PUBLIC_ALERTS_ENABLED`, apagado hasta que termine la sombra: un corazón promete un correo que todavía no sale. _(24 dic.)_
+- **Sí:** "Solo guardarlo" es un no y queda registrado; cerrar la ventana no es una respuesta, y otra página vuelve a preguntar. _(24 dic.)_
+- **Sí:** "Desde" encima del precio en todas las tarjetas, también sin corazón, para que no haya dos versiones de la misma tarjeta. _(24 dic.)_
 - **Sí:** esperar dos corridas para avisar un precio. En ocho semanas de historia, esta regla y la del 0,5 % bajan los avisos de precio de 76 a 46.
 
 ## Riesgos identificados

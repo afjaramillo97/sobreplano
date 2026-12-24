@@ -77,6 +77,10 @@
         "50": {
           "$value": "#FEF2F2"
         },
+        "400": {
+          "$value": "#F06565",
+          "$description": "Kit's filled heart (Favorited Properties)."
+        },
         "700": {
           "$value": "#B91C1C"
         }
@@ -166,6 +170,12 @@
       },
       "soft-text": {
         "$value": "{color.primitive.purple.600}"
+      }
+    },
+    "follow": {
+      "on": {
+        "$value": "{color.primitive.red.400}",
+        "$description": "The heart of a followed project, its only use (SPEC 17b)."
       }
     },
     "focus": {

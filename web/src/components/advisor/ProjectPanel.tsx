@@ -3,11 +3,13 @@
 // or, without one, the small cards of the projects the conversation named.
 import type { ReactNode } from "react";
 
+import FollowButton from "@/components/follow/FollowButton";
 import Icon from "@/components/Icon";
 import PriceChangeBadge from "@/components/PriceChangeBadge";
 import ProjectCard from "@/components/ProjectCard";
 import ProjectImage from "@/components/ProjectImage";
 import { buttonVariants } from "@/components/ui/button";
+import { ALERTS_ENABLED } from "@/lib/account/config";
 import { cardProject } from "@/lib/advisor/view";
 import { formatArea, formatCount, formatDate, formatMillions } from "@/lib/format";
 import { MUNICIPALITY_NAMES, unpricedLabel } from "@/lib/projects";
@@ -74,11 +76,14 @@ function ProjectInContext({
         )}
       </div>
       <ProjectImage className="aspect-[323/200] w-full rounded-md" src={project.coverImageUrl} width={323} height={200} />
-      <div className="flex flex-col gap-1">
-        <h2 id="proyecto-contexto" className="text-h3 text-text-heading-alt">
-          {project.name}
-        </h2>
-        <p className="text-body-sm text-text-muted">{place}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 id="proyecto-contexto" className="text-h3 text-text-heading-alt">
+            {project.name}
+          </h2>
+          <p className="text-body-sm text-text-muted">{place}</p>
+        </div>
+        {ALERTS_ENABLED && <FollowButton slug={project.slug} name={project.name} />}
       </div>
       {from && (
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-body-sm text-text-secondary">

@@ -60,7 +60,8 @@ account, and the last 0.08 USD of the day's budget only for accounts.
 page); the advisor's invitation, when it shows. The Monday report has them.
 
 **Two switches:** `ACCOUNTS_ENABLED` in the API decides the quota and `PUBLIC_ACCOUNTS_ENABLED`, when
-the site is built, whether there is anything to see. Off, the site is as before.
+the site is built, whether there is anything to see. Off, the site is as before. Following and the
+alerts have their own switch, `PUBLIC_ALERTS_ENABLED` (`docs/alerts.md`).
 
 ## What was checked before writing code
 

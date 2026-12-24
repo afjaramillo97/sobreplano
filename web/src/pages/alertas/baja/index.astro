@@ -1,0 +1,70 @@
+---
+// "No quiero más avisos" (SPEC 17b): where the foot of every alert leads, without signing in.
+// Opening it changes nothing, because mail filters open the links by themselves: the button does.
+// The token comes after #, so no server logs it, and it works whatever the build's switches say:
+// an email already sent must always be able to stop the next one.
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="Dejar de recibir avisos" description="Deja de recibir los avisos por correo de Sobreplano." noindex>
+  <div class="page flex max-w-2xl flex-col items-start gap-6 py-16" data-unsubscribe data-api={import.meta.env.PUBLIC_API_URL}>
+    <h1 class="text-h2 text-text-primary outline-hidden" tabindex="-1">¿Dejar de recibir avisos?</h1>
+    <p class="text-body text-text-secondary" data-text>
+      No te enviaremos más correos de cambios, búsquedas ni noticias. Lo que sigues se conserva en tu cuenta, y puedes
+      volver a encenderlos cuando quieras.
+    </p>
+    <noscript>
+      <p class="text-body font-bold text-text-primary">
+        Esta página necesita JavaScript. También puedes escribir a datos@viviendasobreplano.com.
+      </p>
+    </noscript>
+    <button type="button" class={buttonVariants({ className: "cursor-pointer no-js:hidden" })}>
+      Dejar de recibir avisos
+    </button>
+    <p role="alert" class="text-body-sm font-bold text-destructive empty:hidden"></p>
+    <a
+      href="/cuenta/#avisos"
+      class="text-body-sm font-bold text-action-soft-text underline underline-offset-4 hover:text-action"
+    >
+      Elegir qué me llega
+    </a>
+  </div>
+</BaseLayout>
+
+<script>
+  const page = document.querySelector<HTMLElement>("[data-unsubscribe]");
+  const button = page?.querySelector("button");
+  const alert = page?.querySelector("[role=alert]");
+  const title = page?.querySelector("h1");
+  const text = page?.querySelector("[data-text]");
+  const BROKEN =
+    "Este enlace no es válido o está incompleto. Ábrelo otra vez desde el correo, o apaga los avisos en Mi cuenta.";
+
+  function say(message: string) {
+    if (alert) alert.textContent = message;
+  }
+
+  button?.addEventListener("click", async () => {
+    const token = window.location.hash.slice(1);
+    if (!token) return say(BROKEN);
+    button.disabled = true;
+    say("");
+    try {
+      const url = `${page?.dataset.api}/alerts/unsubscribe?token=${encodeURIComponent(token)}`;
+      const response = await fetch(url, { method: "POST" });
+      if (response.status === 422) return say(BROKEN);
+      if (!response.ok) throw new Error(String(response.status));
+      if (title && text) {
+        title.textContent = "Listo, no recibirás más avisos";
+        text.textContent = "Lo que sigues se conserva. Puedes volver a encender los avisos en Mi cuenta.";
+        button.remove();
+        title.focus();
+      }
+    } catch {
+      say("No pudimos apagar tus avisos. Revisa tu conexión y vuelve a intentar.");
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>

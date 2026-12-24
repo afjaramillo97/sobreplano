@@ -3,11 +3,14 @@
 // downloading and deleting ask for a sign-in of the last 15 minutes, which the same window does.
 import { type ReactNode, type SubmitEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { AlertsTab } from "@/components/follow/AlertsTab";
+import { FollowingTab } from "@/components/follow/FollowingTab";
+import { SearchesTab } from "@/components/follow/SearchesTab";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type AccountClient, type AccountFailure, accountClient, type Deleted, type Me, type Result } from "@/lib/account/api";
-import { accountsConfig } from "@/lib/account/config";
+import { accountsConfig, ALERTS_ENABLED } from "@/lib/account/config";
 import { CONNECTION_TEXT, signInMethodsText } from "@/lib/account/labels";
 import { openSignIn } from "@/lib/account/open";
 import { forgetAccount, onAccountChange, savedAccount, savedToken } from "@/lib/account/session";
@@ -16,11 +19,21 @@ import { bogotaDay } from "@/lib/legal";
 import { cn } from "@/lib/utils";
 import { TextInput } from "./TextInput";
 
-const TABS = [
+type Tab = "#mi-cuenta" | "#siguiendo" | "#busquedas" | "#avisos" | "#permisos";
+const TABS: readonly { hash: Tab; label: string }[] = [
   { hash: "#mi-cuenta", label: "Mi cuenta" },
+  // The emails link to #avisos (application/alert_email.py).
+  ...(ALERTS_ENABLED
+    ? ([
+        { hash: "#siguiendo", label: "Siguiendo" },
+        { hash: "#busquedas", label: "Búsquedas" },
+        { hash: "#avisos", label: "Avisos" },
+      ] as const)
+    : []),
   { hash: "#permisos", label: "Permisos y datos" },
-] as const;
-type Tab = (typeof TABS)[number]["hash"];
+];
+/** The tabs with cards or rows of their own take the whole column, without the white card. */
+const WIDE: ReadonlySet<Tab> = new Set(["#siguiendo", "#busquedas"]);
 
 type State =
   | { kind: "loading" }
@@ -70,11 +83,23 @@ export default function AccountPage() {
   }, [load]);
 
   useEffect(() => {
-    const read = () => setTab(window.location.hash === "#permisos" ? "#permisos" : "#mi-cuenta");
+    const read = () => setTab(TABS.find(({ hash }) => hash === window.location.hash)?.hash ?? "#mi-cuenta");
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
+
+  // On a phone the tabs are a strip that scrolls: the one shown must be in sight.
+  const tabs = useRef<HTMLElement>(null);
+  const shown = state.kind === "loading" || state.kind === "ready";
+  useEffect(() => {
+    const strip = tabs.current;
+    const active = strip?.querySelector<HTMLElement>("[aria-current=page]");
+    if (!shown || !strip || !active) return;
+    const { left, width } = active.getBoundingClientRect();
+    const box = strip.getBoundingClientRect();
+    strip.scrollLeft += left - box.left - (box.width - width) / 2;
+  }, [tab, shown]);
 
   if (state.kind === "deleted") return <DeletedNotice record={state.record} />;
   if (state.kind === "signed-out") {
@@ -96,20 +121,26 @@ export default function AccountPage() {
     );
   }
   return (
-    <div className="page flex flex-col gap-6 pt-6 pb-14 md:flex-row md:items-start md:gap-20 md:pt-10">
-      <nav aria-label="Mi cuenta" className="flex border-border-input max-md:border-b md:w-55 md:shrink-0 md:flex-col">
+    <div className="page flex flex-col gap-6 pt-6 pb-14 md:flex-row md:items-start md:gap-10 md:pt-10 lg:gap-20">
+      <nav ref={tabs} aria-label="Mi cuenta" className="flex border-border-input max-md:overflow-x-auto max-md:border-b md:w-55 md:shrink-0 md:flex-col">
         {TABS.map(({ hash, label }) => (
           <a
             key={hash}
             href={hash}
             aria-current={tab === hash ? "page" : undefined}
-            className="flex h-14 items-center border-transparent text-body text-text-secondary outline-hidden hover:text-text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring aria-[current=page]:font-bold aria-[current=page]:text-text-primary max-md:-mb-px max-md:border-b-3 max-md:px-4 max-md:aria-[current=page]:border-b-action md:border-b-(length:--border-width-default) md:border-l-3 md:border-b-border-input md:pl-5 md:aria-[current=page]:border-l-action"
+            className="flex h-14 shrink-0 items-center whitespace-nowrap border-transparent text-body text-text-secondary outline-hidden hover:text-text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring aria-[current=page]:font-bold aria-[current=page]:text-text-primary max-md:border-b-3 max-md:px-4 max-md:aria-[current=page]:border-b-action md:border-b-(length:--border-width-default) md:border-l-3 md:border-b-border-input md:pl-5 md:aria-[current=page]:border-l-action"
           >
             {label}
           </a>
         ))}
       </nav>
-      <div className="w-full max-w-157 min-w-0 rounded-md border-(length:--border-width-default) border-border-input bg-bg-surface">
+      <div
+        className={cn(
+          "w-full min-w-0",
+          !WIDE.has(tab) &&
+            "max-w-157 rounded-md border-(length:--border-width-default) border-border-input bg-bg-surface",
+        )}
+      >
         {state.kind === "loading" ? (
           <div role="status" className="flex flex-col gap-5 p-6">
             <span className="sr-only">Cargando tu cuenta…</span>
@@ -124,6 +155,12 @@ export default function AccountPage() {
             onMe={(me) => setState({ kind: "ready", me })}
             onDeleted={(record) => setState({ kind: "deleted", record })}
           />
+        ) : api && tab === "#siguiendo" ? (
+          <FollowingTab key={state.me.id} api={api} />
+        ) : api && tab === "#busquedas" ? (
+          <SearchesTab key={state.me.id} api={api} />
+        ) : api && tab === "#avisos" ? (
+          <AlertsTab key={state.me.id} api={api} email={state.me.email} />
         ) : (
           api && <Permissions api={api} me={state.me} onDeleted={(record) => setState({ kind: "deleted", record })} />
         )}

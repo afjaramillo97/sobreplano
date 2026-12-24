@@ -4,7 +4,10 @@
 // official link and the day it was checked; the fichas with their sources; the minimum wages
 // with their decrees; and the day the watch last read the sources. Built from GET /regulations
 // and GET /minimum-wages, and from the watch's state.json: never the texts themselves.
+import TopicAlert from "@/components/follow/TopicAlert";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { ALERTS_ENABLED } from "@/lib/account/config";
+import { isWageSeason } from "@/lib/account/topics";
 import { formatCop, formatDate } from "@/lib/format";
 import {
   articles,
@@ -57,6 +60,14 @@ function issued(document: RegulationDocument): string | null {
       Revisamos las fuentes oficiales cada lunes; del 15 de diciembre al 20 de enero, a diario, para
       el decreto del salario mínimo; y el primer lunes de cada mes, las modificaciones de las leyes.
     </p>
+    {
+      ALERTS_ENABLED && (
+        <div class="mt-8 flex flex-col gap-3">
+          <TopicAlert client:visible topic="subsidy" />
+          {isWageSeason() && <TopicAlert client:visible topic="wage" />}
+        </div>
+      )
+    }
 
     <section aria-labelledby="normas-vigentes" class="mt-12">
       <h2 id="normas-vigentes" class="text-h3 text-text-primary">Normas</h2>

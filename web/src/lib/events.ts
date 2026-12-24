@@ -20,7 +20,14 @@ const KINDS: readonly string[] = [
 ] satisfies EventKind[];
 
 /** Why an invitation to open an account was shown (SPEC 17a). */
-export type PromptReason = "header" | "advisor_quota" | "advisor_budget";
+export type PromptReason =
+  | "header"
+  | "advisor_quota"
+  | "advisor_budget"
+  /** Following a project, saving a search, asking for news (SPEC 17b). */
+  | "follow"
+  | "saved_search"
+  | "topic";
 
 /** The events already sent in this session, as "slug:kind" or "auth_prompt:reason". */
 export const SENT_KEY = "sobreplano.eventos.v1";

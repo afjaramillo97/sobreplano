@@ -30,6 +30,7 @@ The price history is never written into the HTML. Only the browser asks for it, 
 | `PUBLIC_SITE_URL` | Canonical URLs, `og:image`, sitemap, `robots.txt`. Defaults to `http://localhost:4321` | `http://localhost:4321` |
 | `PUBLIC_TURNSTILE_SITE_KEY` | The advisor (SPEC 12). Without it messages go without a Turnstile token, as against a local API | `1x00000000000000000000BB` (Cloudflare's invisible test key) |
 | `PUBLIC_ACCOUNTS_ENABLED` | Accounts (SPEC 17a). `true` shows "Ingresar" and the invitations; then the next two are required | `true` |
+| `PUBLIC_ALERTS_ENABLED` | Hearts, saved searches and alerts (SPEC 17b). `true` needs the accounts on, or the build fails | `true` |
 | `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The sign-in and the CSP | `http://127.0.0.1:55321`, any text (the tests answer for Supabase) |
 | `PUBLIC_GOOGLE_CLIENT_ID` | Google's button; without it only the code shows | `e2e.apps.googleusercontent.com` |
 | `PUBLIC_AUTH_TURNSTILE_SITE_KEY` | The sign-in's own Turnstile widget | `1x00000000000000000000BB` |
@@ -250,7 +251,7 @@ Filters and order replace the history entry, so "Atrás" leaves the search in on
 
 From 1024 px, with "Buscar al mover el mapa" on, the list shows the projects inside the map, and those without coordinates go last under "Sin ubicación publicada". If the style or the tiles fail, or there is no WebGL, the panel says "No pudimos cargar el mapa. La lista sigue funcionando." and the list stops filtering by zone.
 
-JavaScript budget, gzip: the first load of `/proyectos/` is about 103 KB (120 at most; the popovers and the "Más filtros" panel load on first use), the map chunk about 297 KB (320 at most) plus MapLibre's worker, about 157 KB, which runs off the main thread.
+JavaScript budget, gzip: the first load of `/proyectos/` is about 117 KB with the alerts on (120 at most, so there is hardly any room left: the next addition has to load later; the popovers and the "Más filtros" panel load on first use), the map chunk about 297 KB (320 at most) plus MapLibre's worker, about 157 KB, which runs off the main thread.
 
 **Plan B for the tiles.** OpenFreeMap is run by one person, with no service agreement. If it goes away, cut a PMTiles file of the Aburrá Valley from the OpenMapTiles planet, put it in Cloudflare R2 (free egress), serve the same Positron style from the site pointing at it, and change only `STYLE_URL` and the CSP's map origin.
 
@@ -321,6 +322,28 @@ How it works end to end is in [accounts.md](accounts.md); here, the site's side.
 - **Google's real button** cannot be seen without a real client: with an unknown one its iframe is a
   `403` and the box stays empty.
 
+## Follow and alerts (SPEC 17b)
+
+How it works end to end is in [alerts.md](alerts.md); here, the site's side. All of it is behind
+`PUBLIC_ALERTS_ENABLED`; with it off the pages have no heart, tab nor "Avísame".
+
+- **Loaded late.** A heart brings only `lib/account/follows.ts`, the page's one list of followed
+  projects, shared by every island. The API's client loads with a session, and what a click does
+  (`lib/account/following.ts`, with its windows) on the click.
+- **One click.** Without a session the sign-in opens first and then the project is followed, the
+  search saved or the topic turned on, without a second click. Closing the sign-in does nothing.
+- **The question about the emails** comes once, after the first follow or saved search, and only if
+  the account never answered. "Solo guardarlo" is a no, and is recorded. Closing the window is no
+  answer: another page asks again.
+- **`/cuenta/#siguiendo`, `#busquedas`, `#avisos`** are tabs of the account's island. The cards come
+  from `/cuenta/proyectos.json`, written by the build.
+- **`/alertas/baja/`** reads the token after `#` and only its button unsubscribes: mail scanners open links.
+- **"Avísame"** is in `/calculadora/` (December and January, the wage), `/normas/` and under the
+  advisor's answers about subsidies. The season is decided by the build, which runs every morning.
+- **Tests.** `tests/unit/following.test.ts` and `tests/e2e/following.spec.ts`, with
+  `account-fakes.ts` answering for Supabase and the API. That file **also runs in WebKit**, Safari's
+  engine: `node_modules/.bin/playwright install webkit` once.
+
 ## The norms the advisor uses (SPEC 15c)
 
 `/normas/` is a static page built from `GET /regulations` and `GET /minimum-wages`
@@ -371,7 +394,7 @@ To refresh the fallback, in a pull request: `pnpm --dir web rate:update`, then r
 
 ### JavaScript budget
 
-`/calculadora/` and `/comparar/`: at most 90 KB gzip of initial JavaScript (89.5 kB and 85.8 kB when written; React alone is about 68). Their islands join classes with `cx`, not `cn` (tailwind-merge), import `button-variants.ts` rather than `button.tsx`, and use `finance/NativeSelect.tsx` instead of `ui/select.tsx`, whose icon brings every icon. CI does not check this budget.
+`/calculadora/` and `/comparar/`: at most 90 KB gzip of initial JavaScript (89.5 kB and 85.8 kB when written; React alone is about 68). **Both are over it**: 97.1 and 93.7 kB on 2026-12-24, and 95.6 and 93.3 before SPEC 17b (`docs/backlog.md`). Their islands join classes with `cx`, not `cn` (tailwind-merge), import `button-variants.ts` rather than `button.tsx`, and use `finance/NativeSelect.tsx` instead of `ui/select.tsx`, whose icon brings every icon. CI does not check this budget.
 
 ## Running it locally
 
@@ -421,7 +444,7 @@ To update them after an intended change, run the build and the comparison in the
 docker run --rm -v "$PWD:/work" -v sobreplano-web-node-modules:/work/web/node_modules -w /work/web \
   -e CI=1 -e SOBREPLANO_API_URL=http://host.docker.internal:8000 -e PUBLIC_API_URL=http://host.docker.internal:8000 \
   -e PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000BB -e PUBLIC_MEDIA_TEST_ORIGIN=http://127.0.0.1:4410 \
-  -e PUBLIC_ACCOUNTS_ENABLED=true -e PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 \
+  -e PUBLIC_ACCOUNTS_ENABLED=true -e PUBLIC_ALERTS_ENABLED=true -e PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 \
   -e PUBLIC_SUPABASE_PUBLISHABLE_KEY=e2e -e PUBLIC_GOOGLE_CLIENT_ID=e2e.apps.googleusercontent.com \
   -e PUBLIC_AUTH_TURNSTILE_SITE_KEY=1x00000000000000000000BB \
   mcr.microsoft.com/playwright:v1.65.1-noble \

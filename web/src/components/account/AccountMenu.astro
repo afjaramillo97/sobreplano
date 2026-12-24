@@ -5,6 +5,7 @@
 // says which one shows. Nothing of Supabase, Google or Turnstile loads until the window opens.
 import Icon from "@/components/Icon";
 import { buttonVariants } from "@/components/ui/button";
+import { ALERTS_ENABLED } from "@/lib/account/config";
 import { cn } from "@/lib/utils";
 
 const itemClass =
@@ -42,6 +43,20 @@ const itemClass =
       <Icon name="user-outline" size={20} />
       Mi cuenta
     </a>
+    {
+      ALERTS_ENABLED && (
+        <>
+          <a href="/cuenta/#siguiendo" class={itemClass}>
+            <Icon name="love-outline" size={20} />
+            Siguiendo
+          </a>
+          <a href="/cuenta/#busquedas" class={itemClass}>
+            <Icon name="search-outline" size={20} />
+            Búsquedas
+          </a>
+        </>
+      )
+    }
     <button type="button" data-sign-out class={itemClass}>
       <Icon name="logout-outline" size={20} />
       Cerrar sesión
@@ -83,6 +98,10 @@ const itemClass =
       forgetAccount(); // without the library or the network, this browser still signs out
     }
   });
+  // On /cuenta/ these links only change the tab, and the page stays.
+  for (const link of menu?.querySelectorAll("a") ?? []) {
+    link.addEventListener("click", () => menu?.removeAttribute("open"));
+  }
   // <details> closes by itself neither on Escape nor on a click elsewhere.
   document.addEventListener("click", (event) => {
     if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;

@@ -68,6 +68,11 @@ type Props = Omit<React.ComponentProps<"a">, "href" | "children"> & {
   /** A control over the image's top right corner, such as the search's "Comparar". It is a
       sibling of the link, never inside it: controls do not nest. */
   action?: React.ReactNode;
+  /** The heart, at the right of the price (SPEC 17b): a sibling of the link too. Astro pages give
+      it as a slot of the same name. */
+  follow?: React.ReactNode;
+  /** A band at the foot of the card, inside the link: the last change of a followed project. */
+  footer?: React.ReactNode;
   /** The listing's photos, cover first (lib/media.ts, cardImages). With more than one, arrows
       and dots; the photos after the cover are fetched on the first hover, focus or swipe. */
   images?: readonly string[] | undefined;
@@ -88,6 +93,8 @@ export default function ProjectCard({
   headingLevel = 2,
   size = "md",
   action,
+  follow,
+  footer,
   images,
   className,
   ...linkProps
@@ -184,10 +191,11 @@ export default function ProjectCard({
         )}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-6">
+        {/* "Desde" over the price: with the heart beside it, a long price keeps its one line. */}
         {from?.priceCop != null ? (
-          <div className="flex flex-col">
-            <p className="flex items-baseline gap-1">
-              <span className="text-body text-text-muted">desde</span>
+          <div className={cn("flex flex-col", follow && "pr-14")}>
+            <p className="flex flex-col">
+              <span className="text-body-sm text-text-muted">Desde</span>
               <span className="text-price-lg text-text-price">{formatMillions(from.priceCop)}</span>
             </p>
             <p className="text-body-sm text-text-muted">
@@ -195,9 +203,9 @@ export default function ProjectCard({
             </p>
           </div>
         ) : project.projectFrom ? (
-          <div className="flex flex-col">
-            <p className="flex items-baseline gap-1">
-              <span className="text-body text-text-muted">desde</span>
+          <div className={cn("flex flex-col", follow && "pr-14")}>
+            <p className="flex flex-col">
+              <span className="text-body-sm text-text-muted">Desde</span>
               <span className="text-price-lg text-text-price">
                 {formatMillions(project.projectFrom.priceCop)}
               </span>
@@ -208,7 +216,7 @@ export default function ProjectCard({
             </p>
           </div>
         ) : (
-          <div className="flex flex-col">
+          <div className={cn("flex flex-col", follow && "min-h-(--size-control-md) justify-center pr-14")}>
             <p className="text-label text-text-secondary">{unpricedLabel(project.status)}</p>
             {project.lastPrice && (
               <p className="text-body-sm text-text-muted">{lastPriceLine(project.lastPrice)}</p>
@@ -251,9 +259,14 @@ export default function ProjectCard({
           </div>
         )}
       </div>
+      {footer && (
+        <div className="rounded-b-md border-t-(length:--border-width-default) border-border bg-bg-subtle px-6 py-4">
+          {footer}
+        </div>
+      )}
     </a>
   );
-  if (!action && !photos) return card;
+  if (!action && !photos && !follow) return card;
   return (
     <div className="group/card relative h-full" onPointerEnter={photos ? arm : undefined}>
       {card}
@@ -276,6 +289,12 @@ export default function ProjectCard({
         </div>
       )}
       {action && <div className="absolute top-3 right-3">{action}</div>}
+      {follow && (
+        // Hung from the bottom of the image, whose height follows the card's width.
+        <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[352/200]">
+          <div className="pointer-events-auto absolute top-full right-6 mt-6">{follow}</div>
+        </div>
+      )}
     </div>
   );
 }

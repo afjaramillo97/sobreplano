@@ -4,13 +4,16 @@
 // no longer publishes, or has sold, shows its last price seen instead, never as a "desde" (SPEC
 // 13 and 16). A price of the whole project says so: it belongs to no unit type. Under the developer's
 // link, the soft "Pregúntale al asesor" opens the advisor with this project (SPEC 11c), and
-// "Agregar al comparador" (SPEC 11d), a small island.
+// "Agregar al comparador" (SPEC 11d), a small island, as the heart at the right of the price
+// (SPEC 17b).
 import { buttonVariants } from "@/components/ui/button";
+import { ALERTS_ENABLED } from "@/lib/account/config";
 import { formatDate, formatMillions } from "@/lib/format";
 import { referralUrl, whatsappUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { isOffered, type ProjectView, unpricedLabel } from "@/lib/projects";
 import Icon from "./Icon";
+import FollowButton from "./follow/FollowButton";
 import CompareButton from "./compare/CompareButton";
 import PriceChangeBadge from "./PriceChangeBadge";
 
@@ -20,6 +23,8 @@ interface Props {
 }
 
 const { project, class: className } = Astro.props;
+// Room for the heart at the right of the price (SPEC 17b).
+const head = cn("flex flex-col gap-1", ALERTS_ENABLED && "min-h-(--size-control-md) pr-14");
 const { from, lastSeen, projectFrom } = project;
 const sold = project.status === "sold-out";
 const withdrawn = project.status === "withdrawn";
@@ -30,16 +35,16 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
 <section
   aria-labelledby="precio-titulo"
   class:list={[
-    "flex flex-col gap-6 rounded-md border-(length:--border-width-default) border-border-input bg-bg-surface p-6",
+    "relative flex flex-col gap-6 rounded-md border-(length:--border-width-default) border-border-input bg-bg-surface p-6",
     className,
   ]}
 >
   {
     from?.priceCop != null && observed ? (
       <>
-        <div class="flex flex-col gap-1">
-          <h2 id="precio-titulo" class="flex flex-wrap items-baseline gap-x-2">
-            <span class="text-body font-medium text-text-muted">Desde</span>
+        <div class={head}>
+          <h2 id="precio-titulo" class="flex flex-col">
+            <span class="text-body-sm font-medium text-text-muted">Desde</span>
             <span class="text-price-lg text-text-price">{formatMillions(from.priceCop)}</span>
           </h2>
           <p class="text-body-sm text-text-secondary">
@@ -63,9 +68,9 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
       </>
     ) : projectFrom ? (
       <>
-        <div class="flex flex-col gap-1">
-          <h2 id="precio-titulo" class="flex flex-wrap items-baseline gap-x-2">
-            <span class="text-body font-medium text-text-muted">Desde</span>
+        <div class={head}>
+          <h2 id="precio-titulo" class="flex flex-col">
+            <span class="text-body-sm font-medium text-text-muted">Desde</span>
             <span class="text-price-lg text-text-price">{formatMillions(projectFrom.priceCop)}</span>
           </h2>
           <p class="text-body-sm text-text-secondary">
@@ -80,9 +85,9 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
       </>
     ) : lastSeen?.lastPriceCop != null && lastSeenOn ? (
       <>
-        <div class="flex flex-col gap-1">
-          <h2 id="precio-titulo" class="flex flex-wrap items-baseline gap-x-2">
-            <span class="text-body font-medium text-text-muted">Último precio visto</span>
+        <div class={head}>
+          <h2 id="precio-titulo" class="flex flex-col">
+            <span class="text-body-sm font-medium text-text-muted">Último precio visto</span>
             <span class="text-price-lg text-text-price">{formatMillions(lastSeen.lastPriceCop)}</span>
           </h2>
           <p class="text-body-sm text-text-secondary">
@@ -97,7 +102,7 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
         </p>
       </>
     ) : (
-      <div class="flex flex-col gap-1">
+      <div class={head}>
         <h2 id="precio-titulo" class="text-h3 text-text-primary">{unpricedLabel(project.status)}</h2>
         <p class="text-body-sm text-text-secondary">
           {sold
@@ -108,6 +113,13 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
                 ? `${project.developer.name} lo anuncia como lanzamiento y no publica su precio. El último que le vimos es del ${formatDate(project.lastObservedOn)}; su histórico sigue abajo.`
                 : `${project.developer.name} no publica precios de este proyecto por ahora. Puedes consultarlos en su sitio.`}
         </p>
+      </div>
+    )
+  }
+  {
+    ALERTS_ENABLED && (
+      <div class="absolute top-6 right-6">
+        <FollowButton client:idle slug={project.slug} name={project.name} />
       </div>
     )
   }

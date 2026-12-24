@@ -27,6 +27,7 @@ jobs:
       PUBLIC_SITE_URL: http://localhost:4321
       # Accounts on (SPEC 17a), with values of nobody: the tests answer for Supabase and Google.
       PUBLIC_ACCOUNTS_ENABLED: "true"
+      PUBLIC_ALERTS_ENABLED: "true"
       PUBLIC_SUPABASE_URL: http://127.0.0.1:55321
       PUBLIC_SUPABASE_PUBLISHABLE_KEY: e2e
       PUBLIC_GOOGLE_CLIENT_ID: e2e.apps.googleusercontent.com

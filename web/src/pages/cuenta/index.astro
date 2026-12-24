@@ -3,7 +3,13 @@
 // engines and of the sitemap; with accounts off the page says so and loads nothing.
 import AccountPage from "@/components/account/AccountPage";
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { ACCOUNTS_ENABLED } from "@/lib/account/config";
+import { ACCOUNTS_ENABLED, ALERTS_ENABLED } from "@/lib/account/config";
+import { loadCatalog } from "@/lib/catalog";
+import { imgSrcDirective, mediaHostsFrom } from "@/lib/media";
+
+// "Siguiendo" shows the covers of any project, retired ones too (SPEC 17b).
+const imgSrc = ALERTS_ENABLED && imgSrcDirective(mediaHostsFrom(await loadCatalog()));
+if (imgSrc) Astro.csp?.insertDirective(imgSrc);
 ---
 
 <BaseLayout title="Mi cuenta" description="Tu cuenta en Sobreplano: tu nombre, tus permisos y tus datos." noindex>

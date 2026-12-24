@@ -10,7 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from sobreplano.domain.catalog_health import CatalogEntry, ProjectSnapshot
+from sobreplano.domain.catalog_health import (
+    LAUNCH_RUNS_WITHOUT_PRICE,
+    CatalogEntry,
+    ProjectSnapshot,
+)
 from sobreplano.domain.listings import ProjectFilters, ProjectSort
 from sobreplano.domain.scraping import ScrapeRunStatus
 from sobreplano.infrastructure.db.models import (
@@ -24,7 +28,7 @@ from sobreplano.infrastructure.db.project_listing_query import SqlProjectListing
 # Far above the catalog (55 projects): the report reads it whole, in one page.
 _ALL = 10_000
 # Enough recent runs to count the ones without a price, whatever the day of the report.
-_RECENT_RUNS = 14
+_RECENT_RUNS = LAUNCH_RUNS_WITHOUT_PRICE
 _SNAPSHOT = TypeAdapter(dict[str, ProjectSnapshot])
 
 

@@ -109,6 +109,27 @@ def test_a_listed_project_whose_prices_stopped_is_reported_velvet(
     assert "Velvet: último precio el 2026-10-17" in email.text
 
 
+def test_a_launch_waiting_for_its_price_is_not_reported_but_one_that_lost_it_is(
+    session: Session, developer: Developer
+) -> None:
+    catalog = SqlCatalogRepository(session)
+    prices = SqlPriceObservationRepository(session)
+    for day in range(8, 17):  # 14 runs with the fixture's five
+        add_run(session, developer, day)
+    never = add_project(catalog, developer, "Nunca")
+    long_ago = add_project(catalog, developer, "Reserva")
+    add_price(prices, add_unit_type(catalog, long_ago, "Tipo A"), 7, 2_905_200_000)
+    lost = add_project(catalog, developer, "Perdió el precio")
+    add_price(prices, add_unit_type(catalog, lost, "Tipo A"), 17, 700_000_000)
+    for project in (never, long_ago, lost):
+        listed(session, project, sale_status=SaleStatus.LAUNCH)
+
+    found = report(session)
+    assert of(found.without_price, never) == []
+    assert of(found.without_price, long_ago) == []
+    assert of(found.without_price, lost) == ["último precio el 2026-10-17, 4 corridas sin precio"]
+
+
 def test_sold_and_withdrawn_projects_are_not_expected_to_have_prices(
     session: Session, developer: Developer
 ) -> None:

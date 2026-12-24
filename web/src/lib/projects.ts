@@ -23,8 +23,17 @@ import type {
 import { type ImageView, type ProjectMediaView, safeLinkUrl, safeMediaUrl, sourceHosts, youtubeId } from "./media";
 
 export type UnitTypeStatus = "current" | "sold" | "not-published" | "no-price";
-/** The API's order: sold out, withdrawn from the developer's listing, then its prices. */
-export type ProjectStatus = "sold-out" | "withdrawn" | "current" | "not-published" | "no-price";
+/**
+ * The API's order: sold out, withdrawn from the developer's listing, then its prices.
+ * "price-pending" is ours: a launch without a current price, had it one before or not (SPEC 17b).
+ */
+export type ProjectStatus =
+  | "sold-out"
+  | "withdrawn"
+  | "current"
+  | "price-pending"
+  | "not-published"
+  | "no-price";
 
 const UNIT_STATUS: Record<PublicationStatus, UnitTypeStatus> = {
   current: "current",
@@ -45,6 +54,7 @@ const PROJECT_STATUS: Record<ApiProjectStatus, ProjectStatus> = {
 export function unpricedLabel(status: ProjectStatus | undefined): string {
   if (status === "sold-out") return "Vendido";
   if (status === "withdrawn" || status === "not-published") return "Ya no se publica";
+  if (status === "price-pending") return "Lanzamiento · precio por publicar";
   return "Sin precio publicado";
 }
 
@@ -54,9 +64,17 @@ export function housingOf(housingClass: HousingClass): "vis" | "no-vis" | null {
   return housingClass === "no_vis" ? "no-vis" : "vis";
 }
 
-/** Whether the project is on offer: neither sold, nor withdrawn, nor without a price it had. */
+/** Whether the developer announces it as social housing: VIS, VIP or both. */
+export function isVis(housingClass: HousingClass): boolean {
+  return housingOf(housingClass) === "vis";
+}
+
+/**
+ * Whether the project is on offer: neither sold, nor withdrawn, nor without a price it had,
+ * unless it is a launch, whose price is still to come.
+ */
 export function isOffered(status: ProjectStatus): boolean {
-  return status === "current" || status === "no-price";
+  return status === "current" || status === "no-price" || status === "price-pending";
 }
 
 /**
@@ -247,7 +265,10 @@ function toMediaView(media: readonly MediaOut[], hosts: ReadonlySet<string>): Pr
  */
 export function toProjectView(project: ProjectOut): ProjectView {
   const hosts = sourceHosts(project.source_url);
-  const status = viewStatus(PROJECT_STATUS, project.status, `project ${project.slug}`);
+  const launch = project.sale_status === "launch";
+  const apiStatus = viewStatus(PROJECT_STATUS, project.status, `project ${project.slug}`);
+  const unpriced = apiStatus === "not-published" || apiStatus === "no-price";
+  const status = launch && unpriced ? "price-pending" : apiStatus;
   const unitTypes = project.unit_types
     .map((unit) => offMarket(toUnitTypeView(unit, hosts), status))
     .sort(compareUnitTypes);
@@ -268,7 +289,7 @@ export function toProjectView(project: ProjectOut): ProjectView {
     sourceUrl: project.source_url,
     whatsappNumber: project.whatsapp_number,
     status,
-    launch: project.sale_status === "launch",
+    launch,
     housingClass: project.housing_class,
     lastObservedOn,
     from,

@@ -211,6 +211,17 @@ pulse.
 
 All the logic is pure and tested in `web/tests/unit/search.test.ts`: the URL, matching (every unit filter on the same unit type), the "desde" with filters (the cheapest unit type that passes), the four orders, the map bounds and the price histogram. It never calls `GET /projects`: the API allows 30 lists a minute per IP, which moving the map would use up. Reconsider it past about a thousand projects.
 
+**The same rules in Python (SPEC 17b).** The alerts match saved searches in the server with
+`domain/search.py`. Both sides pass `web/tests/fixtures/search-vectors.json`: a fictitious catalog, the
+searches and what each must find, written by hand in `interface/cli/search_vectors.py`. To change a
+rule: change it in both languages, add its case there and run
+`uv run python -m sobreplano.interface.cli.search_vectors`; CI fails if the file is stale.
+
+**A launch without a current price** is listed as "Lanzamiento · precio por publicar", last in the
+price orders and out of any price filter, had it a price before or not (Reserva de los Bosques). The
+status `price-pending` exists only in the site (`toProjectView`): the API still says `not_published`
+or `no_price`.
+
 ### The URL
 
 Every filter lives in the URL, in this order, with default values left out, so one search always gives one URL. `parseSearch` never throws: an invalid value is ignored and drops out on the next write.
@@ -223,6 +234,8 @@ Every filter lives in the URL, in this order, with default values left out, so o
 | `precio_min`, `precio_max` | `precio_max=400000000` | Pesos, whole numbers |
 | `alcobas`, `banos` | `alcobas=2` | Minimums, 1 to 5 |
 | `area_min`, `area_max` | `area_min=50` | Whole m² |
+| `lanzamiento` | `lanzamiento=1` | Only launches; any other value is ignored |
+| `vis` | `vis=1` | Only what the developer announces as VIS, VIP or both; the unclassified are left out |
 | `orden` | `orden=subida` | `precio` (default), `precio_desc`, `subida`, `nombre` |
 | `mapa` | `mapa=6.1725,-75.6130,12.5` | Latitude and longitude with 4 decimals, zoom with 1 |
 | `mover` | `mover=0` | Only while "Buscar al mover el mapa" is off |
@@ -389,7 +402,7 @@ python3 -m http.server 4410 --bind 127.0.0.1 --directory web/tests/fixtures/medi
 | Command | What |
 | --- | --- |
 | `pnpm --dir web check` | `astro check`: types, 0 errors and 0 warnings |
-| `pnpm --dir web test` | Vitest: formats, view model, history, search, map style, catalog coverage, contrast pairs, design rules, icons, the finance port against Python's vectors, the reference rate, the browser stores and the comparison. No test reaches the network |
+| `pnpm --dir web test` | Vitest: formats, view model, history, search (also against the vectors the alerts share), map style, catalog coverage, contrast pairs, design rules, icons, the finance port against Python's vectors, the reference rate, the browser stores and the comparison. No test reaches the network |
 | `pnpm --dir web rate:update` | Rewrites the versioned reference rate from datos.gov.co (reaches the network) |
 | `pnpm --dir web rules` | Colors, radii, shadows and fonts outside the tokens fail, with file and line |
 | `pnpm --dir web tokens` | Regenerates `src/styles/tokens.css`; CI fails if it changes |

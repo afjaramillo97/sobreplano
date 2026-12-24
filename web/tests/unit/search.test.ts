@@ -54,6 +54,7 @@ function item(name: string, units: SearchUnit[], extra: Partial<SearchItem> = {}
     lastObservedOn: units.length > 0 ? "2026-11-02" : null,
     coverImageUrl: null,
     launch: false,
+    vis: false,
     projectFrom: null,
     units: [...units].sort((a, b) => a.priceCop - b.priceCop),
     ...extra,
@@ -161,6 +162,8 @@ describe("parseSearch and serializeSearch", () => {
     bathroomsMin: 1,
     areaMin: 50,
     areaMax: 90,
+    launch: true,
+    vis: true,
     sort: "subida",
     map: { lat: 6.1725, lon: -75.613, zoom: 12.5 },
     searchOnMove: false,
@@ -171,7 +174,7 @@ describe("parseSearch and serializeSearch", () => {
     expect(serializeSearch(full)).toBe(
       "q=ditaires&municipio=itagui,envigado&constructora=constructora-ejemplo" +
         "&precio_min=200000000&precio_max=400000000&alcobas=2&banos=1&area_min=50&area_max=90" +
-        "&orden=subida&mapa=6.1725,-75.6130,12.5&mover=0&vista=mapa",
+        "&lanzamiento=1&vis=1&orden=subida&mapa=6.1725,-75.6130,12.5&mover=0&vista=mapa",
     );
   });
 
@@ -243,6 +246,24 @@ describe("parseSearch and serializeSearch", () => {
   it("drops invalid values on the next write", () => {
     const url = serializeSearch({ ...search("alcobas=abc&municipio=narnia&banos=2"), sort: "nombre" });
     expect(url).toBe("banos=2&orden=nombre");
+  });
+});
+
+describe("lanzamiento and vis in the URL (SPEC 17b)", () => {
+  it("reads and writes only 1", () => {
+    expect(search("lanzamiento=1&vis=1")).toMatchObject({ launch: true, vis: true });
+    expect(search("lanzamiento=si&vis=0")).toMatchObject({ launch: false, vis: false });
+    expect(serializeSearch(search("vis=1&lanzamiento=1&orden=nombre"))).toBe("lanzamiento=1&vis=1&orden=nombre");
+  });
+
+  it("puts an unpriced launch last by price", () => {
+    const items = [
+      item("Pendiente", [], { launch: true, status: "price-pending" }),
+      item("Cara", [unit("A", 900_000_000)]),
+      item("Barata", [unit("A", 300_000_000)]),
+    ];
+    expect(names(search(""), items)).toEqual(["Barata", "Cara", "Pendiente"]);
+    expect(names(search("orden=precio_desc"), items)).toEqual(["Cara", "Barata", "Pendiente"]);
   });
 });
 
@@ -470,6 +491,8 @@ describe("chips", () => {
     bathroomsMin: 2,
     areaMin: 50,
     areaMax: 80,
+    launch: true,
+    vis: true,
     sort: "nombre",
   };
   const developers = new Map([["ceiba-urbana", "Ceiba Urbana"]]);
@@ -484,8 +507,10 @@ describe("chips", () => {
       "2+ alcobas",
       "2+ baños",
       "Área: 50 m² a 80 m²",
+      "Solo lanzamientos",
+      "Solo VIS",
     ]);
-    expect(activeFilterCount(state)).toBe(8);
+    expect(activeFilterCount(state)).toBe(10);
   });
 
   it("removes only its own filter", () => {

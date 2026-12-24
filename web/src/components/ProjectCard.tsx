@@ -204,7 +204,7 @@ export default function ProjectCard({
         ) : (
           <p className="text-label text-text-secondary">{unpricedLabel(project.status)}</p>
         )}
-        {project.launch && (
+        {project.launch && project.status !== "price-pending" && (
           <p className="self-start rounded-sm bg-action-soft px-2 text-caption font-bold text-action-soft-text">
             Lanzamiento
           </p>

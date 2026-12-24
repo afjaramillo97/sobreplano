@@ -194,6 +194,50 @@ export function MunicipalityFilter({
   );
 }
 
+/** Only launches, only VIS: what the developer announces, never what we deduce. */
+export function OnlyFilter({
+  launch,
+  vis,
+  onChange,
+}: {
+  launch: boolean;
+  vis: boolean;
+  onChange: (change: { launch: boolean } | { vis: boolean }) => void;
+}) {
+  const id = useId();
+  return (
+    <fieldset>
+      <legend className="text-label text-text-primary">Mostrar solo</legend>
+      <div className="mt-3 flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <Checkbox
+            id={`${id}-launch`}
+            checked={launch}
+            onCheckedChange={(checked) => onChange({ launch: checked === true })}
+          />
+          <label htmlFor={`${id}-launch`} className="cursor-pointer text-body text-text-primary">
+            Solo lanzamientos
+          </label>
+        </div>
+        <div className="flex items-center gap-3">
+          <Checkbox
+            id={`${id}-vis`}
+            checked={vis}
+            onCheckedChange={(checked) => onChange({ vis: checked === true })}
+            aria-describedby={`${id}-vis-hint`}
+          />
+          <label htmlFor={`${id}-vis`} className="cursor-pointer text-body text-text-primary">
+            Solo VIS
+          </label>
+        </div>
+        <p id={`${id}-vis-hint`} className="-mt-2 pl-8 text-body-sm text-text-secondary">
+          Solo los que la constructora anuncia como VIS.
+        </p>
+      </div>
+    </fieldset>
+  );
+}
+
 /** The developers of the catalog, in a native select. */
 export function DeveloperFilter({
   options,

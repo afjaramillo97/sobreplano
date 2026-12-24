@@ -21,6 +21,7 @@ const item: SearchItem = {
   location: null,
   status: "current",
   launch: false,
+  vis: false,
   projectFrom: null,
   lastObservedOn: "2026-11-02",
   coverImageUrl: null,

@@ -3,12 +3,13 @@
  * the search state and its URL, and the rules for matching, the "desde" and the order.
  *
  * Everything here is pure, so the island only renders, and tests/unit/search.test.ts pins
- * every rule. No API call: the catalog is small, and the API's list limit (30 a minute per IP)
+ * every rule. The alerts match saved searches with the same rules in Python
+ * (domain/search.py), and both pass tests/fixtures/search-vectors.json (SPEC 17b). No API call: the catalog is small, and the API's list limit (30 a minute per IP)
  * would run out while the map moves.
  */
 import type { Municipality } from "./api/client";
 import { formatChange, formatCop, formatMillionsShort, formatPct } from "./format";
-import { MUNICIPALITY_NAMES, type ProjectPrice, type ProjectStatus, type ProjectView } from "./projects";
+import { isVis, MUNICIPALITY_NAMES, type ProjectPrice, type ProjectStatus, type ProjectView } from "./projects";
 
 export type SearchUnit = {
   name: string;
@@ -30,6 +31,8 @@ export type SearchItem = {
   /** The advisor names retired projects too; the listing never has them (catalog.listed). */
   status: ProjectStatus;
   launch: boolean;
+  /** The developer announces it as VIS, VIP or both. */
+  vis: boolean;
   /** The project's latest observation day: the day of its current prices. */
   lastObservedOn: string | null;
   /** The cover's small copy on the developer's site (SPEC 14); null without images. */
@@ -61,6 +64,10 @@ export type SearchState = {
   /** Square meters. */
   areaMin: number | null;
   areaMax: number | null;
+  /** Only launches. */
+  launch: boolean;
+  /** Only what the developer announces as VIS or VIP. */
+  vis: boolean;
   sort: SortKey;
   map: MapView | null;
   searchOnMove: boolean;
@@ -78,6 +85,8 @@ export const DEFAULT_SEARCH: SearchState = {
   bathroomsMin: null,
   areaMin: null,
   areaMax: null,
+  launch: false,
+  vis: false,
   sort: "precio",
   map: null,
   searchOnMove: true,
@@ -130,6 +139,7 @@ export function toSearchItem(project: ProjectView): SearchItem {
     location: project.location ? { lat: project.location.lat, lon: project.location.lon } : null,
     status: project.status,
     launch: project.launch,
+    vis: isVis(project.housingClass),
     lastObservedOn: project.lastObservedOn,
     coverImageUrl: project.coverImageUrl,
     units,
@@ -216,6 +226,8 @@ export function parseSearch(
     bathroomsMin: parseInteger(params.get("banos"), ROOMS_MIN, ROOMS_MAX),
     areaMin,
     areaMax,
+    launch: params.get("lanzamiento") === "1",
+    vis: params.get("vis") === "1",
     sort,
     map: parseMap(params.get("mapa")),
     searchOnMove: params.get("mover") !== "0",
@@ -241,6 +253,8 @@ export function serializeSearch(state: SearchState): string {
   if (state.bathroomsMin !== null) add("banos", state.bathroomsMin);
   if (state.areaMin !== null) add("area_min", state.areaMin);
   if (state.areaMax !== null) add("area_max", state.areaMax);
+  if (state.launch) add("lanzamiento", 1);
+  if (state.vis) add("vis", 1);
   if (state.sort !== DEFAULT_SEARCH.sort) add("orden", state.sort);
   if (state.map) {
     const { lat, lon, zoom } = state.map;
@@ -299,7 +313,9 @@ function matchesProject(item: SearchItem, state: SearchState): boolean {
   return (
     words.every((word) => item.searchText.includes(word)) &&
     (state.municipalities.length === 0 || state.municipalities.includes(item.municipality)) &&
-    (state.developer === null || item.developer.slug === state.developer)
+    (state.developer === null || item.developer.slug === state.developer) &&
+    (!state.launch || item.launch) &&
+    (!state.vis || item.vis)
   );
 }
 
@@ -548,6 +564,12 @@ export function activeChips(
       without: { ...state, areaMin: null, areaMax: null },
     });
   }
+  if (state.launch) {
+    chips.push({ id: "lanzamiento", label: "Solo lanzamientos", without: { ...state, launch: false } });
+  }
+  if (state.vis) {
+    chips.push({ id: "vis", label: "Solo VIS", without: { ...state, vis: false } });
+  }
   return chips;
 }
 
@@ -564,6 +586,8 @@ export function clearFilters(state: SearchState): SearchState {
     bathroomsMin: null,
     areaMin: null,
     areaMax: null,
+    launch: false,
+    vis: false,
   };
 }
 

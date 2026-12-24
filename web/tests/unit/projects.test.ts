@@ -6,7 +6,13 @@ import type {
   PublicationStatus,
   UnitTypeOut,
 } from "../../src/lib/api/client";
-import { MUNICIPALITY_NAMES, toProjectView, toUnitTypeView, unpricedLabel } from "../../src/lib/projects";
+import {
+  isOffered,
+  MUNICIPALITY_NAMES,
+  toProjectView,
+  toUnitTypeView,
+  unpricedLabel,
+} from "../../src/lib/projects";
 
 let ids = 0;
 
@@ -285,6 +291,27 @@ describe("a project no longer on offer (SPEC 16)", () => {
   it("knows a launch", () => {
     expect(toProjectView(project([], { sale_status: "launch" })).launch).toBe(true);
     expect(toProjectView(project([], { sale_status: "selling" })).launch).toBe(false);
+  });
+});
+
+describe("a launch whose price is still to come (SPEC 17b)", () => {
+  const launch = { sale_status: "launch" as const };
+
+  it("is on offer, had it a price before or not: Reserva de los Bosques", () => {
+    const never = toProjectView(project([], { ...launch, status: "no_price" }));
+    const before = toProjectView(
+      project([retired("Tipo A", [2_905_200_000, BEFORE])], { ...launch, status: "not_published" }),
+    );
+    for (const view of [never, before]) {
+      expect(view).toMatchObject({ status: "price-pending", from: null, lastSeen: null });
+      expect(isOffered(view.status)).toBe(true);
+      expect(unpricedLabel(view.status)).toBe("Lanzamiento · precio por publicar");
+    }
+  });
+
+  it("is any other launch once it has a price, and never a sold one", () => {
+    expect(toProjectView(project([unit("Tipo A", { latest: [300_000_000, "2026-12-24"] })], launch)).status).toBe("current");
+    expect(toProjectView(project([], { ...launch, status: "withdrawn" })).status).toBe("withdrawn");
   });
 });
 

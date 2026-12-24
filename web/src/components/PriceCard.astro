@@ -104,7 +104,9 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
             ? `${project.developer.name} lo marca como vendido. No le vimos ningún precio.`
             : withdrawn
               ? `${project.developer.name} ya no lo muestra en su sitio. No le vimos ningún precio.`
-              : `${project.developer.name} no publica precios de este proyecto por ahora. Puedes consultarlos en su sitio.`}
+              : project.status === "price-pending" && project.lastObservedOn
+                ? `${project.developer.name} lo anuncia como lanzamiento y no publica su precio. El último que le vimos es del ${formatDate(project.lastObservedOn)}; su histórico sigue abajo.`
+                : `${project.developer.name} no publica precios de este proyecto por ahora. Puedes consultarlos en su sitio.`}
         </p>
       </div>
     )

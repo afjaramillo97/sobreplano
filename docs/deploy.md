@@ -578,20 +578,16 @@ their alerts are already off. One is a person; several after the same morning ar
 
 ### Saving in the account (SPEC 17b, part B, by hand, once)
 
-**Not done yet.** Each step needs the owner's OK.
+1. **Done on 2026-12-24:** policy v5 (PR #95) and part B (PR #96) merged and deployed, and then migration
+   `0020` in the cloud. For the minutes in between, "Descargar mis datos" and the profile's permission failed:
+   **with a migration that the new code needs, migrate first and merge at once.**
+2. The footer announces policy v5 by itself from 2027-01-19, three days before it rules.
+3. **On 2027-01-22,** when v5 rules, with the owner's OK: the repository variable
+   `PUBLIC_ACCOUNT_DATA_ENABLED=true` and `deploy-web.yml`. To turn off, delete the variable and deploy: what
+   was saved stays, and `DELETE /me` and "Descargar mis datos" still cover it.
 
-1. **By 2027-01-18:** merge the small pull request with only policy v5, so the build of the 19th has it. The
-   footer announces it from the 19th, three days before it rules, by itself.
-2. **On 2027-01-22,** when v5 rules, outside 5:45–6:45 Bogotá: migration `0020` in the cloud, then the
-   merge of part B at once, and wait for `deploy-api.yml` and `deploy-web.yml`. From the migration on, a yes
-   to `advisor_profile` v1 no longer counts, and only the new site can ask for v2. In between, the advisor
-   answers without the profile.
-3. **The same day:** the repository variable `PUBLIC_ACCOUNT_DATA_ENABLED=true` and `deploy-web.yml`. To turn
-   off, delete the variable and deploy: what was saved stays, and `DELETE /me` and "Descargar mis datos"
-   still cover it.
-
-**Why not merge part B earlier with the switch off:** the site would already show `advisor_profile` v2,
-which says that a yes given with the account counts on every device. That is not true until step 3.
+**Until step 3,** the site shows `advisor_profile` v2, which says that a yes given with the account counts on
+every device. That is not true yet: with the switch off, the permission stays in the browser that gave it.
 
 ### First rollout (2026-12-01)
 

@@ -131,10 +131,10 @@ def test_preflight_from_a_foreign_origin_is_refused(client: TestClient) -> None:
 
 
 def test_preflight_of_other_methods_is_refused(client: TestClient) -> None:
-    assert preflight(client, "/advisor/chat", SITE, "PUT").status_code == 400
+    assert preflight(client, "/advisor/chat", SITE, "TRACE").status_code == 400
 
 
-@pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
+@pytest.mark.parametrize("method", ["GET", "POST", "PUT", "PATCH", "DELETE"])
 def test_preflight_of_the_account_allows_its_token(client: TestClient, method: str) -> None:
     response = preflight(
         client, "/me", SITE, method, **{"Access-Control-Request-Headers": "authorization"}

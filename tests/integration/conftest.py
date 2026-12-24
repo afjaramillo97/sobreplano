@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from people import world as world  # the fixture of the account routes
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 

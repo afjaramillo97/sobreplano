@@ -93,6 +93,13 @@ class SqlFollowRepository:
         )
         return {project_id: since for project_id, since in rows}
 
+    def slugs(self, project_ids: Sequence[UUID]) -> dict[UUID, str]:
+        """The slug of each of these projects."""
+        rows = self._session.execute(
+            select(ProjectRow.id, ProjectRow.slug).where(ProjectRow.id.in_(project_ids))
+        )
+        return {project_id: slug for project_id, slug in rows}
+
 
 class SqlSavedSearchRepository:
     """SavedSearchRepository in the caller's session."""

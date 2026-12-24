@@ -1,33 +1,22 @@
 """Integration: /me on Supabase's own auth schema, with a verifier that knows the test's tokens."""
 
-import json
 import logging
-from collections.abc import Iterator
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
-from factories import add_auth_session, add_auth_user
-from fastapi.testclient import TestClient
+from factories import add_auth_session
+from people import NOTICE, World, opening
 from sqlalchemy import text
-from sqlalchemy.orm import Session
 
 from sobreplano.application.consents import RecordConsent
-from sobreplano.domain.accounts import Identity, SignInMethod
 from sobreplano.domain.consent import ACCOUNT, ConsentChannel, ConsentEvent, SubjectKind
-from sobreplano.domain.errors import IdentityUnavailableError, InvalidTokenError
 from sobreplano.infrastructure.db.consent_repository import SqlConsentRepository
-from sobreplano.infrastructure.settings import load_settings
 from sobreplano.interface.api.auth import get_token_verifier
-from sobreplano.interface.api.dependencies import get_session
-from sobreplano.interface.api.main import create_app
-from sobreplano.interface.api.rate_limit import limit_account, limit_consent
 
 pytestmark = pytest.mark.integration
 
-NOTICE = "a" * 64
 ROUTES = [
     ("GET", "/me"),
     ("POST", "/me"),
@@ -35,101 +24,6 @@ ROUTES = [
     ("DELETE", "/me"),
     ("GET", "/me/export"),
 ]
-
-
-class FakeVerifier:
-    """Knows the identities the test signed in; any other token is bad."""
-
-    def __init__(self) -> None:
-        self.identities: dict[str, Identity] = {}
-        self.down = False
-
-    def verify(self, token: str) -> Identity:
-        if self.down:
-            raise IdentityUnavailableError("keys down")
-        if token not in self.identities:
-            raise InvalidTokenError("unknown")
-        return self.identities[token]
-
-
-@dataclass
-class Person:
-    id: UUID
-    session_id: UUID
-    headers: dict[str, str]
-    email: str
-
-
-class World:
-    def __init__(self, session: Session, api: TestClient, verifier: FakeVerifier) -> None:
-        self.session, self.api, self.verifier = session, api, verifier
-
-    def sign_in(
-        self,
-        email: str | None = None,
-        *,
-        ago: timedelta = timedelta(0),
-        password: str | None = None,
-    ) -> Person:
-        email = email or f"{uuid4().hex}@example.com"
-        user = add_auth_user(self.session, email=email, password=password)
-        session_id = add_auth_session(self.session, user)
-        token = f"token-{user}"
-        self.verifier.identities[token] = Identity(
-            user, session_id, datetime.now(UTC) - ago, SignInMethod.EMAIL
-        )
-        return Person(user, session_id, {"Authorization": f"Bearer {token}"}, email)
-
-    def open(self, person: Person, **changes: Any) -> Any:
-        return self.api.post("/me", json=opening(**changes), headers=person.headers)
-
-    def total(self, kind: str, detail: str) -> int:
-        query = text(
-            "SELECT coalesce(sum(count), 0) FROM site_events_daily WHERE kind = :k AND detail = :d"
-        )
-        return self.session.execute(query, {"k": kind, "d": detail}).scalar_one()
-
-    def events(self, person: Person) -> list[tuple[str, bool]]:
-        query = text(
-            "SELECT subject_kind, granted FROM consent_events WHERE subject_ref = :id"
-            " ORDER BY created_at"
-        )
-        return [(row[0], row[1]) for row in self.session.execute(query, {"id": person.id})]
-
-
-def opening(**changes: Any) -> dict[str, Any]:
-    return {
-        "display_name": "Ana",
-        "reason": "advisor_quota",
-        "purpose_version": 1,
-        "notice_version": 1,
-        "notice_hash": NOTICE,
-        "policy_version": 3,
-        "granted": True,
-        "age_confirmed": True,
-        "locale": "es",
-        **changes,
-    }
-
-
-@pytest.fixture
-def world(session: Session) -> Iterator[World]:
-    session.execute(
-        text(
-            "INSERT INTO consent_purposes (code, version, status, notice_hashes, created_on)"
-            " VALUES ('account', 1, 'active', :hashes, current_date)"
-            " ON CONFLICT (code, version) DO UPDATE SET notice_hashes = excluded.notice_hashes"
-        ),
-        {"hashes": json.dumps({"es": NOTICE, "en": "b" * 64})},
-    )
-    verifier = FakeVerifier()
-    app = create_app(load_settings())
-    app.dependency_overrides[get_session] = lambda: session
-    app.dependency_overrides[get_token_verifier] = lambda: verifier
-    for limit in (limit_account, limit_consent):
-        app.dependency_overrides[limit] = lambda: None
-    with TestClient(app) as api:
-        yield World(session, api, verifier)
 
 
 # Who may enter
@@ -332,6 +226,23 @@ def test_the_download_has_everything_and_no_secret(world: World) -> None:
     assert body["identity"]["sessions"][0]["ip"] == "203.0.113.7"
     assert body["permissions"][0]["notice_hash"] == NOTICE
     assert "password" not in response.text and "token" not in response.text
+
+
+def test_the_download_has_every_table_of_the_account(world: World) -> None:
+    # A new table with a key to accounts must be added to SqlAccountRepository.stored_data.
+    tables = set(
+        world.session.scalars(
+            text(
+                "SELECT conrelid::regclass::text FROM pg_constraint"
+                " WHERE contype = 'f' AND confrelid = 'accounts'::regclass"
+            )
+        )
+    )
+    assert len(tables) >= 4
+    person = world.sign_in()
+    world.open(person)
+    export = world.api.get("/me/export", headers=person.headers).json()
+    assert set(export["saved"]) == tables
 
 
 def test_deleting_leaves_only_the_record_of_the_permission(world: World) -> None:

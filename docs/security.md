@@ -67,6 +67,8 @@ answers 503.
 | Sending codes to many addresses | Turnstile on the code request, one a minute per address, 100 an hour in all, alarm `sobreplano-ses-sends` | `infra/alerts.tf` | Those 100 are everyone's: an attack that passes Turnstile leaves people without codes for the hour |
 | Phishing with our own emails | Every template has only the code or a neutral text, no links nor images, as anyone may call Supabase's other routes | 5 kinds of email read in the lab | |
 | A script stealing the session from `localStorage` | The site's CSP: only our scripts, Google's and Turnstile's | `web/tests/unit/accounts-csp.test.ts`, the `cspErrors` fixture | Google's script runs in the page while the window is used. A cookie would avoid it, at the cost of a server for the session |
+| Unsubscribing someone else, or reading what they follow, with a forged link | The token is an HMAC of the account's id and the purpose (`ALERT_LINK_KEY`, `domain/alert_links.py`), compared in constant time; all it can do is stop emails, and the answer never says whether the account exists | `tests/unit/domain/test_alert_links.py`, `tests/integration/test_api_alerts.py` | It does not expire: whoever is forwarded the email can stop them |
+| A mail filter that opens every link unsubscribes people | Only a `POST` does it; the page of the link shows a button (RFC 8058) | `tests/integration/test_api_alerts.py` | |
 | A cached answer reaching another person | The Worker passes `Authorization` only to `/me*` and the advisor's stream, and stores neither | `web/tests/unit/worker.test.ts` | |
 
 ### 4. Integrity of the prices shown

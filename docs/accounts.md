@@ -32,6 +32,19 @@ browser ── code or Google ──> Supabase Auth        only to sign in, rene
 | `GET /me/export` | Everything Sobreplano keeps of the person, in JSON. Asks for a sign-in of the last 15 minutes (`403`) |
 | `DELETE /me` | Records the withdrawal and deletes the user, in one transaction. Same 15 minutes |
 
+Since SPEC 17b (`docs/alerts.md`), all of them `404` before the last screen:
+
+| Route | What it does |
+| --- | --- |
+| `GET /me/follows` | The followed projects with their last change, never one that was held back |
+| `PUT`, `DELETE /me/follows/{slug}` | Follow and stop. `409` past 50; a sold or withdrawn project can be followed too |
+| `GET`, `POST /me/searches`, `DELETE /me/searches/{id}` | Saved searches, with how many projects each finds today. `409` past 10 |
+| `GET`, `PUT /me/alerts` | What to tell and how often. The `PUT` may carry the answer to the `alerts` notice, and `resume` after a bounce or a complaint |
+| `POST /alerts/unsubscribe?token=` | Stops the emails with the signed link of one, without a session or Turnstile. Limit group `consent` |
+
+`GET /me/export` brings them under `saved`, by table; a test fails if a table with a key to `accounts`
+is missing there.
+
 **In the browser**, two `localStorage` keys: `sobreplano.sesion.v1`, written by `@supabase/auth-js`,
 and `sobreplano.cuenta.v1` with the id and the name, written once the API confirms the account. The
 header looks only at them, so a page asks Supabase, Google and Turnstile for nothing until the window

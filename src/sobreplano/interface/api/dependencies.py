@@ -10,15 +10,25 @@ from sqlalchemy.orm import Session, sessionmaker
 from sobreplano.application.ask_advisor import AskAdvisor
 from sobreplano.domain.ports import (
     AccountRepository,
+    AlertPreferencesRepository,
+    CatalogChangeRepository,
     ConsentRepository,
+    FollowRepository,
     ProjectEventRepository,
     ProjectListingQuery,
     RegulationCatalog,
+    SavedSearchRepository,
     SiteEventRepository,
 )
 from sobreplano.infrastructure.advisor.checkpointer import open_checkpointer
 from sobreplano.infrastructure.db.account_repository import SqlAccountRepository
+from sobreplano.infrastructure.db.catalog_change_repository import SqlCatalogChangeRepository
 from sobreplano.infrastructure.db.consent_repository import SqlConsentRepository
+from sobreplano.infrastructure.db.follow_repository import (
+    SqlAlertPreferencesRepository,
+    SqlFollowRepository,
+    SqlSavedSearchRepository,
+)
 from sobreplano.infrastructure.db.project_event_repository import SqlProjectEventRepository
 from sobreplano.infrastructure.db.project_listing_query import SqlProjectListingQuery
 from sobreplano.infrastructure.db.regulation_search import SqlRegulationCatalog
@@ -30,8 +40,8 @@ from sobreplano.interface.advisor_composition import build_ask_advisor
 def get_session(request: Request) -> Iterator[Session]:
     """Open one session per request from the app's sessionmaker. Never commits.
 
-    The routes that write on it (POST /advisor/chat, /consents, /events and /me)
-    commit themselves; the stream opens its own session (get_advisor_opener).
+    The routes that write on it (POST /advisor/chat, /consents, /events, /me* and
+    /alerts/unsubscribe) commit themselves; the stream opens its own session (get_advisor_opener).
     """
     session_factory: sessionmaker[Session] = request.app.state.session_factory
     with session_factory() as session:
@@ -87,6 +97,40 @@ def get_account_repository(session: SessionDep) -> AccountRepository:
 
 
 AccountRepositoryDep = Annotated[AccountRepository, Depends(get_account_repository)]
+
+
+def get_follow_repository(session: SessionDep) -> FollowRepository:
+    """Followed projects on the request's session."""
+    return SqlFollowRepository(session)
+
+
+FollowRepositoryDep = Annotated[FollowRepository, Depends(get_follow_repository)]
+
+
+def get_saved_search_repository(session: SessionDep) -> SavedSearchRepository:
+    """Saved searches on the request's session."""
+    return SqlSavedSearchRepository(session)
+
+
+SavedSearchRepositoryDep = Annotated[SavedSearchRepository, Depends(get_saved_search_repository)]
+
+
+def get_alert_preferences_repository(session: SessionDep) -> AlertPreferencesRepository:
+    """What each account wants to be told, on the request's session."""
+    return SqlAlertPreferencesRepository(session)
+
+
+AlertPreferencesDep = Annotated[
+    AlertPreferencesRepository, Depends(get_alert_preferences_repository)
+]
+
+
+def get_catalog_change_repository(session: SessionDep) -> CatalogChangeRepository:
+    """What changed in the catalog, on the request's session."""
+    return SqlCatalogChangeRepository(session)
+
+
+CatalogChangesDep = Annotated[CatalogChangeRepository, Depends(get_catalog_change_repository)]
 
 
 def get_ask_advisor(request: Request, session: SessionDep) -> Iterator[AskAdvisor]:

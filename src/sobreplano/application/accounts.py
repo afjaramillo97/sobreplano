@@ -10,7 +10,7 @@ from uuid import UUID
 
 from sobreplano.application.consents import RecordConsent
 from sobreplano.domain.accounts import Account, AuthUser, Identity, PromptReason
-from sobreplano.domain.consent import ACCOUNT, ConsentEvent, SubjectKind
+from sobreplano.domain.consent import ACCOUNT, ALERTS, ConsentEvent, SubjectKind
 from sobreplano.domain.errors import InvalidTokenError
 from sobreplano.domain.events import SiteEventKind
 from sobreplano.domain.ports import AccountRepository, ConsentRepository, SiteEventRepository
@@ -109,6 +109,7 @@ class ExportAccount:
             "account": self.accounts.get(user_id),
             "identity": identity,
             "permissions": self.consents.events_of(SubjectKind.USER, user_id),
+            "saved": self.accounts.stored_data(user_id),
         }
 
 
@@ -126,9 +127,13 @@ class DeleteAccount:
         was never finished). It repeats the version the person had accepted, which may no longer
         be the one in force, so it does not go through RecordConsent.
         """
-        withdrawal = None
-        given = self.consents.latest(SubjectKind.USER, user_id, ACCOUNT)
-        if given is not None and given.granted:
-            withdrawal = self.consents.add(replace(given, id=None, created_at=None, granted=False))
+        self._withdraw(user_id, ALERTS)
+        withdrawal = self._withdraw(user_id, ACCOUNT)
         self.accounts.delete(user_id)
         return withdrawal
+
+    def _withdraw(self, user_id: UUID, purpose: str) -> ConsentEvent | None:
+        given = self.consents.latest(SubjectKind.USER, user_id, purpose)
+        if given is None or not given.granted:
+            return None
+        return self.consents.add(replace(given, id=None, created_at=None, granted=False))

@@ -371,6 +371,7 @@ class AccountRepository(Protocol):
     def rename(self, user_id: UUID, display_name: str) -> Account | None: ...
     def drop_other_access(self, user_id: UUID, keep_session: UUID | None) -> None: ...
     def stored_identity(self, user_id: UUID) -> dict[str, Any]: ...  # for the download
+    def stored_data(self, user_id: UUID) -> dict[str, list[dict[str, Any]]]: ...  # by table
     def delete(self, user_id: UUID) -> None: ...  # the user, with everything that hangs from it
     def delete_unfinished(self, before: datetime) -> int: ...  # users without an account
 
@@ -381,6 +382,7 @@ class FollowRepository(Protocol):
     def follow(self, user_id: UUID, slug: str) -> bool: ...  # False: no such project
     def unfollow(self, user_id: UUID, slug: str) -> None: ...  # nothing if not followed
     def followed(self, user_id: UUID) -> dict[UUID, datetime]: ...  # project id: since when
+    def slugs(self, project_ids: Sequence[UUID]) -> dict[UUID, str]: ...
 
 
 class SavedSearchRepository(Protocol):

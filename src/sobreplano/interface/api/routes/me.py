@@ -125,6 +125,7 @@ class ExportOut(BaseModel):
     identity: dict[str, Any]
     permissions: list[dict[str, Any]]
     advisor_questions: dict[date, int]  # how many a day, never what they said
+    saved: dict[str, list[dict[str, Any]]]  # by table: what they follow and were sent
 
 
 def _me(view: AccountView) -> MeOut:
@@ -234,6 +235,7 @@ def export_me(
             "identity": data["identity"],
             "permissions": [vars(event) for event in data["permissions"]],
             "advisor_questions": limiter.questions_of(identity.user_id),
+            "saved": data["saved"],
         }
     )
 

@@ -78,7 +78,19 @@ describe("isAllowed", () => {
     ["PATCH", "/me", true],
     ["DELETE", "/me", true],
     ["GET", "/me/export", true],
+    ["PUT", "/me/follows/velvet", true],
+    ["DELETE", "/me/follows/velvet", true],
+    ["POST", "/me/searches", true],
+    ["DELETE", "/me/searches/0b6f1a52-6f0e-4f5e-9d2c-3a1b5c7d9e0f", true],
+    ["PUT", "/me/alerts", true],
+    ["POST", "/alerts/unsubscribe", true],
     ["PUT", "/me", false],
+    ["POST", "/me/follows/velvet", false],
+    ["PUT", "/me/follows", false],
+    ["PUT", "/me/follows/velvet/x", false],
+    ["DELETE", "/me/searches", false],
+    ["DELETE", "/me/alerts", false],
+    ["PUT", "/alerts/unsubscribe", false],
     ["DELETE", "/me/export", false],
     ["PATCH", "/projects", false],
     ["DELETE", "/mexico", false],
@@ -155,6 +167,30 @@ describe("the session", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(calls.map((call) => [call.url, call.init?.method])).toEqual([["https://api.example/me", method]]);
     expect(await new Response(calls[0]?.init?.body).text()).toBe(body);
+  });
+
+  it("passes the body of a PUT of the account", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    const headers = { authorization: "Bearer x" };
+    await handleApi(request("/api/me/alerts", { method: "PUT", body: "{}", headers }), ENV, fetchFn);
+    expect(calls.map((call) => [call.url, call.init?.method])).toEqual([["https://api.example/me/alerts", "PUT"]]);
+    expect(await new Response(calls[0]?.init?.body).text()).toBe("{}");
+  });
+
+  it("lets a mail client unsubscribe without Turnstile nor session, and drops its body", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    const response = await handleApi(
+      request("/api/alerts/unsubscribe?token=abc", {
+        method: "POST",
+        body: "List-Unsubscribe=One-Click",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+      }),
+      ENV,
+      fetchFn,
+    );
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(calls.map((call) => call.url)).toEqual(["https://api.example/alerts/unsubscribe?token=abc"]);
+    expect(calls[0]?.init?.body).toBeNull();
   });
 
   it("does not excuse the advisor from Turnstile", async () => {

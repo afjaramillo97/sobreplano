@@ -42,7 +42,8 @@ class ConsentChannel(StrEnum):
     """Where the event was recorded."""
 
     WEB = "web"
-    EMAIL = "email"  # a withdrawal received at datos@, recorded by hand
+    # A withdrawal received at datos@, recorded by hand, or the link of an alert (SPEC 17b).
+    EMAIL = "email"
 
 
 def normalize_notice(text: str) -> str:

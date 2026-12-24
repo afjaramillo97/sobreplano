@@ -164,6 +164,24 @@ class SqlAlertSendRepository:
             )
         )
 
+    def claimed(self, kind: SendKind, reference: str) -> set[UUID]:
+        """The accounts that already have that email."""
+        return set(
+            self._session.scalars(
+                select(AlertSendRow.user_id).where(
+                    AlertSendRow.kind == kind, AlertSendRow.reference == reference
+                )
+            )
+        )
+
+    def emailed_since(self, moment: datetime) -> set[UUID]:
+        """The accounts with an email of any kind from that moment on."""
+        return set(
+            self._session.scalars(
+                select(AlertSendRow.user_id).where(AlertSendRow.covers_until >= moment)
+            )
+        )
+
 
 def _changes() -> Select[ProjectChangeRow, str, str, str, date | None]:
     return (

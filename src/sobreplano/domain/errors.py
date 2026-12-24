@@ -105,3 +105,7 @@ class RateLimitStoreError(Exception):
 
 class MailError(Exception):
     """Raised when an email could not be handed to the mail service."""
+
+
+class NewsError(Exception):
+    """Raised when a piece of news may not be sent now (SPEC 17b)."""

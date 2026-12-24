@@ -104,7 +104,7 @@ class SendAlerts:
         if not is_working_day(today, self.is_holiday):
             return SendReport()
         weekly = opens_the_week(today, self.is_holiday)
-        catalog = self._catalog_as_told()
+        catalog = catalog_as_told(self.changes, self.listings)
         sent = failed = 0
         for person in self.recipients.recipients():
             if person.preferences.frequency is AlertFrequency.WEEKLY and not weekly:
@@ -122,14 +122,6 @@ class SendAlerts:
             except MailError:
                 failed += 1
         return SendReport(sent, failed)
-
-    def _catalog_as_told(self) -> dict[UUID, ProjectListing]:
-        photos = self.changes.photos()
-        return {
-            project.id: as_told(project, photos[project.id])
-            for project in whole_catalog(self.listings)
-            if project.id in photos
-        }
 
     def _digest(self, person: AlertRecipient, catalog: Mapping[UUID, ProjectListing]) -> Digest:
         """What this account has not been told yet, of what it asked to be told."""
@@ -167,15 +159,28 @@ class SendAlerts:
                 if project_id in catalog and matches_search(catalog[project_id], search.criteria)
             ]
             if still:
-                news.append(SearchNews(search.name, tuple(_found_project(p) for p in still)))
+                news.append(SearchNews(search.name, tuple(found_project(p) for p in still)))
         return tuple(news)
+
+
+def catalog_as_told(
+    changes: CatalogChangeRepository, listings: ProjectListingQuery
+) -> dict[UUID, ProjectListing]:
+    """The catalog with the prices already told, not with one that a single run has seen."""
+    photos = changes.photos()
+    return {
+        project.id: as_told(project, photos[project.id])
+        for project in whole_catalog(listings)
+        if project.id in photos
+    }
 
 
 def _changes(changes: CatalogChangeRepository, since: datetime) -> list[Change]:
     return [stored.change for stored in changes.available_since(since)]
 
 
-def _found_project(project: ProjectListing) -> FoundProject:
+def found_project(project: ProjectListing) -> FoundProject:
+    """A project as an email names it, with its lowest current price."""
     prices: Sequence[tuple[int, date]] = [
         (unit.latest_price.price_cop, unit.latest_price.observed_on)
         for unit in project.unit_types

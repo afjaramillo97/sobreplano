@@ -28,13 +28,14 @@ COPY src/sobreplano "${LAMBDA_TASK_ROOT}/sobreplano"
 
 # The cleanups and the corpus ingestion: a plain Python handler. No Lambda Web Adapter here:
 # an extension in /opt/extensions loads in every function that uses the image and cannot be
-# turned off. The corpus is baked in, so what is ingested is what was merged (SPEC 15c);
-# legal/ is not needed here.
+# turned off. The corpus and the news are baked in, so what is ingested or emailed is what was
+# merged (SPEC 15c, 17b); legal/ is not needed here.
 FROM base AS maintenance
 COPY --from=requirements /build/maintenance.txt /tmp/maintenance.txt
 RUN pip install --no-cache-dir -r /tmp/maintenance.txt --target "${LAMBDA_TASK_ROOT}" \
     && rm /tmp/maintenance.txt
 COPY corpus "${LAMBDA_TASK_ROOT}/corpus"
+COPY news "${LAMBDA_TASK_ROOT}/news"
 CMD ["sobreplano.interface.maintenance_handler.handler"]
 
 # The API: uvicorn behind Lambda Web Adapter, which streams the response to the function URL.

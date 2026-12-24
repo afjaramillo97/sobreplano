@@ -1,0 +1,97 @@
+# Email a piece of news of news/ to who asked for its topic (SPEC 17b). Started by hand with the
+# file's name, once it is on main and deploy-api.yml has baked it into the maintenance image. The
+# dry run says how many would get it and mails the owner a sample; after the approval of the alerts
+# environment (required reviewer: the owner), the same Lambda sends it.
+# This log is public: the Lambda answers with totals only, never with who gets an email.
+# Running it again only reaches who does not have it: those who got another email that day.
+name: send-news
+
+on:
+  workflow_dispatch:
+    inputs:
+      news:
+        description: "File of news/ without .es.md, such as 2027-01-08-wage"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read # to read the environment's protection
+  id-token: write # to request the OIDC token
+
+concurrency:
+  group: send-news
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  MAINTENANCE_FUNCTION: sobreplano-maintenance
+  NEWS: ${{ inputs.news }}
+
+jobs:
+  dry-run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # GitHub creates a missing environment by itself, with no reviewer: then nothing would wait.
+      - name: the alerts environment asks for an approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/alerts" \
+            --jq '.protection_rules[].type' | grep -qx required_reviewers \
+            || { echo "::error::the environment alerts has no required reviewer (docs/deploy.md)"; exit 1; }
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: dry run in the maintenance Lambda
+        run: |
+          aws lambda invoke --function-name "$MAINTENANCE_FUNCTION" \
+            --cli-binary-format raw-in-base64-out --cli-read-timeout 600 \
+            --payload "$(jq -cn --arg news "$NEWS" '{task: "send_news", news: $news, apply: false}')" \
+            --query 'FunctionError' --output text result.json > function-error.txt
+          {
+            echo "## News: dry run"
+            echo '```'
+            jq -r '.lines[]?' result.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(cat function-error.txt)" != "None" ]; then
+            echo "::error::the Lambda failed: $(jq -r '.errorType? // "unknown"' result.json)"
+            exit 1
+          fi
+          test "$(jq -r '.exit_code' result.json)" = "0" || { echo "::error::the news may not be sent"; exit 1; }
+
+  send:
+    needs: dry-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Waits for the owner's approval, with the sample in the inbox and the totals in the summary.
+    environment: alerts
+    steps:
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: send from the maintenance Lambda
+        env:
+          # One call only: the CLI would repeat one that timed out while the first still sends.
+          AWS_MAX_ATTEMPTS: 1
+        run: |
+          aws lambda invoke --function-name "$MAINTENANCE_FUNCTION" \
+            --cli-binary-format raw-in-base64-out --cli-read-timeout 600 \
+            --payload "$(jq -cn --arg news "$NEWS" '{task: "send_news", news: $news, apply: true}')" \
+            --query 'FunctionError' --output text result.json > function-error.txt
+          {
+            echo "## News: sent"
+            echo '```'
+            jq -r '.lines[]?' result.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(cat function-error.txt)" != "None" ]; then
+            echo "::error::the Lambda failed: $(jq -r '.errorType? // "unknown"' result.json)"
+            exit 1
+          fi
+          test "$(jq -r '.exit_code' result.json)" = "0" || { echo "::error::not everything was sent"; exit 1; }

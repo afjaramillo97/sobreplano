@@ -28,7 +28,7 @@ _REASONS = {
 # The kit's colors (web/src/styles/tokens.css); the system's font, since mail clients do not
 # load Plus Jakarta Sans reliably.
 _FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-_INK, _SOFT, _PURPLE, _LINE = "#000929", "#4D5369", "#5245ED", "#F0EFFB"
+_INK, SOFT, PURPLE, _LINE = "#000929", "#4D5369", "#5245ED", "#F0EFFB"
 
 
 @dataclass(frozen=True)
@@ -138,40 +138,47 @@ def alert_email(digest: Digest, links: AlertLinks | None, to: str | None = None)
         lines = _lines(news)
         text += [news.project, *(f"- {line}" for line in lines), url, ""]
         items = "".join(f'<li style="margin:0 0 6px">{escape(line)}</li>' for line in lines)
-        html.append(
-            _card(news.project, url, f'<ul style="margin:0;padding-left:18px">{items}</ul>')
-        )
+        html.append(card(news.project, url, f'<ul style="margin:0;padding-left:18px">{items}</ul>'))
     for search in digest.searches:
         title = f"Empezaron a cumplir «{search.name}»"
         text += [title]
         items = ""
         for project in search.projects:
             url = f"{SITE}/proyectos/{project.slug}/"
-            text += [f"- {project.project}, {_price(project)}", f"  {url}"]
+            text += [f"- {project.project}, {from_price(project)}", f"  {url}"]
             items += (
-                f'<li style="margin:0 0 6px"><a href="{escape(url)}" style="color:{_PURPLE}">'
-                f"{escape(project.project)}</a>, {escape(_price(project))}</li>"
+                f'<li style="margin:0 0 6px"><a href="{escape(url)}" style="color:{PURPLE}">'
+                f"{escape(project.project)}</a>, {escape(from_price(project))}</li>"
             )
         text.append("")
-        html.append(_card(title, None, f'<ul style="margin:0;padding-left:18px">{items}</ul>'))
+        html.append(card(title, None, f'<ul style="margin:0;padding-left:18px">{items}</ul>'))
     text.append(CONFIRM)
-    html.append(f'<p style="margin:24px 0 0;color:{_SOFT};font-size:14px">{CONFIRM}</p>')
-    if links is not None:
-        text += [
-            "",
-            "Recibes este correo porque pediste avisos en Sobreplano.",
-            f"Elegir qué me llega: {links.choose}",
-            f"No quiero más avisos: {links.unsubscribe}",
-        ]
-        style = f"color:{_SOFT}"
-        html.append(
-            f'<p style="margin:16px 0 0;color:{_SOFT};font-size:14px">'
-            "Recibes este correo porque pediste avisos en Sobreplano.<br>"
-            f'<a href="{escape(links.choose)}" style="{style}">Elegir qué me llega</a> · '
-            f'<a href="{escape(links.unsubscribe)}" style="{style}">No quiero más avisos</a></p>'
-        )
-    headers = {} if links is None else unsubscribe_headers(links)
-    return Email(subject_line(digest), "\n".join(text), page("".join(html)), to=to, headers=headers)
+    html.append(f'<p style="margin:24px 0 0;color:{SOFT};font-size:14px">{CONFIRM}</p>')
+    return finished(subject_line(digest), text, html, links, to)
+
+
+def finished(
+    subject: str, text: list[str], html: list[str], links: AlertLinks | None, to: str | None
+) -> Email:
+    """The email with the way out at its foot. Without links, a copy for the owner, it has none."""
+    if links is None:
+        return Email(subject, "\n".join(text), page("".join(html)), to=to)
+    text = [
+        *text,
+        "",
+        "Recibes este correo porque pediste avisos en Sobreplano.",
+        f"Elegir qué me llega: {links.choose}",
+        f"No quiero más avisos: {links.unsubscribe}",
+    ]
+    style = f"color:{SOFT}"
+    foot = (
+        f'<p style="margin:16px 0 0;color:{SOFT};font-size:14px">'
+        "Recibes este correo porque pediste avisos en Sobreplano.<br>"
+        f'<a href="{escape(links.choose)}" style="{style}">Elegir qué me llega</a> · '
+        f'<a href="{escape(links.unsubscribe)}" style="{style}">No quiero más avisos</a></p>'
+    )
+    body = page("".join([*html, foot]))
+    return Email(subject, "\n".join(text), body, to=to, headers=unsubscribe_headers(links))
 
 
 def unsubscribe_headers(links: AlertLinks) -> dict[str, str]:
@@ -245,13 +252,15 @@ def _single(news: ProjectNews) -> str:
     }[change.kind]
 
 
-def _price(project: FoundProject) -> str:
+def from_price(project: FoundProject) -> str:
+    """ "desde $ 245.000.000 · 24 dic 2026"."""
     if project.from_price_cop is None or project.seen_on is None:
         return "sin precio publicado"
     return f"desde {cop(project.from_price_cop)} · {short_date(project.seen_on)}"
 
 
-def _card(title: str, url: str | None, body: str) -> str:
+def card(title: str, url: str | None, body: str) -> str:
+    """A box with a heading, which links to the project's page if there is one."""
     heading = escape(title)
     if url is not None:
         heading = f'<a href="{escape(url)}" style="color:{_INK};text-decoration:none">{heading}</a>'
@@ -260,7 +269,7 @@ def _card(title: str, url: str | None, body: str) -> str:
         if url is None
         else (
             f'<p style="margin:12px 0 0"><a href="{escape(url)}" '
-            f'style="color:{_PURPLE};font-weight:600">Ver la ficha</a></p>'
+            f'style="color:{PURPLE};font-weight:600">Ver la ficha</a></p>'
         )
     )
     return (

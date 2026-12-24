@@ -21,6 +21,7 @@ from sobreplano.interface.maintenance_handler import (
     handle_detection,
     handle_feedback,
     handle_health,
+    handle_news,
     handle_report,
     handle_task,
 )
@@ -225,6 +226,25 @@ def test_the_alerts_answer_with_a_total_and_their_failure_is_raised() -> None:
 
     with pytest.raises(MailError):
         handle_alerts(lambda: SETTINGS, refused, NOW)
+
+
+def test_the_news_answer_with_their_lines_and_a_refusal_is_not_raised() -> None:
+    asked: list[tuple[str, bool]] = []
+
+    def run(settings: Settings, name: str, apply: bool, out: Callable[[str], None]) -> int:
+        asked.append((name, apply))
+        out("not sent: the minimum wage of 2027 is not loaded yet")
+        return 1
+
+    event = {"task": "send_news", "news": "2027-01-08-wage"}
+    answer = handle_news(lambda: SETTINGS, event, run)
+    assert answer["exit_code"] == 1 and answer["apply"] is False
+    assert answer["lines"] == ["not sent: the minimum wage of 2027 is not loaded yet"]
+    handle_news(lambda: SETTINGS, {**event, "apply": True}, run)
+    assert asked == [("2027-01-08-wage", False), ("2027-01-08-wage", True)]
+    for broken_event in ({"task": "send_news"}, {**event, "apply": "true"}):
+        with pytest.raises(ValueError, match="news must be text"):
+            handle_news(lambda: SETTINGS, broken_event, run)
 
 
 @pytest.mark.parametrize("task", ["detect_changes", "send_alerts"])

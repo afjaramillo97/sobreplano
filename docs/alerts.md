@@ -68,6 +68,30 @@ resuming and, for each project, the day it was followed. A search tells only wha
 | `ALERT_EMAIL_FROM` | `alertas@viviendasobreplano.com`, apart from the sign-in codes |
 | `ALERT_CONFIGURATION_SET` | The SES configuration set that publishes bounces and complaints |
 
+## News
+
+About subsidies or the year's minimum wage, for who turned that topic on. A person writes each one
+in `news/` (format in `news/README.md`); the corpus watch only says that something happened.
+
+```
+uv run --env-file .env python -m sobreplano.interface.cli.send_news 2027-01-08-wage   # print; --send sends
+```
+
+1. Merge the file to `main`; `deploy-api.yml` bakes `news/` into the maintenance image.
+2. Run **`send-news.yml`** by hand with the file's name. The dry run writes how many would get it and
+   mails the owner a sample, as someone who follows every project would see it.
+3. Approve the `alerts` environment and it is sent. Without a required reviewer there, the workflow stops.
+
+- **It needs no shadow period and ignores `ALERTS_MODE`:** the text is reviewed, not detected.
+- **When.** On working days from 9:00 to 19:00, to 15:00 on Saturday: after the alerts of 8:23.
+- **One email a day at most**, as the notice says. Who already got one that day is left for another:
+  the workflow says how many, and running it again on another day reaches only them.
+- **About the wage**, it adds which of the followed projects are under that year's VIS cap and which are
+  not, by the lowest price already told. The year must be in `minimum_wages`, or nothing is sent. It says
+  that only the developer can confirm that a project is VIS.
+- **Never twice.** `alert_sends` keeps the file's name for each account, committed before the email
+  leaves. A correction is a new file.
+
 ## The detector
 
 `domain/changes.py` compares two photos of the catalog, one per project and per succeeded run of its

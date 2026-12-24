@@ -7,7 +7,9 @@ into the image (a dry run, or --apply) and returns its plan, for the regulations
 workflow. {"task": "catalog_health"} emails the weekly health report of the catalog, and
 {"task": "developer_report", "month": "2027-01"} the developers' monthly reports (without a
 month, the last whole one). {"task": "detect_changes"} finds what changed in the catalog after
-the scrapers, and {"task": "send_alerts"} emails it (SPEC 17b). An SNS event carries the bounces
+the scrapers, and {"task": "send_alerts"} emails it (SPEC 17b). {"task": "send_news", "news":
+"2027-01-08-wage", "apply": false|true} counts who would get a piece of news and sends the owner a
+sample, or sends it, for the send-news workflow. An SNS event carries the bounces
 and complaints of those emails, which stop them for that account.
 """
 
@@ -32,6 +34,7 @@ from sobreplano.interface.cli import (
     ingest_regulations,
     report_developer_clicks,
     send_alerts,
+    send_news,
 )
 from sobreplano.interface.cli.account_cleanup import delete_unfinished
 from sobreplano.interface.cli.advisor_cleanup import delete_inactive
@@ -49,10 +52,12 @@ HEALTH_TASK = "catalog_health"
 REPORT_TASK = "developer_report"
 DETECT_TASK = "detect_changes"
 SEND_TASK = "send_alerts"
+NEWS_TASK = "send_news"
 FEEDBACK_TASK = "mail_feedback"  # not in an event: SNS sends its own
 METRIC = "CatalogAnomalies"
 # Dockerfile.api copies corpus/ next to the package.
 CORPUS = Path(os.environ.get("LAMBDA_TASK_ROOT", ".")) / "corpus"
+NEWS = Path(os.environ.get("LAMBDA_TASK_ROOT", ".")) / "news"
 
 
 class MaintenanceFailedError(RuntimeError):
@@ -182,6 +187,29 @@ def handle_alerts(
     return {"task": SEND_TASK, "total": told}
 
 
+def handle_news(
+    load: Callable[[], Settings],
+    event: Mapping[str, Any],
+    run: Callable[[Settings, str, bool, Callable[[str], None]], int],
+) -> dict[str, Any]:
+    """Rehearse or send the news the event names; returns its exit code and lines, with totals only.
+
+    As with the ingestion, a refusal is returned and not raised: the workflow shows it.
+
+    Raises:
+        ValueError: if the news is not text or apply is not a boolean.
+    """
+    name, apply = event.get("news"), event.get("apply", False)
+    if not isinstance(name, str) or not isinstance(apply, bool):
+        raise ValueError(f"news must be text and apply true or false, got {name!r}, {apply!r}")
+    lines: list[str] = []
+    code = run(load(), name, apply, lines.append)
+    logger.info("maintenance %s apply=%s exit=%s", NEWS_TASK, apply, code)
+    for line in lines:
+        logger.info("  %s", line)
+    return {"task": NEWS_TASK, "apply": apply, "exit_code": code, "lines": lines}
+
+
 def handle_feedback(
     load: Callable[[], Settings],
     event: Mapping[str, Any],
@@ -196,6 +224,10 @@ def handle_feedback(
     paused = pause(load(), addresses) if addresses else 0
     logger.info("maintenance %s paused=%s", FEEDBACK_TASK, paused)
     return {"task": FEEDBACK_TASK, "paused": paused}
+
+
+def _news(settings: Settings, name: str, apply: bool, out: Callable[[str], None]) -> int:
+    return send_news.send(settings, NEWS, name, datetime.now(UTC), apply=apply, out=out)
 
 
 def _ingest(settings: Settings, apply: bool, out: Callable[[str], None]) -> int:
@@ -234,6 +266,8 @@ def handler(event: Mapping[str, Any] | None, context: object) -> dict[str, Any]:
         return handle_detection(_cold_start_settings, detect_changes.detect, datetime.now(UTC))
     if isinstance(event, Mapping) and event.get("task") == SEND_TASK:
         return handle_alerts(_cold_start_settings, send_alerts.send, datetime.now(UTC))
+    if isinstance(event, Mapping) and event.get("task") == NEWS_TASK:
+        return handle_news(_cold_start_settings, event, _news)
     if isinstance(event, Mapping) and "task" in event:
         return handle_task(_cold_start_settings, event, _ingest)
     return dict(handle(_cold_start_settings, CLEANUPS, datetime.now(UTC)))

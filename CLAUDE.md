@@ -30,6 +30,7 @@ src/sobreplano/   domain/ → application/ + infrastructure/ → interface/ (api
 tests/            unit/, integration/ (need Postgres), llm/ (paid, opt-in)
 migrations/       Alembic        seeds/  seed catalog      evals/  golden sets and verdicts
 corpus/           regulations: manifest, reviewed transcriptions and fichas
+news/             emails about subsidies and the wage, written by a person (docs/alerts.md)
 legal/            data protection policy and consent notices, versioned; a published file never changes
 web/              the site and its Worker (web/worker/); rules in web/DESIGN.md; kit icons in the private submodule web/kit
 infra/            Terraform      scripts/  aws-sso.sh and helpers      specs/  one spec per step

@@ -115,6 +115,7 @@ Dos temas que se activan aparte en `/cuenta/` y en un botón "Avísame" donde vi
 - El texto es un archivo revisado, `news/{fecha}-{tema}.es.md`, con su fuente oficial. **La vigilancia del 15c detecta; Andrés redacta o aprueba; nada sale solo.** El clasificador ya tuvo dos falsos positivos (#73 y #74).
 - `send-news.yml` corre primero en seco (cuántos lo recibirían y una muestra a Andrés) y envía con la aprobación del environment `alerts`.
 - El correo no menciona el ingreso ni la caja de la persona.
+- **Sale en día hábil de 9:00 a 19:00, y el sábado hasta las 15:00:** después de los avisos de las 8:23. El aviso promete máximo un correo al día, así que a quien ya recibió uno le llega otro día, al volver a correr `send-news.yml`. _(24 dic.)_
 
 ### Darse de baja
 

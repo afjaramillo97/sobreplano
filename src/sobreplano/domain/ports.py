@@ -433,6 +433,8 @@ class AlertSendRepository(Protocol):
         self, user_id: UUID, kind: SendKind, reference: str, covers_until: datetime
     ) -> bool: ...  # False: it was already claimed
     def covered_until(self, user_id: UUID) -> datetime | None: ...  # of its last changes email
+    def claimed(self, kind: SendKind, reference: str) -> set[UUID]: ...  # who already got it
+    def emailed_since(self, moment: datetime) -> set[UUID]: ...  # any kind of email
 
 
 class SubsidyBracketQuery(Protocol):

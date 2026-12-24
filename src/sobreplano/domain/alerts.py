@@ -78,13 +78,16 @@ class SavedSearch:
 
 @dataclass(frozen=True)
 class AlertPreferences:
-    """What an account wants to be told; the permission itself is a consent event."""
+    """What an account wants to be told; the permission itself is a consent event.
+
+    These defaults are the only ones: an account that never chose has no row, and gets them.
+    """
 
     projects: bool = True
     searches: bool = True
     subsidy: bool = False
     wage: bool = False
-    frequency: AlertFrequency = AlertFrequency.DAILY
+    frequency: AlertFrequency = AlertFrequency.WEEKLY
     paused_reason: PauseReason | None = None
     resumed_at: datetime | None = None  # nothing from before is sent
 

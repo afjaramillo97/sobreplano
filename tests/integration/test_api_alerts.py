@@ -237,7 +237,8 @@ def test_the_eleventh_search_is_409(world: World, ana: Person) -> None:
 def test_following_never_turns_the_emails_on(world: World, ana: Person, project: Project) -> None:
     follow(world, ana, project.slug)
     alerts = world.api.get("/me/alerts", headers=ana.headers).json()
-    assert alerts == {**CHOICES, "permission": "none", "paused_reason": None}
+    unasked = {"frequency": "weekly", "permission": "none", "paused_reason": None}
+    assert alerts == {**CHOICES, **unasked}
     assert alert_events(world, ana) == []
 
 

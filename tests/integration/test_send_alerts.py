@@ -92,6 +92,12 @@ class Town:
         self.backdate("followed_projects", "user_id", user, FOLLOWED)
         return user
 
+    def daily(self, email: str, *projects: Project) -> UUID:
+        """Someone who asked for the daily email: without a choice, it is the weekly one."""
+        user = self.person(email, *projects)
+        self.preferences.save(user, AlertPreferences(frequency=AlertFrequency.DAILY))
+        return user
+
     def backdate(self, table: str, column: str, key: UUID, at: datetime) -> None:
         self.session.execute(text("SET LOCAL session_replication_role = replica"))
         self.session.execute(
@@ -178,8 +184,19 @@ def town(session: Session, developer: Developer) -> Town:
     return Town(session, developer)
 
 
+def test_who_never_chose_gets_only_the_weekly_email(town: Town) -> None:
+    ana = town.person("ana@example.com", town.velvet)
+    assert town.preferences.get(ana) is None
+    town.change(datetime(2026, 1, 14, 12, tzinfo=UTC), 310, 298)
+    for day in (14, 15, 16, 17):
+        assert town.run(datetime(2026, 1, day, 13, 23, tzinfo=UTC)) == SendReport()
+    assert town.run(MONDAY) == SendReport(sent=1)
+    town.change(MONDAY + timedelta(hours=1), 298, 305)
+    assert town.run(TUESDAY) == SendReport()
+
+
 def test_one_email_a_day_claimed_before_it_leaves(town: Town) -> None:
-    town.person("ana@example.com", town.velvet)
+    town.daily("ana@example.com", town.velvet)
     town.change(MONDAY - timedelta(hours=1), 310, 298)
     assert town.run(MONDAY) == SendReport(sent=1)
     assert town.commits_before_sending == [1]
@@ -193,7 +210,7 @@ def test_one_email_a_day_claimed_before_it_leaves(town: Town) -> None:
 
 
 def test_nothing_leaves_on_a_sunday_or_a_holiday_and_it_waits(town: Town) -> None:
-    town.person("ana@example.com", town.velvet)
+    town.daily("ana@example.com", town.velvet)
     town.change(HOLIDAY - timedelta(hours=1), 310, 298)
     assert town.run(HOLIDAY) == SendReport()
     assert town.run(HOLIDAY + timedelta(days=1)) == SendReport(sent=1)
@@ -220,9 +237,11 @@ def test_only_who_said_yes_and_follows_it(session: Session, town: Town) -> None:
 
 def test_nothing_from_before_following_or_resuming(town: Town) -> None:
     town.change(FOLLOWED - timedelta(days=1), 320, 310)
-    town.person("ana@example.com", town.velvet)
+    town.daily("ana@example.com", town.velvet)
     back = town.person("back@example.com", town.velvet)
-    town.preferences.save(back, AlertPreferences(resumed_at=MONDAY - timedelta(minutes=30)))
+    resumed = MONDAY - timedelta(minutes=30)
+    daily = AlertFrequency.DAILY
+    town.preferences.save(back, AlertPreferences(frequency=daily, resumed_at=resumed))
     assert town.run(MONDAY - timedelta(days=2)) == SendReport()
     town.change(MONDAY - timedelta(hours=1), 310, 298)
     town.run(MONDAY)
@@ -241,7 +260,7 @@ def test_the_weekly_email_covers_the_week_with_its_net_changes(town: Town) -> No
 
 
 def test_a_held_change_leaves_only_once_released(town: Town) -> None:
-    town.person("ana@example.com", town.velvet)
+    town.daily("ana@example.com", town.velvet)
     town.change(MONDAY - timedelta(hours=1), 100, 126, HoldReason.BIG_MOVE)
     assert town.run(MONDAY) == SendReport()
     [held] = [s for s in town.changes.held() if s.change.project_id == town.velvet.id]

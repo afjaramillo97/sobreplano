@@ -9,9 +9,8 @@ from sobreplano.domain.alerts import AlertFrequency, AlertPreferences, AlertReci
 # what GET /me/alerts calls "granted". The address is the verified one of Supabase Auth.
 _RECIPIENTS = text("""
     SELECT a.user_id, u.email, answer.created_at AS granted_at,
-           coalesce(p.projects, true) AS projects, coalesce(p.searches, true) AS searches,
-           coalesce(p.subsidy, false) AS subsidy, coalesce(p.wage, false) AS wage,
-           coalesce(p.frequency, 'daily') AS frequency, p.resumed_at
+           p.user_id IS NOT NULL AS has_chosen,
+           p.projects, p.searches, p.subsidy, p.wage, p.frequency, p.resumed_at
     FROM public.accounts a
     JOIN auth.users u ON u.id = a.user_id
     JOIN LATERAL (
@@ -52,7 +51,9 @@ class SqlAlertRecipientQuery:
                     wage=row.wage,
                     frequency=AlertFrequency(row.frequency),
                     resumed_at=row.resumed_at,
-                ),
+                )
+                if row.has_chosen
+                else AlertPreferences(),
             )
             for row in self._session.execute(_RECIPIENTS)
         ]

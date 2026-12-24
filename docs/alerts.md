@@ -32,8 +32,12 @@ in the next email; discarded, neither the wrong price nor its end is ever told.
 
 ## The email
 
+**Weekly unless the person asks for the daily one** (`AlertPreferences`, the only place with the
+defaults: an account that never chose has no row). The weekly one leaves on the first working day of the
+week.
+
 Who gets one: an account whose last answer to the `alerts` notice in force is yes, not paused, on
-its day (the weekly one leaves on the first working day of the week), and with something to tell. It
+its day, and with something to tell. It
 covers from the latest of its last email, its permission, its resuming and, for each project, the day
 it was followed. A search tells only what it still finds.
 

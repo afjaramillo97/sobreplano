@@ -140,7 +140,16 @@ describe("which policy rules", () => {
     expect(policyInForce(real, "2027-01-08").version).toBe(4);
   });
 
-  it.each([1, 2, 3, 4])("version %i says the same in both languages: number, date and sections", (version) => {
+  it("announces version 5, the one of what an account keeps, once version 4 rules", () => {
+    const real = [1, 2, 3, 4, 5].map((version) => parsePolicy(read(`policy/v${version}.es.md`)));
+    expect(policyToAnnounce(real, "2027-01-05")?.version).toBe(4);
+    expect(policyInForce(real, "2027-01-18").version).toBe(4);
+    expect(policyToAnnounce(real, "2027-01-18")).toBeNull();
+    expect(policyToAnnounce(real, "2027-01-19")?.version).toBe(5);
+    expect(policyInForce(real, "2027-01-22").version).toBe(5);
+  });
+
+  it.each([1, 2, 3, 4, 5])("version %i says the same in both languages: number, date and sections", (version) => {
     const [es, en] = ["es", "en"].map((lang) => parsePolicy(read(`policy/v${version}.${lang}.md`)));
     expect([en?.version, en?.effectiveOn]).toEqual([es?.version, es?.effectiveOn]);
     const shape = (body = "") => body.split("\n").map((line) => /^(#+ \d*|\||- |\d+\.|\*\*)/.exec(line)?.[1] ?? "");

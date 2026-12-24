@@ -580,19 +580,18 @@ their alerts are already off. One is a person; several after the same morning ar
 
 **Not done yet.** Each step needs the owner's OK.
 
-1. **Migration `0020` and the merge go together**, outside 5:45–6:45 Bogotá: the migration first, then
-   the merge at once, and wait for `deploy-api.yml` and `deploy-web.yml`. From the migration on, a yes to
-   `advisor_profile` v1 no longer counts, and only the new site can ask for v2. In between, the advisor
+1. **By 2027-01-18:** merge the small pull request with only policy v5, so the build of the 19th has it. The
+   footer announces it from the 19th, three days before it rules, by itself.
+2. **On 2027-01-22,** when v5 rules, outside 5:45–6:45 Bogotá: migration `0020` in the cloud, then the
+   merge of part B at once, and wait for `deploy-api.yml` and `deploy-web.yml`. From the migration on, a yes
+   to `advisor_profile` v1 no longer counts, and only the new site can ask for v2. In between, the advisor
    answers without the profile.
-2. **By 2027-01-19 at the latest**, since the site must announce policy v5 three days before it rules. The
-   deploy publishes it, and the footer announces it by itself.
-3. **From 2027-01-22**, when v5 rules: the repository variable `PUBLIC_ACCOUNT_DATA_ENABLED=true` and
-   `deploy-web.yml`. To turn off, delete the variable and deploy: what was saved stays, and
-   `DELETE /me` and "Descargar mis datos" still cover it.
+3. **The same day:** the repository variable `PUBLIC_ACCOUNT_DATA_ENABLED=true` and `deploy-web.yml`. To turn
+   off, delete the variable and deploy: what was saved stays, and `DELETE /me` and "Descargar mis datos"
+   still cover it.
 
-**Before the 22nd,** with the switch off, the site already shows `advisor_profile` v2, whose text says that
-a yes given with the account counts on every device. That is not true until step 3. To avoid it, publish
-policy v5 alone in a small pull request first and leave step 1 for the 22nd.
+**Why not merge part B earlier with the switch off:** the site would already show `advisor_profile` v2,
+which says that a yes given with the account counts on every device. That is not true until step 3.
 
 ### First rollout (2026-12-01)
 

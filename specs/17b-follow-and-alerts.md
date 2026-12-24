@@ -340,6 +340,7 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** los lanzamientos sin precio vigente entran al listado. **No:** solo los que nunca lo tuvieron: hoy no habría ninguno.
 - **Sí:** un interruptor aparte para el sitio, `PUBLIC_ALERTS_ENABLED`, apagado hasta que termine la sombra: un corazón promete un correo que todavía no sale. _(24 dic.)_
 - **Sí:** otro interruptor del sitio, `PUBLIC_ACCOUNT_DATA_ENABLED`, apagado hasta que rija la política v5 (22 de enero de 2027). **No:** usar el de los avisos: cada parte espera una política distinta. _(24 dic.)_
+- **Sí:** la política v5 sale antes, en un PR aparte, y la parte B se fusiona el 22 de enero de 2027. **No:** fusionarla antes con el interruptor apagado: el aviso `advisor_profile` v2 diría que el permiso vale en todos los dispositivos sin ser cierto todavía. _(Andrés, 24 dic.)_
 - **Sí:** el permiso se consulta antes de enviar una cifra, además del 403 de la API. **No:** enviar y esperar el rechazo: el ingreso ya habría salido del navegador. _(24 dic.)_
 - **Sí:** la confirmación de `advisor_profile` se pide una vez por navegador y cuenta; "Ahora no" cuenta como preguntada. _(24 dic.)_
 - **Sí:** "Retirar" y "Borrar" sin una segunda pregunta, como en la parte A: lo del navegador se queda. _(24 dic.)_

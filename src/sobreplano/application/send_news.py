@@ -28,9 +28,9 @@ from sobreplano.domain.ports import (
 from sobreplano.domain.regulations import MinimumWage
 from sobreplano.domain.working_days import IsHoliday, is_working_day
 
-# After the alerts of 8:23, so that they know who already got an email; the end is the one of
+# After the alerts of 9:23, so that they know who already got an email; the end is the one of
 # Ley 2300 de 2023, earlier on a Saturday.
-OPENS, CLOSES, CLOSES_ON_SATURDAY = time(9), time(19), time(15)
+OPENS, CLOSES, CLOSES_ON_SATURDAY = time(10), time(19), time(15)
 _SATURDAY = 5
 
 
@@ -93,7 +93,7 @@ class SendNews:
             NewsError: outside the hours it may leave, or if the wage is not loaded.
         """
         if not may_leave(now, self.is_holiday):
-            raise NewsError("news leave on working days from 9:00 to 19:00, to 15:00 on Saturday")
+            raise NewsError("news leave on working days from 10:00 to 19:00, to 15:00 on Saturday")
         wage, catalog = self._wage(news), self._priced(news)  # before any email is claimed
         ready, _, later = self._sorted(news, now)
         sent = failed = 0

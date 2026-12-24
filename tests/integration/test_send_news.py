@@ -34,7 +34,7 @@ pytestmark = pytest.mark.integration
 FRONT = "---\ntitle: Novedad\nsource: Decreto 1\nsource_url: https://example.gov.co/d\n"
 SUBSIDY = parse_news("2026-01-19-subsidy", f"{FRONT}---\n\nAbrió un programa.\n")
 WAGE = parse_news("2026-01-19-wage", f"{FRONT}wage_year: 2099\n---\n\nSubió el tope.\n")
-MORNING = MONDAY.replace(hour=15)  # 10:00 in Bogotá, after the alerts
+MORNING = MONDAY.replace(hour=15)  # 10:23 in Bogotá, after the alerts
 
 
 def news_of(town: Town) -> SendNews:
@@ -96,8 +96,9 @@ def test_who_got_the_alerts_that_day_gets_the_news_on_another(town: Town) -> Non
 @pytest.mark.parametrize(
     ("moment", "leaves"),
     [
-        (MONDAY, False),  # 8:23: the alerts are leaving
-        (MORNING, True),
+        (MONDAY, False),  # 9:23: the alerts are leaving
+        (datetime(2026, 1, 19, 14, 59, tzinfo=UTC), False),  # Monday, 9:59
+        (datetime(2026, 1, 19, 15, 0, tzinfo=UTC), True),
         (SUNDAY.replace(hour=15), False),
         (HOLIDAY.replace(hour=15), False),
         (datetime(2026, 1, 17, 19, 59, tzinfo=UTC), True),  # Saturday, 14:59

@@ -3,7 +3,7 @@
 # received by Cloudflare Email Routing (docs/deploy.md).
 #
 # Easy DKIM signs with the domain, so DMARC (p=reject) passes on DKIM alignment even though the
-# envelope sender stays amazonses.com. The three DKIM CNAMEs go into Cloudflare by hand
+# envelope sender is not the domain (our own MAIL FROM is in ses_alerts.tf). The three DKIM CNAMEs go into Cloudflare by hand
 # (output ses_dkim_records), like every record of the zone.
 #
 # Each SMTP user only has ses:SendRawEmail, and only as its own address: datos@ for the owner's

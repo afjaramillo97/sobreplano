@@ -80,6 +80,46 @@ variable "report_email_from" {
   default     = "informes@viviendasobreplano.com"
 }
 
+variable "alert_schedules" {
+  description = "Alert task -> EventBridge Scheduler expression, in America/Bogota time (SPEC 17b)."
+  type        = map(string)
+  # The detection waits for the slowest scraper: 6:15, three tries of 10 minutes and their waits.
+  # The Lambda itself skips the holidays.
+  default = {
+    "detect_changes" = "cron(53 6 * * ? *)"
+    "send_alerts"    = "cron(23 8 ? * MON-SAT *)"
+  }
+}
+
+variable "alerts_mode" {
+  description = "shadow: only the owner gets the alerts. live: who asked for them (SPEC 17b)."
+  type        = string
+  default     = "shadow"
+
+  validation {
+    condition     = contains(["shadow", "live"], var.alerts_mode)
+    error_message = "alerts_mode must be shadow or live."
+  }
+}
+
+variable "alert_email_from" {
+  description = "Sender of the alerts and the news, apart from the sign-in codes (SPEC 17b)."
+  type        = string
+  default     = "alertas@viviendasobreplano.com"
+}
+
+variable "ssm_alert_link_key_name" {
+  description = "SSM SecureString with ALERT_LINK_KEY, which signs the unsubscribe links (SPEC 17b). Never rotated: the links of the emails already sent would stop working."
+  type        = string
+  default     = "/sobreplano/prod/alert_link_key"
+}
+
+variable "mail_from_subdomain" {
+  description = "Subdomain of the envelope sender. SES asks that nothing else uses it, neither to send nor to receive."
+  type        = string
+  default     = "rebotes"
+}
+
 variable "rate_limited_alarm_threshold" {
   description = "429s in 15 minutes above which the rate limit alarm emails. Lower it only to test the alarm (docs/deploy.md)."
   type        = number
@@ -111,7 +151,7 @@ variable "accounts_email" {
 }
 
 variable "ses_sends_alarm_threshold" {
-  description = "Emails sent by SES in an hour at which the alarm emails. Supabase Auth stops at 100 codes an hour."
+  description = "Emails sent by SES in an hour, without the alerts, at which the alarm emails. Supabase Auth stops at 100 codes an hour."
   type        = number
   default     = 100
 }

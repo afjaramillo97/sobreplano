@@ -1,6 +1,6 @@
 # GitHub Actions deploys through OIDC: no AWS keys in GitHub. Only main of this repo (and its
-# corpus environment), only pushing to the two ECR repositories, updating the three functions
-# and invoking the maintenance one.
+# corpus and alerts environments), only pushing to the two ECR repositories, updating the three
+# functions and invoking the maintenance one.
 
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
@@ -26,10 +26,11 @@ data "aws_iam_policy_document" "github_assume" {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
       # A job with an environment gets its own subject: corpus is the approved ingestion
-      # (SPEC 15c), which only invokes the maintenance Lambda.
+      # (SPEC 15c) and alerts the approved news (SPEC 17b); both only invoke the maintenance Lambda.
       values = [
         "repo:${var.github_repository_subject}:ref:refs/heads/main",
         "repo:${var.github_repository_subject}:environment:corpus",
+        "repo:${var.github_repository_subject}:environment:alerts",
       ]
     }
   }
@@ -80,7 +81,8 @@ data "aws_iam_policy_document" "github_deploy" {
 }
 
 # regulations-ingest.yml (SPEC 15c) runs the corpus dry run and, once approved, --apply in the
-# maintenance Lambda: invoking that one function, nothing else.
+# maintenance Lambda, and send-news.yml (SPEC 17b) does the same with the news: invoking that one
+# function, nothing else.
 data "aws_iam_policy_document" "github_invoke_maintenance" {
   statement {
     sid       = "InvokeMaintenance"

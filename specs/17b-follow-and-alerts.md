@@ -219,6 +219,8 @@ Un commit por paso, en inglés.
 10. **Infraestructura:** programación, remitente, configuration set, SNS, `ALERT_LINK_KEY` y alarma de quejas. `terraform apply` con el OK de Andrés. Commit `feat:`. Dos ajustes por lo visto en el 17a:
     - `sobreplano-ses-sends` avisa con 100 correos por hora **de toda la cuenta**: con 100 personas recibiendo avisos a las 8:23 sonaría cada mañana. Los avisos llevan su configuration set y la alarma de los códigos deja de contarlos.
     - **Outlook dejó el código en no deseado** (`docs/backlog.md`). Antes de encender los avisos se agrega el MAIL FROM propio, que ayuda pero no garantiza nada con Outlook, y se repite la prueba en Gmail y Outlook. Si los avisos caen ahí, no se encienden: su reputación es la del mismo dominio que los códigos.
+    - **La lista de supresión de SES queda apagada para los avisos.** Viene activa en la cuenta: una queja por un aviso dejaría a esa persona también sin códigos de ingreso, y reactivar los avisos en `/cuenta/` no serviría. La pausa la lleva nuestra base. _(24 dic.)_
+    - **La Lambda de mantenimiento pasa de 1 a 2 ejecuciones a la vez**, para que un rebote que llega durante el envío no choque con él. _(24 dic.)_
 
 **Parte B**
 

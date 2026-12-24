@@ -18,7 +18,8 @@ readonly DEFAULT_ENVIRONMENT="prod"
 readonly SECRETS="database_url|.env.cloud|DATABASE_URL|to_transaction_pooler
 openai_api_key|.env|OPENAI_API_KEY|check_openai_key
 rate_limit_key|.env.cloud|RATE_LIMIT_KEY|check_random_secret
-origin_secret|.env.cloud|ORIGIN_SECRET|check_random_secret"
+origin_secret|.env.cloud|ORIGIN_SECRET|check_random_secret
+alert_link_key|.env.cloud|ALERT_LINK_KEY|check_random_secret"
 
 # shellcheck source=lib/ui.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/ui.sh"
@@ -37,8 +38,9 @@ usage() {
     ${CYAN}/sobreplano/<env>/openai_api_key${RESET}   OPENAI_API_KEY in .env
     ${CYAN}/sobreplano/<env>/rate_limit_key${RESET}   RATE_LIMIT_KEY in .env.cloud ${DIM}(HMAC key of the client IPs)${RESET}
     ${CYAN}/sobreplano/<env>/origin_secret${RESET}    ORIGIN_SECRET in .env.cloud ${DIM}(same value as the Worker's secret)${RESET}
+    ${CYAN}/sobreplano/<env>/alert_link_key${RESET}   ALERT_LINK_KEY in .env.cloud ${DIM}(signs the unsubscribe links; never change it)${RESET}
 
-  Generate each of the last two once with: ${CYAN}openssl rand -base64 32${RESET}
+  Generate each of the last three once with: ${CYAN}openssl rand -base64 32${RESET}
 
   ${BOLD}Environments${RESET}
     ${CYAN}prod${RESET}      Profile sobreplano-prod ${DIM}(default)${RESET}
@@ -97,7 +99,7 @@ check_openai_key() {
   printf '%s' "$1"
 }
 
-# RATE_LIMIT_KEY and ORIGIN_SECRET (SPEC 12): 32 random bytes in base64 are 44 characters.
+# RATE_LIMIT_KEY, ORIGIN_SECRET (SPEC 12) and ALERT_LINK_KEY (SPEC 17b): 32 random bytes in base64 are 44 characters.
 check_random_secret() {
   [[ ${#1} -ge 32 ]] || die "A secret in .env.cloud is shorter than 32 characters; use: openssl rand -base64 32"
   [[ "$1" =~ ^[A-Za-z0-9+/=_-]+$ ]] || die "A secret in .env.cloud has characters outside base64."

@@ -1,4 +1,4 @@
-# Only pyproject.toml, uv.lock, src/, data/locations.yaml (scraper) and corpus/ (maintenance)
+# Only pyproject.toml, uv.lock, src/, data/locations.yaml (scraper), corpus/ and news/ (maintenance)
 # go into the images.
 data/*
 !data/locations.yaml

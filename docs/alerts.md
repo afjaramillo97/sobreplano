@@ -6,7 +6,7 @@ What changes in the catalog, what is told about it and what is held back (SPEC 1
 
 Two tasks of the maintenance Lambda, after the scrapers:
 
-1. **`detect_changes`** compares the catalog with its photo (`project_states`) and stores what changed
+1. **`detect_changes`**, at 6:53, compares the catalog with its photo (`project_states`) and stores what changed
    (`project_changes`). Only the developers with a good run that day; one already photographed that day
    is left alone, or a single run would count as two. It also records which projects each saved search
    has started to find, never one seen for the first time that day nor one with a held change.
@@ -36,6 +36,8 @@ stays off until the shadow ends and the policy's version 4, which covers the ale
 **Held changes** reach the owner the same day, with the two commands that decide. Released, they leave
 in the next email; discarded, neither the wrong price nor its end is ever told.
 
+What each one needs in AWS, and the order to turn it on: `docs/deploy.md`, "Alerts by email".
+
 ## The email
 
 **Weekly unless the person asks for the daily one.** The weekly one leaves on the first working day of
@@ -58,13 +60,15 @@ resuming and, for each project, the day it was followed. A search tells only wha
   clients do not read.
 - **Bounces and complaints.** SES publishes them in SNS, which invokes the maintenance Lambda: a
   permanent bounce or a complaint pauses that account (`paused_reason`); a full mailbox does not.
+  SES's own suppression list is off for these emails: it would stop the sign-in codes of that person
+  too, and turning the alerts back on in `/cuenta/` would do nothing.
 - **No tracking.** No image and no pixel. The project links carry nothing about the person, and the
   logs hold totals only.
 
 | Variable | What for |
 | --- | --- |
 | `ALERTS_MODE` | `shadow` or `live` |
-| `ALERT_LINK_KEY` | Signs the unsubscribe links. Never changed. Without it, live mode sends nothing |
+| `ALERT_LINK_KEY` | Signs the unsubscribe links. Never changed. Without it, live mode and the news send nothing |
 | `ALERT_EMAIL_FROM` | `alertas@viviendasobreplano.com`, apart from the sign-in codes |
 | `ALERT_CONFIGURATION_SET` | The SES configuration set that publishes bounces and complaints |
 

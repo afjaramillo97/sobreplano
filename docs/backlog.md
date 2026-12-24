@@ -333,9 +333,9 @@ Raised in SPEC 17a (2026-12-23). To look at before advertising the site.
 - **What happens.** The test code reached Gmail's inbox and Outlook's junk folder. SPF, DKIM and DMARC
   pass in Gmail, and the domain is from 2026-11-30: the likely cause is that it has no reputation yet.
   The code's screen says to look in spam, and Google is another way in.
-- **An option:** a custom MAIL FROM (a subdomain of ours instead of `amazonses.com`), with Terraform
-  and an MX and a TXT record in Cloudflare. It gives no guarantee with Outlook. DMARC asks for strict SPF
-  alignment (`aspf=s`), so a subdomain would still pass through DKIM only.
+- **The custom MAIL FROM is in Terraform since SPEC 17b** (`rebotes.viviendasobreplano.com`), waiting for
+  the apply and its two records in Cloudflare. It gives no guarantee with Outlook. DMARC asks for strict
+  SPF alignment (`aspf=s`), so a subdomain still passes through DKIM only; `aspf=r` would make SPF count.
 
 ## JavaScript over budget in the calculator and the comparison
 

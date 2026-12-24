@@ -67,3 +67,11 @@ output "ses_smtp_accounts_user" {
   description = "The same for the SMTP settings of Supabase Auth."
   value       = aws_iam_user.ses_smtp_accounts.name
 }
+
+output "ses_mail_from_records" {
+  description = "The two records of the MAIL FROM to add in Cloudflare by hand (SPEC 17b)."
+  value = [
+    "${aws_sesv2_email_identity_mail_from_attributes.domain.mail_from_domain} MX 10 feedback-smtp.${var.region}.amazonses.com",
+    "${aws_sesv2_email_identity_mail_from_attributes.domain.mail_from_domain} TXT \"v=spf1 include:amazonses.com ~all\"",
+  ]
+}

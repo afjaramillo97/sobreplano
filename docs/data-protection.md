@@ -67,6 +67,11 @@ date it was read; check them again before each policy version.
 Routing. SES left the sandbox on 2026-12-23. Still to do by the owner: the SMTP key and "Send mail as"
 (docs/deploy.md, "The rights channel datos@").
 
+**SES's suppression list** (2026-12-24, from its documentation): on by default since 2019. An address
+that bounces for good, or that marks a code or a report as spam, stays in it until somebody removes it, so
+deleting an account does not clear it. The alerts do not use it (`infra/ses_alerts.tf`). To honour a
+deletion of such an address: `aws sesv2 delete-suppressed-destination --email-address …`.
+
 ## Facts the texts rely on
 
 Verified on 2026-12-19 unless said otherwise. Check them again before each policy version.

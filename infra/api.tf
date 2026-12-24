@@ -11,11 +11,14 @@ locals {
     OPENAI_API_KEY = var.ssm_openai_api_key_name
     RATE_LIMIT_KEY = var.ssm_rate_limit_key_name
     ORIGIN_SECRET  = var.ssm_origin_secret_name
+    ALERT_LINK_KEY = var.ssm_alert_link_key_name # it checks the unsubscribe links
   }
-  # The cleanups need the database; the corpus ingestion (SPEC 15c) also embeds new text.
+  # The cleanups need the database; the corpus ingestion (SPEC 15c) also embeds new text, and the
+  # alerts (SPEC 17b) sign their unsubscribe links.
   maintenance_ssm_parameters = {
     DATABASE_URL   = var.ssm_database_url_name
     OPENAI_API_KEY = var.ssm_openai_api_key_name
+    ALERT_LINK_KEY = var.ssm_alert_link_key_name
   }
 }
 
@@ -62,8 +65,8 @@ resource "aws_lambda_function" "api" {
   memory_size   = 512
   # The advisor's turn is capped at 60 s (SPEC 11c); 90 leaves room for the cold start.
   timeout = 90
-  # A cost cap and a cap on Supabase connections. Leaves 27 of the account's 40 unreserved
-  # (scraper 2, maintenance 1); AWS requires at least 10.
+  # A cost cap and a cap on Supabase connections. Leaves 26 of the account's 40 unreserved
+  # (scraper 2, maintenance 2); AWS requires at least 10.
   reserved_concurrent_executions = 10
 
   environment {
@@ -155,6 +158,22 @@ data "aws_iam_policy_document" "maintenance" {
     }
   }
 
+  # The alerts and the news (SPEC 17b), as their own sender and through their configuration set.
+  statement {
+    sid     = "SendAlerts"
+    actions = ["ses:SendEmail", "ses:SendRawEmail"]
+    resources = [
+      "arn:aws:ses:${var.region}:${local.account_id}:identity/*",
+      aws_sesv2_configuration_set.alerts.arn,
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = [var.alert_email_from]
+    }
+  }
+
   statement {
     sid       = "StoreReports"
     actions   = ["s3:PutObject"]
@@ -177,15 +196,19 @@ resource "aws_lambda_function" "maintenance" {
   memory_size   = 512
   # The corpus dry run took 59 s in this image (SPEC 15c, measured 2026-12-20): 300 s is enough.
   timeout = 300
-  # One run at a time: two cleanups racing would only repeat the same deletes.
-  reserved_concurrent_executions = 1
+  # Two, so a bounce that arrives while the alerts are leaving is not throttled (SPEC 17b). Two
+  # equal runs racing do no harm: the cleanups repeat the same deletes and each email is claimed.
+  reserved_concurrent_executions = 2
 
   environment {
     variables = {
-      SSM_PARAMETERS    = join(",", [for variable, name in local.maintenance_ssm_parameters : "${variable}=${name}"])
-      REPORT_EMAIL_TO   = var.alert_email
-      REPORT_EMAIL_FROM = var.report_email_from
-      REPORT_STORE      = "s3://${aws_s3_bucket.reports.bucket}"
+      SSM_PARAMETERS          = join(",", [for variable, name in local.maintenance_ssm_parameters : "${variable}=${name}"])
+      REPORT_EMAIL_TO         = var.alert_email
+      REPORT_EMAIL_FROM       = var.report_email_from
+      REPORT_STORE            = "s3://${aws_s3_bucket.reports.bucket}"
+      ALERTS_MODE             = var.alerts_mode
+      ALERT_EMAIL_FROM        = var.alert_email_from
+      ALERT_CONFIGURATION_SET = aws_sesv2_configuration_set.alerts.configuration_set_name
     }
   }
 

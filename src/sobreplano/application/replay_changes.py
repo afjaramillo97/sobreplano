@@ -39,7 +39,8 @@ def replay_changes(
                 for history in projects
                 if min({history.created_on, *history.price_days}) <= day
             ]
-            changes += detect_changes(before, now)
-            before = {state.project_id: state for state in now}
+            detection = detect_changes(before, now)
+            changes += detection.changes
+            before = {state.project_id: state for state in detection.photo}
     changes.sort(key=lambda c: (c.day, c.developer_slug, c.project, c.kind, c.unit or ""))
     return Replay(days, changes)

@@ -33,25 +33,26 @@ def test_the_history_is_replayed_run_by_run(session: Session) -> None:
     session.execute(
         update(ProjectRow).where(ProjectRow.id == project.id).values(created_at=created)
     )
-    for day in (1, 2, 4):
+    for day in (1, 2, 4, 5):
         add_run(session, developer, day)
     add_run(session, developer, 3, ScrapeRunStatus.FAILED)
     add_price(prices, a, 1, 300_000_000)
     add_price(prices, a, 2, 300_000_000)
-    add_price(prices, a, 3, 290_000_000)  # its run failed: compared on the 4th
+    add_price(prices, a, 3, 290_000_000)  # its run failed: it does not count as one of the two
     add_price(prices, a, 4, 290_000_000)
+    add_price(prices, a, 5, 290_000_000)
     add_price(prices, b, 2, 400_000_000)
+    add_price(prices, b, 4, 400_000_000)
     add_from_price(session, project, 4, 290_000_000)
-    catalog.update_unit_type_sold_on(b.id, date(2026, 10, 4))
+    catalog.update_unit_type_sold_on(b.id, date(2026, 10, 5))
 
     query = SqlCatalogHistoryQuery(session)
     histories = [h for h in query.histories() if h.listing.id == project.id]
     days = {developer.slug: query.run_days()[developer.slug]}
-    assert days[developer.slug] == [date(2026, 10, d) for d in (1, 2, 4)]
+    assert days[developer.slug] == [date(2026, 10, d) for d in (1, 2, 4, 5)]
     changes = replay_changes(histories, days).changes
-    # a's price on the 3rd was seen, but it is only news if the photo's own day has it too.
     assert [(c.day.day, c.kind, c.unit) for c in changes] == [
-        (2, ChangeKind.NEW_UNIT, "B"),
-        (4, ChangeKind.PRICE_DOWN, "A"),
-        (4, ChangeKind.UNIT_SOLD, "B"),
+        (4, ChangeKind.NEW_UNIT, "B"),
+        (5, ChangeKind.PRICE_DOWN, "A"),
+        (5, ChangeKind.UNIT_SOLD, "B"),
     ]

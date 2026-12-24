@@ -3,6 +3,10 @@
 Pure rules, no I/O. A photo is one ProjectState per project, taken after its developer's run.
 A false alert costs more than a missed one, so what is ambiguous is not told, and what looks
 like a scraper failure is held until the owner releases it.
+
+A price counts once two good runs in a row have seen it, and it is compared with the last price
+told, not with yesterday's: a price that goes and comes back in a day says nothing, and small
+moves add up until they are worth telling.
 """
 
 from collections import defaultdict
@@ -22,7 +26,9 @@ from sobreplano.domain.listings import (
     UnitTypeListing,
 )
 
-# A price that moves more than this from one photo to the next is held.
+# A price that moved less than this since the last one told is not told.
+MIN_PRICE_MOVE = Decimal("0.005")
+# A price that moved more than this since the last one told is held.
 MAX_PRICE_MOVE = Decimal("0.25")
 # Projects of one developer with a new price on one day: held above this share of the current
 # ones, and only from this many.
@@ -68,11 +74,15 @@ class UnitState:
     status: PublicationStatus
     price_cop: int | None
     priced_on: date | None
+    told_price_cop: int | None = None  # the last one told; the first one, if none was yet
 
 
 @dataclass(frozen=True)
 class ProjectState:
-    """A project in the photo of one day."""
+    """A project in the photo of one day, with what has been told of it until then.
+
+    A held change counts as told: it is waiting for the owner, not to be found again.
+    """
 
     project_id: UUID
     slug: str
@@ -84,11 +94,19 @@ class ProjectState:
     from_price_cop: int | None  # its own "Desde", the last one observed
     from_priced_on: date | None
     units: tuple[UnitState, ...]
+    told_from_price_cop: int | None = None
+    awaiting_price: bool = False  # its next price is told as the first one
 
     @property
-    def has_had_price(self) -> bool:
-        """Whether any price of it was ever observed, of a unit type or its own."""
-        return self.from_price_cop is not None or any(u.price_cop is not None for u in self.units)
+    def lacks_price(self) -> bool:
+        """Whether it never had a price, or is a launch without a current one.
+
+        A launch may show a price, take it down and publish the real one months later
+        (Reserva de los Bosques): that one is the news, even if it is the same.
+        """
+        if self.status is ProjectStatus.NO_PRICE:
+            return True
+        return self.sale_status is SaleStatus.LAUNCH and self.status is ProjectStatus.NOT_PUBLISHED
 
 
 @dataclass(frozen=True)
@@ -144,57 +162,126 @@ def _unit_state(unit: UnitTypeListing) -> UnitState:
     )
 
 
-def project_changes(before: ProjectState, now: ProjectState) -> list[Change]:
-    """What to tell about one project between two photos; empty when nothing is certain.
+def first_photo(state: ProjectState) -> ProjectState:
+    """The photo of a project never seen before: its prices are the ones to compare with."""
+    return replace(
+        state,
+        units=tuple(replace(unit, told_price_cop=unit.price_cop) for unit in state.units),
+        told_from_price_cop=state.from_price_cop,
+        awaiting_price=state.lacks_price,
+    )
 
-    Leaving the catalog is told alone, without the prices of that day. NOT_PUBLISHED is never
-    told, and neither is the return from it: nobody was told it had gone.
+
+def project_changes(before: ProjectState, now: ProjectState) -> tuple[list[Change], ProjectState]:
+    """What to tell about one project, and today's photo remembering what was told.
+
+    before is the photo of the developer's previous good run. Leaving the catalog is told
+    alone, without that day's prices. NOT_PUBLISHED is never told, and neither is the return
+    from it: nobody was told it had gone.
     """
+    now = _with_memory(before, now)
     if now.status in OFF_THE_MARKET:
         if now.status is before.status:
-            return []
+            return [], now
         gone = now.status is ProjectStatus.SOLD_OUT
-        return [_change(now, ChangeKind.SOLD_OUT if gone else ChangeKind.WITHDRAWN)]
+        return [_change(now, ChangeKind.SOLD_OUT if gone else ChangeKind.WITHDRAWN)], now
 
     changes: list[Change] = []
     if before.status in OFF_THE_MARKET and now.status is ProjectStatus.CURRENT:
         changes.append(_change(now, ChangeKind.BACK))
     if before.sale_status is SaleStatus.LAUNCH and now.sale_status is SaleStatus.SELLING:
         changes.append(_change(now, ChangeKind.ON_SALE))
-    if not before.has_had_price:
-        first = _lowest_price(now)
-        if first is not None:
-            changes.append(_change(now, ChangeKind.FIRST_PRICE, new_price_cop=first))
-        return changes
-    units = _unit_changes(before, now)
-    return [*changes, *units, *_from_price_change(before, now, units)]
+    changes.extend(_units_sold(before, now))
+    if now.awaiting_price:
+        first, now = _first_price(before, now)
+        return changes + first, now
+    units, now = _unit_prices(before, now)
+    own, now = _from_price(before, now, units)
+    return [*changes, *units, *own], now
 
 
-def _lowest_price(state: ProjectState) -> int | None:
-    prices = [u.price_cop for u in state.units if u.price_cop is not None]
-    if state.from_price_cop is not None:
-        prices.append(state.from_price_cop)
-    return min(prices, default=None)
+def _with_memory(before: ProjectState, now: ProjectState) -> ProjectState:
+    told = {unit.id: unit.told_price_cop for unit in before.units}
+    return replace(
+        now,
+        units=tuple(replace(unit, told_price_cop=told.get(unit.id)) for unit in now.units),
+        told_from_price_cop=before.told_from_price_cop,
+        awaiting_price=before.awaiting_price or now.lacks_price,
+    )
 
 
-def _unit_changes(before: ProjectState, now: ProjectState) -> list[Change]:
-    """Each unit type against itself: its price, its sale, or that it is new."""
+def _units_sold(before: ProjectState, now: ProjectState) -> list[Change]:
+    on_sale = {u.id for u in before.units if u.status is not PublicationStatus.SOLD}
+    return [
+        _unit_change(now, unit, ChangeKind.UNIT_SOLD)
+        for unit in now.units
+        if unit.status is PublicationStatus.SOLD and unit.id in on_sale
+    ]
+
+
+def _confirmed_units(before: ProjectState, now: ProjectState) -> set[UUID]:
+    """The unit types on sale whose price this run and the one before saw, the same."""
     known = {unit.id: unit for unit in before.units}
+    return {
+        unit.id
+        for unit in now.units
+        if unit.price_cop is not None
+        and unit.priced_on == now.day
+        and unit.status is not PublicationStatus.SOLD
+        and (old := known.get(unit.id)) is not None
+        and (old.price_cop, old.priced_on) == (unit.price_cop, before.day)
+    }
+
+
+def _from_price_confirmed(before: ProjectState, now: ProjectState) -> bool:
+    return (
+        now.from_price_cop is not None
+        and now.from_price_cop == before.from_price_cop
+        and (before.from_priced_on, now.from_priced_on) == (before.day, now.day)
+    )
+
+
+def _first_price(before: ProjectState, now: ProjectState) -> tuple[list[Change], ProjectState]:
+    """The lowest confirmed price of a project that was waiting for one."""
+    confirmed = _confirmed_units(before, now)
+    prices = [u.price_cop for u in now.units if u.id in confirmed and u.price_cop is not None]
+    own = now.from_price_cop if _from_price_confirmed(before, now) else None
+    if own is not None:
+        prices.append(own)
+    if not prices:
+        return [], now
+    now = replace(
+        now,
+        units=tuple(
+            replace(u, told_price_cop=u.price_cop) if u.id in confirmed else u for u in now.units
+        ),
+        told_from_price_cop=own if own is not None else now.told_from_price_cop,
+        awaiting_price=False,
+    )
+    return [_change(now, ChangeKind.FIRST_PRICE, new_price_cop=min(prices))], now
+
+
+def _unit_prices(before: ProjectState, now: ProjectState) -> tuple[list[Change], ProjectState]:
+    """Each unit type against itself: its confirmed price, or that it is new."""
+    confirmed = _confirmed_units(before, now)
     changes: list[Change] = []
+    units: list[UnitState] = []
     for unit in now.units:
-        old = known.get(unit.id)
-        if unit.status is PublicationStatus.SOLD:
-            if old is not None and old.status is not PublicationStatus.SOLD:
-                changes.append(_unit_change(now, unit, ChangeKind.UNIT_SOLD))
-        elif unit.price_cop is None or unit.priced_on != now.day:
-            continue  # not seen today: nothing to compare
-        elif old is None or old.price_cop is None:
-            if not _is_rename(unit, before, now):
-                changes.append(_unit_change(now, unit, ChangeKind.NEW_UNIT))
-        elif unit.price_cop != old.price_cop:
-            kind = _direction(old.price_cop, unit.price_cop)
-            changes.append(_unit_change(now, unit, kind, old_price_cop=old.price_cop))
-    return changes
+        told, price = unit.told_price_cop, unit.price_cop
+        if unit.id not in confirmed or price is None or (told is not None and _tiny(told, price)):
+            units.append(unit)
+            continue
+        if told is not None:
+            kind = _direction(told, price)
+            changes.append(_unit_change(now, unit, kind, old_price_cop=told))
+        elif not _is_rename(unit, before, now):
+            changes.append(_unit_change(now, unit, ChangeKind.NEW_UNIT))
+        units.append(replace(unit, told_price_cop=price))
+    return changes, replace(now, units=tuple(units))
+
+
+def _tiny(told: int, price: int) -> bool:
+    return abs(Decimal(price - told) / told) < MIN_PRICE_MOVE
 
 
 def _is_rename(unit: UnitState, before: ProjectState, now: ProjectState) -> bool:
@@ -212,32 +299,37 @@ def _is_rename(unit: UnitState, before: ProjectState, now: ProjectState) -> bool
     )
 
 
-def _from_price_change(
+def _from_price(
     before: ProjectState, now: ProjectState, units: Sequence[Change]
-) -> list[Change]:
+) -> tuple[list[Change], ProjectState]:
     """The project's own "Desde" against itself, when no unit type explains the move.
 
     It follows the cheapest home: it rises when that one is sold, which is not a price rise,
-    and it moves with a unit type whose own change is already told.
+    and it moves with a unit type whose own change is already told. Its first sight in a
+    project that already had prices is no change either (Velvet).
     """
-    old, new = before.from_price_cop, now.from_price_cop
-    if old is None or new is None or old == new or now.from_priced_on != now.day:
-        return []
-    kind = _direction(old, new)
+    told, new = now.told_from_price_cop, now.from_price_cop
+    if new is None or not _from_price_confirmed(before, now):
+        return [], now
+    if told is not None and _tiny(told, new):
+        return [], now
+    seen = replace(now, told_from_price_cop=new)
+    if told is None or _explained(told, new, now, units):
+        return [], seen
+    change = _change(now, _direction(told, new), old_price_cop=told, new_price_cop=new)
+    return [change], seen
+
+
+def _explained(told: int, new: int, now: ProjectState, units: Sequence[Change]) -> bool:
+    kind = _direction(told, new)
     if any(change.kind is kind or change.new_price_cop == new for change in units):
-        return []
-    if kind is ChangeKind.PRICE_UP:
-        seen_today = {
-            u.id
-            for u in now.units
-            if u.priced_on == now.day and u.status is not PublicationStatus.SOLD
-        }
-        if any(
-            u.status is PublicationStatus.CURRENT and u.price_cop == old and u.id not in seen_today
-            for u in before.units
-        ):
-            return []
-    return [_change(now, kind, old_price_cop=old, new_price_cop=new)]
+        return True
+    return kind is ChangeKind.PRICE_UP and any(
+        unit.price_cop is not None
+        and _tiny(told, unit.price_cop)
+        and (unit.status is PublicationStatus.SOLD or unit.priced_on != now.day)
+        for unit in now.units
+    )
 
 
 def _direction(old: int, new: int) -> ChangeKind:
@@ -274,25 +366,34 @@ def _unit_change(
     )
 
 
-def detect_changes(
-    before: Mapping[UUID, ProjectState], now: Iterable[ProjectState]
-) -> list[Change]:
-    """Every change between the last photo and today's, the suspicious ones already held.
+@dataclass(frozen=True)
+class Detection:
+    """What one run changed, and the photos to compare the next one with."""
 
-    Pass only the projects of developers whose run succeeded today. A project without an
-    earlier photo has no changes: nobody could follow it yet.
+    changes: list[Change]
+    photo: list[ProjectState]
+
+
+def detect_changes(before: Mapping[UUID, ProjectState], now: Iterable[ProjectState]) -> Detection:
+    """Every change since the last photo, the suspicious ones already held.
+
+    Pass only the projects of developers whose run succeeded today, and keep the photo: it
+    remembers what was told. A project without an earlier photo has no changes: nobody could
+    follow it yet.
     """
-    states = list(now)
-    changes = [
-        change
-        for state in states
-        if (old := before.get(state.project_id)) is not None
-        for change in project_changes(old, state)
-    ]
+    changes: list[Change] = []
+    photo: list[ProjectState] = []
     current: dict[str, int] = defaultdict(int)
-    for state in states:
+    for state in now:
         current[state.developer_slug] += state.status is ProjectStatus.CURRENT
-    return hold_suspicious(changes, current)
+        old = before.get(state.project_id)
+        if old is None:
+            photo.append(first_photo(state))
+            continue
+        found, remembered = project_changes(old, state)
+        changes += found
+        photo.append(remembered)
+    return Detection(hold_suspicious(changes, current), photo)
 
 
 def hold_suspicious(changes: Sequence[Change], current_projects: Mapping[str, int]) -> list[Change]:

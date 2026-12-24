@@ -11,13 +11,19 @@ developer. It reuses the API's own statuses (`domain/listings.py`) and creates n
 
 | Change | When |
 | --- | --- |
-| `price_down`, `price_up` | A unit type against itself, seen in today's run; or the project's own "Desde" when no unit type explains the move |
-| `first_price` | A project that never had any price has one: the lowest |
+| `price_down`, `price_up` | A unit type against itself; or the project's own "Desde" when no unit type explains the move |
+| `first_price` | A project that never had a price has one, or a launch without a current price publishes again, even the same price: the lowest |
 | `new_unit` | A unit type never seen before, in a project that already had prices |
 | `unit_sold` | A unit type turns `sold` |
 | `on_sale` | `launch` turns `selling` |
 | `sold_out`, `withdrawn` | The project's status. Told alone, without that day's prices |
 | `back` | From `sold_out` or `withdrawn` to `current` |
+
+**A price counts when two good runs in a row see it**, the same, for the four kinds that carry one.
+It is compared with **the last price told**, not with yesterday's, and a move under **0.5 %** is not
+told: it stays compared with that price, so small moves add up. The photo remembers what was told
+(`told_price_cop`, `told_from_price_cop`, `awaiting_price`). A held change counts as told, so it is
+not found again every day; discarding one must put the earlier price back (step 5).
 
 What is **not** told, on purpose:
 
@@ -30,7 +36,7 @@ What is **not** told, on purpose:
 
 | Reason | Rule |
 | --- | --- |
-| `big_move` | A price moved more than 25 % |
+| `big_move` | A price moved more than 25 % since the last one told |
 | `many_repriced` | More than 30 % of a developer's current projects changed price on one day, and at least 5 |
 | `many_leaving` | 3 or more projects of a developer turned `sold_out` or `withdrawn`, or sold a unit type, on one day |
 
@@ -51,42 +57,75 @@ Run on 2026-12-24 over production: 5,640 unit type prices from 2026-10-28 and 78
 | Week of | price_down | price_up | first_price | new_unit | unit_sold | withdrawn | sent | held |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2026-10-26 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 2026-11-02 | 5 | 4 | 1 | 2 | 0 | 0 | 12 | 0 |
-| 2026-11-09 | 5 | 6 | 0 | 1 | 0 | 0 | 12 | 0 |
-| 2026-11-16 | 4 | 2 | 0 | 2 | 0 | 0 | 8 | 0 |
-| 2026-11-23 | 3 | 6 | 0 | 1 | 0 | 0 | 10 | 0 |
-| 2026-11-30 | 14 | 20 | 0 | 13 | 0 | 3 | 7 | 43 |
-| 2026-12-07 | 5 | 3 | 0 | 1 | 0 | 0 | 9 | 0 |
-| 2026-12-14 | 6 | 19 | 1 | 0 | 0 | 0 | 26 | 0 |
-| 2026-12-21 | 0 | 1 | 0 | 0 | 8 | 0 | 1 | 8 |
+| 2026-11-02 | 0 | 1 | 1 | 2 | 0 | 0 | 4 | 0 |
+| 2026-11-09 | 3 | 3 | 0 | 0 | 0 | 0 | 6 | 0 |
+| 2026-11-16 | 3 | 2 | 0 | 3 | 0 | 0 | 8 | 0 |
+| 2026-11-23 | 0 | 4 | 0 | 1 | 0 | 0 | 5 | 0 |
+| 2026-11-30 | 8 | 17 | 0 | 13 | 0 | 3 | 5 | 36 |
+| 2026-12-07 | 2 | 3 | 0 | 1 | 0 | 0 | 6 | 0 |
+| 2026-12-14 | 3 | 16 | 0 | 0 | 0 | 0 | 19 | 0 |
+| 2026-12-21 | 1 | 0 | 1 | 0 | 8 | 0 | 2 | 8 |
 
-The kinds count sent and held together. In all, 85 sent and 51 held. The 85 fall on 67 pairs of
-project and day, in 27 projects: about 2.5 emails per project in eight weeks, and none for the rest.
+The kinds count sent and held together. The replay takes every held change as released.
+
+### Before and after the two-run rule
+
+The first version told a price the day it was seen, against the previous photo.
+
+| Week of | sent before | sent now | held before | held now |
+| --- | ---: | ---: | ---: | ---: |
+| 2026-10-26 | 0 | 0 | 0 | 0 |
+| 2026-11-02 | 12 | 4 | 0 | 0 |
+| 2026-11-09 | 12 | 6 | 0 | 0 |
+| 2026-11-16 | 8 | 8 | 0 | 0 |
+| 2026-11-23 | 10 | 5 | 0 | 0 |
+| 2026-11-30 | 7 | 5 | 43 | 36 |
+| 2026-12-07 | 9 | 6 | 0 | 0 |
+| 2026-12-14 | 26 | 19 | 0 | 0 |
+| 2026-12-21 | 1 | 2 | 8 | 8 |
+| **Total** | **85** | **55** | **51** | **44** |
+
+| | before | now |
+| --- | ---: | ---: |
+| Price changes sent | 76 | 46 |
+| Of them, back to a price already seen | 25 | 13 |
+| Pairs of project and day (one email each, for who follows only that project) | 67 | 42 |
+| Projects with something sent | 27 | 22 |
 
 ### The cases the spec asks about
 
 - **Velvet and Puerto Vallarta (18 Dec): no false alert.** They stopped printing a price per unit
   type, turned `not_published` on the 20th and came back on the 22nd with their own "Desde". Nothing is
-  sent: neither their leaving, nor their return, nor Velvet's $619.8 M "Desde" against the $576.3 M of
-  its old unit type. The only alert about Puerto Vallarta is a true `first_price` on 17 Dec.
+  sent about Velvet: neither its leaving, nor its return, nor its $619.8 M "Desde" against the $576.3 M
+  of its old unit type. Puerto Vallarta had its first price for one day (17 Dec), so its `first_price`
+  is told on 23 Dec, when two runs have seen it.
 - **Verdeventura (renamed in the 3 Dec run): no false alert.** "Tipo A" and "Tipo B" (46 m²) replace
   three unit types of 46 m² that disappear that day, so neither is new.
+- **San Agustín (244.3, 208.8 and 244.3 on 13, 14 and 15 Dec): nothing is sent.** The first version
+  sent two emails.
+- **Reserva de los Bosques:** a launch, priced at $2,905.2 M until 3 Dec. Its next price will be a
+  `first_price`, even if it is the same.
 
 ### What was held
 
-- **30 Nov, Londoño Gómez, 25 changes** (`many_repriced`, 9 of 15 projects). The first good run after
-  four days of failures.
-- **3 Dec, Londoño Gómez, 15 changes** (`many_repriced`, 5 of 14).
+- **1 Dec, Londoño Gómez, 20 changes** (`many_repriced`, 7 of 15 projects). The site after four days of
+  failures, seen by its second good run.
+- **4 Dec, Londoño Gómez, 13 changes** (`many_repriced`, 5 of 14).
 - **2 Dec, three `withdrawn`** (`many_leaving`): Acuarela del Parque, Art City and Réflex Living. They
   were true, and would have been released.
 - **22 Dec, eight `unit_sold`** (`many_leaving`, 3 projects). SPEC 16's scraper had just learned to
   read "Vendido": they had been sold for an unknown time.
 
-### What the history adjusted
+### The limits, checked against this history
 
-- **25 % stays, with little margin.** It never fired. The largest true moves are 24.9 % (Tayrona,
-  16 Dec) and 24.5 % (Puerto Sereno, 18 Dec), so a lower threshold would hold real prices.
-- **A mass day holds everything of that developer.** Holding only the prices of 30 Nov would have sent
+- **25 % stays.** It never fires. The largest moves sent are Tayrona (−19.9 % and then +24.9 %) and
+  Puerto Sereno (−19.8 % and +24.5 %), all published by the developer. The limit is tighter for a price
+  that comes back: a fall of 20 % needs a rise of 25 % to return. A larger offer would be sent, and its
+  end held until the owner releases it.
+- **30 % and 5 projects stay.** The two days held had 47 % and 36 %; the next busiest day of any
+  developer has 16 % (4 of 25). The 4 Dec day is at the minimum of 5: with 6 it would have gone out.
+- **3 projects leaving stays.** The two-run rule does not touch it: `withdrawn` already needs three runs.
+- **A mass day holds everything of that developer.** Holding only the prices of 1 Dec would have sent
   12 `new_unit`, three of them Verdeventura's.
 - **`unit_sold` counts for `many_leaving`.** Without it, the eight of 22 Dec would have gone out.
 - **`back` only from `sold_out` or `withdrawn`.** From `not_published` it would have sent 9 returns in
@@ -94,11 +133,12 @@ project and day, in 27 projects: about 2.5 emails per project in eight weeks, an
 
 ### What to know before sending
 
-- **Capital's prices come and go.** 25 of the 76 price changes sent return to a price already seen for
-  that unit type, all of them Capital's (Bulevar Verde 68 m²: 435.7, 412.6, 435.7, 407.9, 435.7,
-  407.9). For Tayrona, Bulevar Verde and Puerto Sereno in December the stored pages were checked: their
-  text changes that day, so it is what the developer publishes and not an extraction error.
-- **Many moves are tiny.** 20 of the 76 are under 0.5 %, and 3 of those under 0.1 %.
+- **Capital's prices still come and go, more slowly.** 13 of the 46 price changes sent return to an
+  earlier price after at least two runs: Bulevar Verde 68 m² has five (435.7, 412.6, 435.7, 407.9,
+  435.7, 407.9). For Tayrona, Bulevar Verde and Puerto Sereno in December the stored pages were checked:
+  their text changes that day, so it is what the developer publishes and not an extraction error.
+- **The two-run rule covers prices only.** `sold_out`, `unit_sold` and `on_sale` are told the first time
+  a run reads them, so a page misread on one day would go out if it is one or two projects.
 
 ### Limits of the replay
 

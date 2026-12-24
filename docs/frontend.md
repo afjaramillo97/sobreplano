@@ -369,7 +369,7 @@ Everything is computed in the browser: no API call, and income and savings never
 | Page | Island | What the build hands it |
 | --- | --- | --- |
 | `/calculadora/` | `finance/Calculator.tsx` (`client:load`) | The catalog as `SearchItem`s, to count what fits, and the reference rate |
-| `/proyectos/{slug}/` | `finance/AffordabilityBlock.tsx` (`client:visible`) and `compare/CompareButton.tsx` (`client:idle`) | The "desde" price, its unit type and day, the rate |
+| `/proyectos/{slug}/` | `finance/AffordabilityBlock.tsx` (`client:visible`) and `compare/CompareButton.tsx` and `follow/FollowButton.tsx` (`client:visible` too: loaded with the page, they delayed the first photo on a phone and the LCP went over 2.5 s) | The "desde" price, its unit type and day, the rate |
 | `/comparar/?p=a,b,c` | `compare/Comparison.tsx` (`client:load`) | `CompareItem`s (`lib/compare.ts`): current unit types with both areas, and the rate |
 
 - **Maths:** `web/src/lib/finance.ts` is the port of `domain/finance.py` (decimals, never floats). `uv run python -m sobreplano.interface.cli.finance_vectors` writes what Python gives for fixed inputs to `web/tests/fixtures/finance-vectors.json`; `--check` fails CI if the file is stale. Change a formula in both places, then regenerate.

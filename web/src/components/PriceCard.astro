@@ -5,7 +5,8 @@
 // 13 and 16). A price of the whole project says so: it belongs to no unit type. Under the developer's
 // link, the soft "Pregúntale al asesor" opens the advisor with this project (SPEC 11c), and
 // "Agregar al comparador" (SPEC 11d), a small island, as the heart at the right of the price
-// (SPEC 17b).
+// (SPEC 17b). Both load when they come into view: on a phone they are far below the gallery, and
+// React would delay its first photo.
 import { buttonVariants } from "@/components/ui/button";
 import { ALERTS_ENABLED } from "@/lib/account/config";
 import { formatDate, formatMillions } from "@/lib/format";
@@ -119,7 +120,7 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
   {
     ALERTS_ENABLED && (
       <div class="absolute top-6 right-6">
-        <FollowButton client:idle slug={project.slug} name={project.name} />
+        <FollowButton client:visible slug={project.slug} name={project.name} />
       </div>
     )
   }
@@ -164,5 +165,5 @@ const lastSeenOn = lastSeen?.observedOn ? formatDate(lastSeen.observedOn) : null
   >
     Pregúntale al asesor
   </a>
-  <CompareButton client:idle slug={project.slug} />
+  <CompareButton client:visible slug={project.slug} />
 </section>

@@ -189,6 +189,8 @@ test.describe("¿Me alcanza?", () => {
 
   test("asks for income and savings in the block when nothing is saved", async ({ page }) => {
     await page.goto("/proyectos/balcones-del-ajizal/");
+    // The buttons of the price card also load when they come into view.
+    await page.getByRole("button", { name: "Agregar al comparador" }).scrollIntoViewIfNeeded();
     await block(page).scrollIntoViewIfNeeded();
     await hydrated(page);
     await fill(page, "8000000", "90000000");

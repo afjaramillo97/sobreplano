@@ -23,9 +23,14 @@ const PERMISSION = /^Autorizo que Sobreplano me envíe por correo los avisos/;
 
 const heart = (page: Page, name = NAME) => page.getByRole("button", { name: `Seguir ${name}`, exact: true });
 
-/** The project page's other islands wait to be looked at, so `hydrated` would never end there. */
-const heartReady = (page: Page) =>
-  expect(page.locator('astro-island[ssr]:has(button[aria-label^="Seguir "])')).toHaveCount(0);
+/**
+ * Looks at the heart and waits for it: like the project page's other islands, it loads when it comes
+ * into view, so `hydrated` would never end there.
+ */
+const heartReady = async (page: Page) => {
+  await page.getByRole("button", { name: /^Seguir / }).first().scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island[ssr]:has(button[aria-label^="Seguir "])')).toHaveCount(0);
+};
 
 const followed = (slug: string, last_change: Follow["last_change"] = null): Follow => ({
   slug,

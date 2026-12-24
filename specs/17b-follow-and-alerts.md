@@ -1,13 +1,13 @@
 # SPEC 17b — Seguir, avisar y guardar
 
 > **Estado:** aprobado
-> **Depende de:** SPEC 17a en producción, SES fuera del sandbox
+> **Depende de:** SPEC 17a en producción, SES fuera del sandbox (las dos cosas, desde el 23 de diciembre)
 > **Fecha:** 2026-12-22
 > **Objetivo:** Que una persona siga proyectos y búsquedas y reciba un correo **solo cuando algo cambia**: un precio, una tipología vendida, un lanzamiento, una norma. Y que lo que guarda (perfil, simulación, respuestas del asesor) la acompañe en todos sus dispositivos.
 
 Se implementa en dos partes, en este orden. **La parte A se publica sola**; la B puede esperar.
 
-- **Parte A, seguir y avisar:** corazón, búsquedas guardadas, detector de cambios, correo diario y noticias.
+- **Parte A, seguir y avisar:** corazón, búsquedas guardadas, detector de cambios, correo semanal o diario, y noticias.
 - **Parte B, guardar:** perfil de subsidio, simulación y respuestas del asesor en la cuenta.
 
 ## Por qué existe este spec
@@ -62,7 +62,7 @@ La persona no se registra por tener una cuenta, sino por lo que no consigue en o
 - Se guarda el estado normalizado (`SearchState`), **sin el orden ni la zona visible del mapa**, y la ventana lo dice.
 - Al crearla se anotan los proyectos que ya cumplen: **solo se avisa de los que empiecen a cumplir después**, porque son nuevos, volvieron al catálogo o su precio entró en el rango. Cada proyecto avisa una vez por búsqueda.
 - **Filtros nuevos:** `lanzamiento=1` (`sale_status = launch`) y `vis=1` (`housing_class` en `vis`, `vip` o `vis_vip`). El de VIS aclara: "Solo los que la constructora anuncia como VIS". Hoy son 11 de 54; el resto está sin clasificar, no descartado.
-- **Lanzamientos sin precio:** un proyecto `launch` que nunca ha tenido precio entra al listado como **"Lanzamiento · precio por publicar"**, al final del orden por precio y fuera de cualquier filtro de precio. Hoy es solo Reserva de los Bosques, y es el caso en que más sirve seguir: el aviso es su primer precio. El informe de salud deja de reportarlo cada lunes.
+- **Lanzamientos sin precio vigente:** un proyecto `launch` en `no_price` o `not_published` entra al listado como **"Lanzamiento · sin precio publicado"**, al final del orden por precio y fuera de cualquier filtro de precio. Si alguna vez tuvo precio, la tarjeta lo dice con su fecha: "Último precio: $ 2.905.200.000, el 3 dic 2026". No dice "por publicar", porque Reserva de los Bosques, el único caso de hoy, sí publicó entre el 30 de octubre y el 3 de diciembre. Seguirlo sirve para saber cuándo vuelve a tener precio. El informe de salud lo reporta hasta que cumple 14 corridas sin precio y después calla.
 
 ### Detector de cambios
 
@@ -71,25 +71,32 @@ Después de las corridas, la tarea `detect_changes` compara el catálogo con la 
 | Cambio | Cuándo | En el correo |
 | --- | --- | --- |
 | `price_down`, `price_up` | El precio de **una misma tipología**, o el "desde" propio del proyecto | "Apartamento 62 m²: bajó de $ 310.000.000 a $ 298.000.000 (−3,9 %)" |
-| `first_price` | Un proyecto sin precio publica el primero | "Ya tiene precio: desde $ 280.000.000" |
+| `first_price` | Un proyecto que nunca tuvo precio publica el primero, o un lanzamiento sin precio vigente vuelve a publicarlo, aunque sea el mismo de antes | "Ya tiene precio: desde $ 280.000.000" |
 | `new_unit` | Una tipología nueva | "Nueva tipología: 71 m², $ 345.000.000" |
 | `unit_sold` | Una tipología pasa a `sold` | "Se vendió la tipología de 62 m²" |
 | `on_sale` | `launch` pasa a `selling` | "Pasó de lanzamiento a venta" |
 | `sold_out`, `withdrawn` | El estado del proyecto | "La constructora lo da por vendido" / "Ya no aparece en el sitio de la constructora" |
-| `back` | Vuelve a `current` | "Volvió al catálogo" |
+| `back` | De `sold_out` o `withdrawn` vuelve a `current`. Si su salida sigue retenida, se descartan las dos | "Volvió al catálogo" |
 
 - **Nunca se anuncia una subida del "desde" del proyecto como subida de precio** si lo que pasó es que se vendió la tipología más barata: se comparan tipologías consigo mismas.
-- `not_published` no avisa: es ambiguo (un renombre lo produce, como en Verdeventura).
+- `not_published` no avisa, ni al irse ni al volver: es ambiguo (un renombre lo produce, como en Verdeventura). La única excepción es la vuelta de un lanzamiento (`first_price`).
+- **Un precio se avisa cuando se ve dos corridas buenas seguidas**, y se compara con **el último precio avisado**, no con el de ayer. San Agustín bajó de $ 244,3 M a $ 208,8 M solo el 14 de diciembre: sin esta regla salían dos avisos seguidos, "bajó 14,5 %" y "subió 17 %". El costo es un día de demora.
+- **"Vendido" (proyecto o tipología) y "volvió al catálogo" también necesitan dos corridas:** una página mal leída un día no dice nada. `withdrawn` ya espera tres.
+- **Un movimiento de menos de 0,5 % no se avisa.** Como se compara con el último avisado, varias subidas pequeñas sí se suman y avisan al pasar de 0,5 %.
+- **Si el precio vuelve a uno ya visto, el correo lo dice:** "Volvió a $ 435.700.000, el precio que tenía el 10 dic". Constructora Capital sube y baja entre los mismos precios, y es lo que publica, no un error: son 13 de los 46 cambios de precio de la historia. La fecha es la del último día en que se observó ese precio y sale de `price_observations` (o `project_price_observations`), no de los avisos.
 - Si la corrida de una constructora falló, ese día no se detecta nada de ella.
 - **Retención automática.** Un cambio queda `held` y no se envía si:
   - un precio se movió más de 25 % en un día;
   - más de 30 % de los proyectos vigentes de una constructora cambiaron de precio el mismo día (con un mínimo de 5);
   - 3 o más proyectos de una constructora pasaron a `sold_out` o `withdrawn` el mismo día.
-- Lo retenido llega a Andrés en un correo ese mismo día. `release_changes --developer … --day …` lo libera o lo descarta. **Una subida general de una constructora es real y pasará**: por eso se retiene y no se borra.
+- Los dos últimos casos retienen **todo** lo de esa constructora ese día, y una tipología vendida cuenta para el límite de 3 proyectos.
+- Lo retenido llega a Andrés en un correo ese mismo día. `release_changes --developer … --day …` lo libera o lo descarta. **Una subida general de una constructora es real y pasará**: por eso se retiene y no se borra. Al descartar un precio se recuerda, para que no se vuelva a encontrar cada día ni se avise cuando termine.
+- **Las búsquedas guardadas comparan con los precios ya avisados**, no con los de hoy: un precio de un día no mete a nadie en un rango.
 
 ### El correo
 
-- **Uno al día como máximo, y solo si hay algo.** Diario (por defecto) o semanal, los lunes.
+- **Uno al día como máximo, y solo si hay algo.** **Semanal (por defecto), los lunes, o diario.** Si el lunes es festivo, el resumen llega el siguiente día hábil.
+- **El semanal cuenta el cambio neto:** compara el precio del envío anterior con el de hoy. Uno que subió y volvió a su valor en la semana no aparece.
 - Sale a las 8:23, de lunes a sábado y nunca en festivo; lo del domingo o festivo llega el siguiente día hábil. Es el horario de la Ley 2300 de 2023, aunque un aviso que la persona pidió quizá no lo exija.
 - Desde `alertas@viviendasobreplano.com`. Asunto con el dato, no con un gancho: "Velvet bajó a $ 605.000.000" o "3 cambios en tus proyectos".
 - Cuerpo: cada proyecto con su cambio, precio anterior y nuevo, fecha y enlace a la ficha; después, los que empezaron a cumplir cada búsqueda. **Una línea fija:** "Precios que publica la constructora. Confírmalos con su sala de ventas."
@@ -134,17 +141,17 @@ Dos temas que se activan aparte en `/cuenta/` y en un botón "Avísame" donde vi
 
 ## Diseño visual
 
-Las mismas reglas del 17a: manda el kit Estatery, se cambia solo lo necesario, y cada parte empieza con una maqueta junto a la pantalla del kit que Andrés aprueba antes de programar.
+Las mismas reglas del 17a: manda el kit Estatery, se cambia solo lo necesario, y cada parte empieza con una maqueta junto a la pantalla del kit que Andrés aprueba antes de programar. **La de la parte A está aprobada** _(Andrés, 24 dic)_: [Sobreplano: seguir y avisar](https://claude.ai/artifact/1TQDany542N1wx3mCtYzA7), con las cuatro pantallas y la pregunta de permiso, en computador y celular. Donde la maqueta y este texto difieran, manda este texto.
 
 | Pieza | Pantalla del kit | Se toma | Se cambia y por qué |
 | --- | --- | --- | --- |
-| Corazón en la tarjeta | *Dashboard Renter - Favorited Properties*, *Login* (web) | Círculo blanco de 48 px con borde, **dentro de la tarjeta, a la derecha del precio**; contorno morado sin seguir, relleno rojo al seguir | Nada: así no compite con "Comparar", que ya ocupa la esquina de la foto. Lleva `aria-pressed` y un nombre ("Seguir Velvet"), para no depender del color |
-| Siguiendo | *Favorited Properties v1* | Barra con filtro y orden sobre las tarjetas; tres columnas, y una en el celular | Cada tarjeta suma su último cambio con fecha. Sin "Remove all" ni cambio de vista: un borrado masivo no hace falta |
+| Corazón en la tarjeta | *Dashboard Renter - Favorited Properties*, *Login* (web) | Círculo blanco de 48 px con borde, **dentro de la tarjeta, a la derecha del precio**; contorno morado sin seguir, relleno rojo al seguir | "Desde" pasa encima del precio: con el corazón al lado, "$ 1.645,7 millones" no cabe en una línea. El corazón no compite con "Comparar", que ya ocupa la esquina de la foto. Lleva `aria-pressed` y un nombre ("Seguir Velvet"), para no depender del color |
+| Siguiendo | *Favorited Properties v1* | Barra con filtro y orden sobre las tarjetas; una columna en el celular | Dos columnas y no tres: el menú de `/cuenta/` ocupa la izquierda. Cada tarjeta termina con su último cambio y su fecha, en lugar de la cinta de cambio. Sin "Remove all" ni cambio de vista: un borrado masivo no hace falta |
 | Búsquedas guardadas | El kit no trae; ancla en la lista de *Dashboard Property Manager - Notification* | Fila con título, fecha y borde | El título es el nombre de la búsqueda; debajo, los filtros en los chips del buscador y cuántos proyectos cumplen hoy |
-| Avisos | *Settings - Notifications* | Interruptor general, grupos con casillas y separadores, opciones de radio al final | Radio: "Diario" o "Semanal". Es la tercera pestaña de `/cuenta/` |
+| Avisos | *Settings - Notifications* | Interruptor general, grupos con casillas y separadores, opciones de radio al final | Radio: "Semanal", primero y marcado, y "Diario". Es una pestaña de `/cuenta/` |
 | Preguntas de permiso | La ventana del 17a | — | Dos botones: principal y `outline` |
 | Respuestas guardadas | *Message* | La burbuja del asesor | Con la fecha en primer lugar |
-| "Lanzamiento · precio por publicar" | La etiqueta de venta que ya existe (SPEC 16) | — | El texto va donde iría el precio, en `text-secondary` |
+| "Lanzamiento · sin precio publicado" | La etiqueta de venta que ya existe (SPEC 16) | — | El texto va donde iría el precio, en `text-secondary` |
 
 - **El rojo del corazón es el del kit** y es el único uso nuevo de ese color fuera de borrar y de los errores. No contradice la regla 4 de `web/DESIGN.md`: el cambio de precio sigue en el morado del kit, nunca en verde ni rojo. Se agrega su par a `contrast-pairs.json` (3:1).
 - **Navegación:** "Siguiendo" y "Búsquedas" van en el menú del usuario y como pestañas de `/cuenta/`, no en la cabecera principal, que sigue igual para quien no tiene cuenta.
@@ -170,9 +177,9 @@ Migraciones `0018_follow_and_alerts` (parte A) y `0019_account_data` (parte B). 
 
 > **Avisos por correo (opcional)**
 >
-> Responsable: Andrés Felipe Jaramillo Rueda, persona natural, Itagüí (Antioquia). Contacto: datos@viviendasobreplano.com.
+> Responsable: Andrés Felipe Jaramillo Rueda · datos@viviendasobreplano.com
 >
-> Usaremos tu correo y lo que sigues en tu cuenta **solo para avisarte de lo que elijas**: cambios en los proyectos y búsquedas que guardes, y noticias sobre subsidios o el salario mínimo si las activas. Recibirás máximo un correo al día con tus cambios, de lunes a sábado. No incluyen publicidad, y las constructoras no saben que sigues sus proyectos.
+> Usaremos tu correo y lo que sigues en tu cuenta **solo para avisarte de lo que elijas**: cambios en los proyectos y búsquedas que guardes, y noticias sobre subsidios o el salario mínimo si las activas. Recibirás un resumen semanal de tus cambios o, si lo eliges, máximo un correo al día, de lunes a sábado. No incluyen publicidad, y las constructoras no saben que sigues sus proyectos.
 >
 > Es voluntario: tu cuenta funciona igual sin avisos. Puedes cambiarlos en "Mi cuenta" o darte de baja con un clic en cada correo. Más en la [Política de tratamiento de datos](/privacidad/).
 >
@@ -182,7 +189,7 @@ Migraciones `0018_follow_and_alerts` (parte A) y `0019_account_data` (parte B). 
 
 > **Guardar tus datos en tu cuenta (opcional)**
 >
-> Responsable: Andrés Felipe Jaramillo Rueda, persona natural, Itagüí (Antioquia). Contacto: datos@viviendasobreplano.com.
+> Responsable: Andrés Felipe Jaramillo Rueda · datos@viviendasobreplano.com
 >
 > Hoy tu perfil de subsidio (rango de ingresos y caja de compensación) y tu simulación (ingreso, ahorro y datos del crédito) viven solo en este navegador. Si lo autorizas, guardaremos en tu cuenta los que elijas, en servidores en Estados Unidos, **solo para que los tengas en todos tus dispositivos**. No los usamos para nada más ni los compartimos con constructoras, bancos ni otras empresas.
 >
@@ -190,7 +197,7 @@ Migraciones `0018_follow_and_alerts` (parte A) y `0019_account_data` (parte B). 
 >
 > - [ ] Autorizo que Sobreplano guarde en mi cuenta los datos que elija de mi perfil de subsidio y mi simulación, en los términos anteriores.
 
-**Política v4:** la v3 con lo seguido, los avisos y los datos sincronizados en las secciones 2, 6 y 8; "Datos que nunca salen de tu navegador" pasa a "salvo que los guardes en tu cuenta"; y la sección 10 distingue los avisos que la persona pide de la publicidad, que sigue sin existir. Se anuncia 3 días antes, como la v3. Si la parte B sale después, sus párrafos van en una v5.
+**Política v4:** la v3 con lo seguido, los avisos y los datos sincronizados en las secciones 2, 6 y 8; "Datos que nunca salen de tu navegador" pasa a "salvo que los guardes en tu cuenta"; y la sección 10 distingue los avisos que la persona pide de la publicidad, que sigue sin existir. **Se anuncia 3 días antes en el pie:** la v3 pudo regir el mismo día porque no existía ninguna cuenta; ahora ya las hay. Si la parte B sale después, sus párrafos van en una v5.
 
 ## Plan de implementación
 
@@ -198,16 +205,18 @@ Un commit por paso, en inglés.
 
 **Parte A**
 
-1. **Detector contra la historia, antes de enviar nada.** `domain/changes.py` y un CLI de solo lectura que lo corre sobre todas las observaciones guardadas desde la primera. En `docs/alerts.md`: cuántos cambios de cada tipo por semana, cuáles se habrían retenido, y si Velvet y Puerto Vallarta (18 dic) y los renombres de Verdeventura (2 dic) habrían generado un aviso falso. **Los umbrales de retención se ajustan con esos datos.** Commit `feat:`.
+1. **Detector contra la historia, antes de enviar nada.** `domain/changes.py` y un CLI de solo lectura que lo corre sobre todas las observaciones guardadas desde la primera. En `docs/alerts.md`: cuántos cambios de cada tipo por semana, cuáles se habrían retenido, y si Velvet y Puerto Vallarta (18 dic) y los renombres de Verdeventura (2 dic) habrían generado un aviso falso. **Los umbrales de retención se ajustan con esos datos.** Commit `feat:`. _(Hecho el 24 dic, con las reglas de las dos corridas, el 0,5 % y la vuelta de un lanzamiento: 55 cambios enviados y 44 retenidos en ocho semanas, sin avisos falsos en los tres casos ni en San Agustín. Antes de esas reglas eran 85 y 51.)_ `project_states` guarda lo ya avisado de cada proyecto y tipología.
 2. **Reglas de búsqueda en Python**, con vectores compartidos con `search.ts`; filtros `lanzamiento` y `vis`; lanzamientos sin precio en el listado. Commit `feat:`.
 3. **Esquema `0018`** y repositorios. Commit `feat:`.
-4. **API** de seguir, búsquedas y avisos; contrato exportado. Commit `feat:`.
-5. **Tareas** `detect_changes` y `send_alerts`, festivos de Colombia (dependencia `holidays`, solo en la imagen de mantenimiento) y `release_changes`. **Dos semanas en sombra:** detecta y le manda a Andrés el correo que habría salido, sin enviar a nadie más. Commit `feat:`.
+4. **API** de seguir, búsquedas y avisos; contrato exportado. Los motivos nuevos (`follow`, `saved_search`, `topic`, y en la parte B `save_note` y `sync`) van en tres sitios a la vez: `PromptReason`, la restricción de `site_events_daily` y `PROMPT_REASONS` del Worker. De paso, `SupabaseTokenVerifier` sigue usando, hasta 24 horas, las claves que ya tiene si el JWKS no responde al refrescarlas: hoy una caída corta de Supabase da 503 a quien tiene un token válido. Commit `feat:`.
+5. **Tareas** `detect_changes` y `send_alerts`, festivos de Colombia (dependencia `holidays`, solo en la imagen de mantenimiento) y `release_changes`. **Dos semanas en sombra:** detecta y le manda a Andrés el correo que habría salido, sin enviar a nadie más. **Van las dos copias:** la diaria y, el primer día hábil de la semana, también la semanal, que es la que recibirá casi todo el mundo. Commit `feat:`.
 6. **Correo:** `SesMailer` con destinatario y cabeceras por mensaje, plantillas, baja y rebotes. Commit `feat:`.
 7. **Sitio:** corazón, búsquedas, avisos en `/cuenta/`, `/alertas/baja/`, y los motivos `follow`, `saved_search` y `topic` en `auth_prompt`. Maqueta aprobada antes de programar, y capturas junto al kit en el PR. Commit `feat:`.
 8. **Legal:** aviso `alerts` v1 en dos idiomas y política v4. Commit `feat:`.
 9. **Noticias:** `news/`, `send-news.yml` y la tarea `send_news`. Commit `feat:`.
-10. **Infraestructura:** programación, remitente, configuration set, SNS, `ALERT_LINK_KEY` y alarma de quejas. `terraform apply` con el OK de Andrés. Commit `feat:`.
+10. **Infraestructura:** programación, remitente, configuration set, SNS, `ALERT_LINK_KEY` y alarma de quejas. `terraform apply` con el OK de Andrés. Commit `feat:`. Dos ajustes por lo visto en el 17a:
+    - `sobreplano-ses-sends` avisa con 100 correos por hora **de toda la cuenta**: con 100 personas recibiendo avisos a las 8:23 sonaría cada mañana. Los avisos llevan su configuration set y la alarma de los códigos deja de contarlos.
+    - **Outlook dejó el código en no deseado** (`docs/backlog.md`). Antes de encender los avisos se agrega el MAIL FROM propio, que ayuda pero no garantiza nada con Outlook, y se repite la prueba en Gmail y Outlook. Si los avisos caen ahí, no se encienden: su reputación es la del mismo dominio que los códigos.
 
 **Parte B**
 
@@ -218,11 +227,13 @@ Un commit por paso, en inglés.
 
 ### El salario de enero
 
-El decreto sale hacia el 30 de diciembre y este spec no estará listo ese día. **El correo de `wage` se envía cuando el tema exista, durante enero**, y no necesita las dos semanas de sombra: es un texto revisado, no el detector. Si para el 31 de enero no está, se deja para 2028: un aviso tarde no sirve.
+El salario de 2027 se acordó el 15 de diciembre: **$ 1.927.746** (+10,1 %), desde el 1 de enero. Al 23 de diciembre falta el decreto. Con esa cifra, el tope VIS de 150 SMMLV pasa de $ 262.635.750 a **$ 289.161.900** y el VIP de 90 SMMLV, de $ 157.581.450 a **$ 173.497.140**. Estas cifras no se publican ni se cargan en `minimum_wages` hasta que salga el decreto y se fusione el PR de la vigilancia.
+
+El correo de `wage` se envía cuando el tema exista, durante enero, y no necesita las dos semanas de sombra: es un texto revisado, no el detector. **No se adelanta ningún paso por él:** el sitio aún no se ha divulgado y las cuentas que constan son las de prueba. Si para el 31 de enero no está, se deja para 2028.
 
 ## Costo
 
-- **SES:** con 500 cuentas y un correo diario a cada una, unos 13.000 al mes: entre 1 y 3 USD según la tarifa de la cuenta. Se confirma en la consola en el paso 10.
+- **SES:** en el caso más caro, 500 cuentas con correo diario, unos 13.000 al mes: entre 1 y 3 USD según la tarifa de la cuenta. Se confirma en la consola en el paso 10.
 - **Lambda, SNS y Scheduler:** centavos.
 - **LLM:** 0 USD. Ningún aviso lo escribe un modelo.
 
@@ -239,12 +250,18 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [ ] El corazón, Siguiendo y Avisos están comparados con su pantalla del kit en escritorio y celular, y cada diferencia está en "Diseño visual".
 - [ ] Vender la tipología más barata no produce un `price_up`.
 - [ ] Un salto de 26 % queda retenido y llega a Andrés; al liberarlo sale en el correo siguiente.
+- [ ] Una cuenta nueva con avisos queda en "Semanal". Un precio que cambió y volvió en la misma semana no aparece en su resumen.
 - [ ] Correr `send_alerts` dos veces el mismo día envía un solo correo. En domingo y en festivo no envía ninguno.
 - [ ] Sin el permiso `alerts` no sale ningún correo a esa cuenta, aunque siga proyectos.
 - [ ] Un correo real en Gmail muestra "Cancelar suscripción", con DKIM que cubre las dos cabeceras de baja; un clic apaga los avisos. Abrir el enlace sin tocar el botón no da de baja.
+- [ ] El corazón, los avisos y la baja se prueban también en Safari (WebKit): en el 17a el botón de Google fallaba solo en iPhone y Playwright corre Chromium.
+- [ ] El aviso llega a la bandeja de entrada en Gmail y en Outlook, y el envío de la mañana no dispara `sobreplano-ses-sends`.
 - [ ] Un rebote y una queja del simulador de SES apagan los avisos de su cuenta.
-- [ ] El periodo en sombra de dos semanas termina sin un aviso falso (tabla en el PR).
-- [ ] Reserva de los Bosques aparece como "Lanzamiento · precio por publicar" y no con filtros de precio.
+- [ ] El periodo en sombra de dos semanas termina sin un aviso falso, ni en la copia diaria ni en la semanal (tabla en el PR).
+- [ ] Un precio que vuelve a uno ya observado lo dice en el correo, con la fecha en que se vio por última vez.
+- [ ] Con el JWKS caído y claves guardadas hace menos de 24 horas, un token válido entra; sin claves, con claves más viejas o con una clave desconocida, 503.
+- [ ] Reserva de los Bosques aparece como "Lanzamiento · sin precio publicado", con su último precio y fecha, y no con filtros de precio. Si vuelve a publicar, aunque sea el mismo precio, avisa una vez.
+- [ ] El 14 y el 15 de diciembre de San Agustín no producen ningún aviso; tres subidas de 0,2 %, vistas dos días cada una, producen uno.
 
 **Parte B**
 
@@ -258,13 +275,15 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 
 - **Sí:** el kit Estatery como referencia visual principal, sin limitarse a él. _(Andrés, 22 dic.)_
 - **Sí:** alertas en el 17b y no en el 17a. _(Andrés, 22 dic.)_
-- **Sí:** un correo diario con todo. **No:** uno por cada cambio: los precios se observan una vez al día.
+- **Sí:** un resumen semanal por defecto, o diario si la persona lo elige. _(Andrés, 24 dic.)_ **No:** un correo por cada cambio: los precios se observan una vez al día.
 - **Sí:** retener lo sospechoso y sombra de dos semanas. **No:** confiar en el scraper: Velvet mostró que falla en silencio.
 - **Sí:** noticias escritas y aprobadas por una persona. **No:** correos automáticos desde el clasificador del 15c.
 - **Sí:** seguir y recibir correos son dos permisos distintos. **No:** activar los avisos al tocar el corazón.
 - **Sí:** guardar solo la respuesta elegida. **No:** la conversación, que trae lo que la persona escribió.
+- **Sí:** los avisos nuevos (`alerts` y `account_sync`) identifican al Responsable con su nombre y su correo; "persona natural", el domicilio, la dirección y el teléfono quedan en la política enlazada. Los avisos ya publicados (`account` v1 y `advisor_profile` v1) no se tocan. _(Andrés, 24 dic.)_
 - **No:** píxel de apertura ni enlaces con seguimiento. Se mide cuántos correos salen y cuántas bajas hay.
-- **Por confirmar con Andrés:** los lanzamientos sin precio entran al listado. Está escrito como la opción recomendada.
+- **Sí:** los lanzamientos sin precio vigente entran al listado. **No:** solo los que nunca lo tuvieron: hoy no habría ninguno.
+- **Sí:** esperar dos corridas para avisar un precio. En ocho semanas de historia, esta regla y la del 0,5 % bajan los avisos de precio de 76 a 46.
 
 ## Riesgos identificados
 
@@ -281,3 +300,4 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 1. ¿Los avisos que la persona pide caben en la excepción del artículo 8 de la Ley 2300, o aplican los horarios y la frecuencia?
 2. ¿Un correo de noticias sobre subsidios, sin publicidad, es información solicitada o comunicación comercial?
 3. ¿Se puede decir a una constructora cuántas personas siguen su proyecto, desde un mínimo de personas y sin identificar a nadie?
+4. ¿Basta con que el teléfono del Responsable esté en la política enlazada, o el artículo 12 de la Ley 1581 pide que esté también en el aviso?

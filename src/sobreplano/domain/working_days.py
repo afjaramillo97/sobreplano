@@ -21,6 +21,14 @@ def opens_the_week(day: date, is_holiday: IsHoliday) -> bool:
     )
 
 
+def previous_opening(day: date, is_holiday: IsHoliday) -> date:
+    """The day the week before that one opened: when its weekly email left."""
+    day -= timedelta(days=1)
+    while not opens_the_week(day, is_holiday):
+        day -= timedelta(days=1)
+    return day
+
+
 def previous_working_day(day: date, is_holiday: IsHoliday) -> date:
     """The last working day before that one."""
     day -= timedelta(days=1)

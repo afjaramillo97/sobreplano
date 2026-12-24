@@ -23,9 +23,10 @@ uv run --env-file .env python -m sobreplano.interface.cli.release_changes \
     --developer constructora-capital --day 2026-12-24 --release                   # or --discard
 ```
 
-**In shadow for two weeks** (`ALERTS_MODE=shadow`, the default). The owner gets the email of someone
-who follows every project, with "[Sombra]" in the subject, and nobody else gets anything. With
-`ALERTS_MODE=live` each account gets its own.
+**In shadow for two weeks** (`ALERTS_MODE=shadow`, the default). The owner gets the emails of someone
+who follows every project, and nobody else gets anything: "[Sombra]", the daily one, and on the first
+working day of the week also "[Sombra semanal]", with the net change since the previous weekly one.
+Each only if it has something to tell. With `ALERTS_MODE=live` each account gets its own.
 
 **Held changes** reach the owner the same day, with the two commands that decide. Released, they leave
 in the next email; discarded, neither the wrong price nor its end is ever told.

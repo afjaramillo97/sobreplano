@@ -31,7 +31,7 @@ from sobreplano.interface.cli.catalog_health import PrintMailer, build_mailer
 
 
 def run_shadow(settings: Settings, now: datetime, mailer: Mailer) -> int:
-    """Send the owner's copy; how many changes it told."""
+    """Send the owner's copies; how many left."""
     engine = create_db_engine(settings.database_url, null_pool=True)
     try:
         with create_session_factory(engine)() as session:
@@ -82,7 +82,7 @@ def build_alert_mailer(settings: Settings) -> Mailer:
 
 
 def send(settings: Settings, now: datetime) -> int:
-    """What the maintenance Lambda runs every morning; how much it told, never to whom."""
+    """What the maintenance Lambda runs every morning; how many emails left, never to whom."""
     if settings.alerts_mode is AlertsMode.LIVE:
         return run_live(settings, now, build_alert_mailer(settings), keep=True)
     return run_shadow(settings, now, build_mailer(settings))
@@ -119,11 +119,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     now = datetime.now(UTC)
     try:
-        told = send(settings, now) if args.send else _print(settings, now)
+        sent = send(settings, now) if args.send else _print(settings, now)
     except (MailError, SQLAlchemyError) as error:
         print(f"alerts failed: {error}")
         return 1
-    print(f"{settings.alerts_mode}: {told}")
+    print(f"{settings.alerts_mode}: {sent} sent")
     return 0
 
 

@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from sobreplano.application.following import Unsubscribe, whole_catalog
-from sobreplano.application.send_alerts import BOGOTA, SendAlerts, SendReport
+from sobreplano.application.send_alerts import BOGOTA, SendAlerts, SendReport, SendShadowAlerts
 from sobreplano.domain.alerts import (
     AlertFrequency,
     AlertPreferences,
@@ -72,7 +72,7 @@ class Town:
 
     def send(self, email: Email) -> None:
         self.commits_before_sending.append(self.commits)
-        if email.to == self.refuse:
+        if self.refuse is not None and email.to == self.refuse:
             raise MailError("SES refused the email: MessageRejected")
         self.emails.append(email)
 
@@ -150,6 +150,13 @@ class Town:
             link_key=b"key",
             commit=self.commit,
         )(now)
+
+    def shadow(self, now: datetime) -> list[str]:
+        """The subjects of the owner's copies of that morning."""
+        self.emails.clear()
+        sent = SendShadowAlerts(self.changes, is_colombian_holiday, self)(now)
+        assert sent == len(self.emails)
+        return [email.subject.replace("\u00a0", " ") for email in self.emails]
 
     def to(self) -> list[str | None]:
         return [email.to for email in self.emails]
@@ -304,3 +311,42 @@ def test_a_search_tells_what_it_found_if_it_still_matches(session: Session, town
     [email] = town.emails
     assert "Velvet cumple tu búsqueda «Hasta 250»" in email.subject
     assert "Hasta 200" not in email.text
+
+
+def morning(day: int) -> datetime:
+    return datetime(2026, 1, day, 13, 23, tzinfo=UTC)
+
+
+def test_the_week_opens_in_shadow_with_both_copies(town: Town) -> None:
+    # Told on Wednesday and on Friday; the weekly copy joins them.
+    town.change(morning(14) - timedelta(hours=1), 310, 298)
+    assert town.shadow(morning(14)) == ["[Sombra] Velvet bajó a $ 298.000.000"]
+    assert town.shadow(morning(15)) == []
+    town.change(morning(16) - timedelta(hours=1), 298, 290)
+    assert town.shadow(MONDAY) == ["[Sombra semanal] Velvet bajó a $ 290.000.000"]
+    assert "310.000.000" in town.emails[0].text and "298.000.000" not in town.emails[0].text
+    town.change(MONDAY - timedelta(hours=1), 290, 280)
+    assert town.shadow(MONDAY) == [
+        "[Sombra] Velvet bajó a $ 280.000.000",
+        "[Sombra semanal] Velvet bajó a $ 280.000.000",
+    ]
+    assert town.shadow(TUESDAY) == []
+
+
+def test_after_a_holiday_monday_the_weekly_copy_leaves_on_tuesday(town: Town) -> None:
+    # Monday 12 is a holiday, and the week before opened on Monday 5.
+    town.change(morning(5) - timedelta(hours=1), 320, 310)
+    town.change(morning(7) - timedelta(hours=1), 310, 298)
+    assert town.shadow(HOLIDAY) == []
+    assert town.shadow(morning(13)) == ["[Sombra semanal] Velvet bajó a $ 298.000.000"]
+    # What the previous weekly copy told is not told again.
+    assert "320.000.000" not in town.emails[0].text
+    # The next one counts from that Tuesday, not from the Monday.
+    assert town.shadow(MONDAY) == []
+
+
+def test_a_week_that_ends_as_it_began_has_no_weekly_copy(town: Town) -> None:
+    assert town.shadow(MONDAY) == []
+    town.change(morning(14) - timedelta(hours=1), 310, 298)
+    town.change(morning(16) - timedelta(hours=1), 298, 310)
+    assert town.shadow(MONDAY) == []

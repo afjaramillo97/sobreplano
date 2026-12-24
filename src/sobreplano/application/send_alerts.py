@@ -30,6 +30,7 @@ from sobreplano.domain.working_days import (
     IsHoliday,
     is_working_day,
     opens_the_week,
+    previous_opening,
     previous_working_day,
 )
 
@@ -41,7 +42,8 @@ SEND_AT = time(8, 23, tzinfo=BOGOTA)
 class SendShadowAlerts:
     """Emails the owner what someone who follows every project would get, and nobody else.
 
-    The two weeks before the alerts go live: a false one is seen here first.
+    The two weeks before the alerts go live: a false one is seen here first. Both copies go: the
+    daily one and, on the day that opens the week, the weekly one, which is what most people get.
     """
 
     changes: CatalogChangeRepository
@@ -49,17 +51,24 @@ class SendShadowAlerts:
     mailer: Mailer
 
     def __call__(self, now: datetime) -> int:
-        """Send today's shadow email if there is anything in it; how many changes it has."""
+        """Send today's copies, each only if there is something in it; how many left."""
         today = now.astimezone(BOGOTA).date()
         if not is_working_day(today, self.is_holiday):
             return 0
-        since = datetime.combine(previous_working_day(today, self.is_holiday), SEND_AT)
+        sent = self._send("Sombra", previous_working_day(today, self.is_holiday))
+        if opens_the_week(today, self.is_holiday):
+            sent += self._send("Sombra semanal", previous_opening(today, self.is_holiday))
+        return sent
+
+    def _send(self, label: str, last_sent_on: date) -> int:
+        """The net changes since the sending of that day; 0 if there are none."""
+        since = datetime.combine(last_sent_on, SEND_AT)
         digest = Digest(projects=project_news(_changes(self.changes, since)))
         if digest.is_empty:
             return 0
         email = alert_email(digest, None)
-        self.mailer.send(Email(f"[Sombra] {email.subject}", email.text, email.html))
-        return sum(len(news.changes) for news in digest.projects)
+        self.mailer.send(Email(f"[{label}] {email.subject}", email.text, email.html))
+        return 1
 
 
 @dataclass(frozen=True)

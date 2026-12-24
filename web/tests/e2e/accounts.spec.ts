@@ -314,6 +314,7 @@ test.describe("/cuenta/", () => {
     await (await toCode(page)).getByLabel("Código").fill(CODE);
     const third = dialog(page, "Termina de crear tu cuenta");
     await third.getByLabel("¿Cómo te llamamos?").fill("Berta");
+    await expect(third.getByRole("checkbox")).toHaveCount(2); // the notice comes from the network
     for (const box of await third.getByRole("checkbox").all()) await box.check();
     await third.getByRole("button", { name: "Crear mi cuenta" }).click();
     await expect(page.getByLabel("Cómo te llamamos")).toHaveValue("Berta");

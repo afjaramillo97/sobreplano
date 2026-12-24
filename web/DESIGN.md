@@ -109,6 +109,15 @@ From the kit's *Favorited Properties*, *Settings - Notifications* and *Notificat
 - **Permission windows** are the sign-in's, with the notice at 200 px (270 on a phone) and two buttons, main and `outline`. Nothing is checked beforehand.
 - **After a click** that removes its own button, the focus goes to the sentence that says what happened. A button that opens a window takes the focus first (Safari does not give it on a click) and is `aria-disabled`, not `disabled`, while it waits: the window gives the focus back to it.
 
+## Saving in the account (SPEC 17b, part B)
+
+The approved mockup and the table of changes are in the spec.
+
+- **Save line** (`saved/KeepLine.tsx`). A sentence that says where the data is, then the buttons: `outline` to save, text to forget. Saved, a check and the date in bold replace the save button. The same piece in the calculator and in "Mi perfil".
+- **Two versions.** The sign-in's window, 680 px wide: two option cards, side by side from 640 px, one over the other on a phone. None is marked and the main button is off until one is. The chosen card has the action border and the lavender fill. "Más reciente" is a tag, not a recommendation.
+- **"Guardar esta respuesta"** is `outline` with a bookmark, beside "Seguir estos proyectos". **The bookmark is our own drawing** (`OWN_ICONS` in `lib/icons.ts`): the kit has none.
+- **Guardado.** Simulation and profile in two cards, one column on a phone; the answers below, whole width, each opening with its date. "Borrar" is a text button in `destructive`, without a second question: only what the account keeps goes.
+
 ## Advisor waiting animation (SPEC 11e)
 
 While a reply runs, the line in progress ("Pensando…" or the newest running step) shows three balls on an orbit seen in depth, the "giroscopio", and its text shimmers. Only that line moves: one loop at a time, never on a done step. Code in `components/advisor/ThinkingOrbit.tsx` and `ShimmerText.tsx`.

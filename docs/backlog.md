@@ -339,7 +339,7 @@ Raised in SPEC 17a (2026-12-23). To look at before advertising the site.
 
 ## JavaScript over budget in the calculator and the comparison
 
-Raised in SPEC 17b (2026-12-24). `/calculadora/` first loads 97.1 kB gzip and `/comparar/` 93.7, over
+Raised in SPEC 17b (2026-12-24). `/calculadora/` first loads 100.1 kB gzip and `/comparar/` 93.7, over
 the 90 of SPEC 11d; before SPEC 17b they were 95.6 and 93.3. CI does not check it.
 
 - **An option:** `lib/icons.ts` ships each icon twice, the kit's and our fallback, even when the kit

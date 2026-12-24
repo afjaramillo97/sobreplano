@@ -142,6 +142,8 @@ power to sanction (CPACA, art. 52).
 | Tokens and cost per conversation (`llm_usage`) | Supabase | No limit; after the conversation is deleted only its UUID is left | |
 | Account: email, name, what Google gives (full name, photo link) | Supabase (`auth.users`, `accounts`) | While the account exists | `DELETE /me` |
 | Followed projects, saved searches and what they found | Supabase (`followed_projects`, `saved_searches`, `saved_search_matches`) | Until the person removes them or the account | `/cuenta/`, `DELETE /me` |
+| Simulation (income, savings, credit) and subsidy profile, if the person saves them | Supabase (`account_finances`, `account_profiles`) | Until the person deletes them, withdraws `account_sync` or deletes the account | `/cuenta/`, `DELETE /me` |
+| Saved answers of the advisor, without the question | Supabase (`advisor_notes`) | Until the person deletes them or the account | `/cuenta/`, `DELETE /me` |
 | Alert choices and the day of each email | Supabase (`alert_preferences`, `alert_sends`) | While the account exists; withdrawing the permission stops the emails and keeps the rows, so nothing is sent twice | `DELETE /me` |
 | Registration never finished | Supabase (`auth.users`) | 24 hours, until the next night | `unfinished_accounts_deleted`, every night at 3:00 |
 | Session | Browser (`sobreplano.sesion.v1`, `sobreplano.cuenta.v1`) and Supabase | Until signing out or deleting the account | "Cerrar sesión" |
@@ -216,10 +218,10 @@ no design gets no text.
 
 | Purpose | Code | Spec | Status |
 | --- | --- | --- | --- |
-| The advisor uses the household's income bracket and caja | `advisor_profile` v1 | 15b | Active |
+| The advisor uses the household's income bracket and caja | `advisor_profile` v2 | 15b, 17b | v1 active until migration `0020`, which retires it: a yes to v1 no longer counts and v2 is asked. With a session it is recorded for the account |
 | Create and keep the account | `account` v1 | 17a | Active once accounts are turned on |
-| Email the alerts the person chooses | `alerts` v1 | 17b | Seeded; asked once `PUBLIC_ALERTS_ENABLED` is on. Not before policy v4 rules (2027-01-08) |
-| Keep the subsidy profile and the simulation in the account | — | 17b, part B | Future, with its own permission and a policy v5 |
+| Email the alerts the person chooses | `alerts` v2 | 17b | Seeded (v1 was never asked); asked once `PUBLIC_ALERTS_ENABLED` is on. Not before policy v4 rules (2027-01-08) |
+| Keep the subsidy profile and the simulation in the account | `account_sync` v1 | 17b, part B | Seeded; asked once `PUBLIC_ACCOUNT_DATA_ENABLED` is on. Not before policy v5 rules (2027-01-22) |
 | Contact a developer named on the button | — | 20 | Future. Sending the form is the unequivocal conduct. The `account` permission does not cover it: its notice says the data is not shared (`docs/backlog.md`) |
 | Share the profile with other developers, banks or insurers | — | 20+ | Future. Optional, per category, with a published, versioned list of names |
 | Offers sent by Sobreplano without handing over the data | — | 20+ | Future. Ley 2300 de 2023: channel and time slot chosen by the person |

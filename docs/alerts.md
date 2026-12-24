@@ -32,6 +32,7 @@ Each only if it has something to tell. With `ALERTS_MODE=live` each account gets
 stays off until the shadow ends and the policy's version 4, which covers the alerts, rules
 (2027-01-08): a heart promises an email. Then, in this order: `ALERTS_MODE=live`,
 `PUBLIC_ALERTS_ENABLED=true` and `deploy-web.yml`. What the site does is in `docs/frontend.md`.
+The notice asked is `alerts` v2, seeded by migration `0020`: nobody was ever shown v1.
 
 **Held changes** reach the owner the same day, with the two commands that decide. Released, they leave
 in the next email; discarded, neither the wrong price nor its end is ever told.

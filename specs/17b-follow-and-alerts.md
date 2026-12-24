@@ -146,6 +146,8 @@ Dos temas que se activan aparte en `/cuenta/` y en un botón "Avísame" donde vi
 - **Sin sesión,** "Guardar en mi cuenta" abre el ingreso con el motivo `sync`, y "Guardar esta respuesta", con `save_note`.
 - Si la cuenta y el navegador tienen datos distintos, se muestran los dos con su fecha, ninguno viene marcado, y la persona elige. "Decidir después" no cambia ninguno. Ninguno pisa al otro solo. El perfil usa la misma ventana.
 - **Pestaña "Guardado"** en `/cuenta/`, entre Avisos y Permisos y datos: la simulación, el perfil y las respuestas, cada uno con su fecha y su "Borrar". El aviso `account_sync` promete verlos y borrarlos en "Mi cuenta". Sin datos, cada bloque dice cómo guardarlos. _(Maqueta, 24 dic.)_
+- **Un navegador sin datos** muestra los de la cuenta solo en memoria: en un computador compartido no queda nada al cerrar sesión. Se escriben en el navegador cuando la persona los cambia o los elige. _(24 dic.)_
+- **La ventana de dos versiones** sale al abrir la calculadora y, para el perfil, al abrir "Mi perfil", nunca encima de la conversación. "Decidir después" la deja para la próxima visita. Un cambio sobre una versión que este navegador ya vio no es otra versión: es "Cambió después de guardarla". _(24 dic.)_
 - "Puedes comprar hasta" se calcula en el navegador con la tasa del día; no se guarda.
 - **Retirar `account_sync`** borra la simulación y el perfil del servidor en el acto, y deja lo del navegador y las respuestas guardadas.
 - **El asesor:** guardar el perfil no autoriza a usarlo. Con sesión, `advisor_profile` se registra a nombre de la cuenta y vale en todos los dispositivos; si ya lo dio en este navegador, se le pide confirmarlo una vez. Con sesión manda la última respuesta de la cuenta; mientras no haya ninguna, sigue valiendo el permiso dado en ese navegador. El perfil sigue viajando por turno y nunca entra al hilo.
@@ -165,13 +167,14 @@ Las mismas reglas del 17a: manda el kit Estatery, se cambia solo lo necesario, y
 | Búsquedas guardadas | El kit no trae; ancla en la lista de *Dashboard Property Manager - Notification* | Fila con título, fecha y borde | El título es el nombre de la búsqueda; debajo, los filtros en los chips del buscador y cuántos proyectos cumplen hoy |
 | Avisos | *Settings - Notifications* | Interruptor general, grupos con casillas y separadores, opciones de radio al final | Radio: "Semanal", primero y marcado, y "Diario". Es una pestaña de `/cuenta/`. Al encender, el aviso y su casilla se abren ahí mismo, y lo demás queda atenuado hasta autorizar |
 | Preguntas de permiso | La ventana del 17a | — | Dos botones: principal y `outline` |
-| Línea de guardado (B) | — | El texto y los botones que ya están bajo la calculadora | "Guardar en mi cuenta" es `outline` y "Olvidar mis datos", de texto. Guardada, un ícono de verificación junto a la fecha. En "Mi perfil" es la misma pieza |
+| Línea de guardado (B) | — | El texto y los botones que ya están bajo la calculadora | "Guardar en mi cuenta" es `outline` y "Olvidar mis datos", de texto. Guardada, un ícono de verificación junto a la fecha. En "Mi perfil" es la misma pieza, y ahí "Olvidar mis datos" reemplaza a "Borrar perfil" |
 | Dos versiones (B) | La ventana del 17a | Dos tarjetas de opción, lado a lado en computador y una sobre otra en el celular | Cada una con su fecha y sus cifras, y "Más reciente" en la que lo sea. Ninguna marcada, y "Usar esta simulación" apagado hasta elegir. Lo que es igual en las dos va en una línea debajo |
-| "Guardar esta respuesta" (B) | — | Botón `outline` con un marcador | Junto a "Seguir estos proyectos". Al guardar, lo reemplaza "Respuesta guardada. Ver" con el marcador relleno |
+| "Guardar esta respuesta" (B) | — | Botón `outline` con un marcador | Junto a "Seguir estos proyectos". Al guardar, lo reemplaza "Respuesta guardada. Ver" con el marcador relleno. El marcador es dibujo propio: el kit no trae ninguno |
 | Guardado (B) | Las tarjetas de `/cuenta/` | Simulación y perfil en dos columnas; las respuestas, debajo y a todo el ancho | En el celular, una columna. Cada respuesta empieza por su fecha; el título lleva la cuenta: "2 de 50". "Borrar" es de texto y en el color de borrar |
-| Permisos y datos (B) | La lista del 17a | Una fila por permiso, con "Retirar" | Dos filas nuevas |
+| Permisos y datos (B) | La lista del 17a | Una fila por permiso, con "Retirar" | Dos filas nuevas. "Retirar" sigue debajo del texto, como en las filas del 17a, y no a la derecha como en la maqueta |
 | "Lanzamiento · sin precio publicado" | La etiqueta de venta que ya existe (SPEC 16) | — | El texto va donde iría el precio, en `text-secondary` |
 
+- **Frente a la maqueta de la parte B**, los botones `outline` y de texto llevan el texto oscuro y no morado, y los títulos de las ventanas son los del 17a, más grandes: son los componentes del sitio. En "Guardado", las tablas de una respuesta se ven como en el asesor, con las cifras a la izquierda. _(24 dic.)_
 - **El rojo del corazón es el del kit** y es el único uso nuevo de ese color fuera de borrar y de los errores. No contradice la regla 4 de `web/DESIGN.md`: el cambio de precio sigue en el morado del kit, nunca en verde ni rojo. Se agrega su par a `contrast-pairs.json` (3:1).
 - **Navegación:** "Siguiendo", "Búsquedas" y, en la parte B, "Guardado" van en el menú del usuario y como pestañas de `/cuenta/`, no en la cabecera principal, que sigue igual para quien no tiene cuenta.
 - **Los correos** usan los colores y radios del kit en HTML simple, con la letra del sistema: los clientes de correo no cargan Plus Jakarta Sans de forma fiable.
@@ -304,17 +307,17 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 
 **Parte B**
 
-- [ ] Registrarse no sube nada del navegador; sin `account_sync`, `PUT /me/finances` y `PUT /me/profile` dan 403.
-- [ ] Con el permiso dado, cambiar la simulación o el perfil no envía nada hasta tocar "Actualizar en mi cuenta".
-- [ ] "Olvidar mis datos" borra la copia del navegador y deja la de la cuenta; "Borrar", en Guardado, hace lo contrario.
-- [ ] Con datos distintos en la cuenta y en el navegador, ninguna versión viene marcada y "Decidir después" no cambia ninguna.
+- [x] Registrarse no sube nada del navegador; sin `account_sync`, `PUT /me/finances` y `PUT /me/profile` dan 403. _(24 dic: la corrida completa de Playwright → `280 passed, 19 skipped`, 34 de `saved.spec.ts` en Chromium y WebKit; caso "signing up uploads nothing". El 403, `uv run --env-file .env pytest tests/integration/test_api_account_data.py -k "without_the_permission or every_route"` → `12 passed`.)_
+- [x] Con el permiso dado, cambiar la simulación o el perfil no envía nada hasta tocar "Actualizar en mi cuenta". _(24 dic: la misma corrida; casos "goes up only with another tap" y "changing it there goes up with a tap".)_
+- [x] "Olvidar mis datos" borra la copia del navegador y deja la de la cuenta; "Borrar", en Guardado, hace lo contrario. _(24 dic: la misma corrida; caso "“Olvidar mis datos” clears the browser and leaves the account".)_
+- [x] Con datos distintos en la cuenta y en el navegador, ninguna versión viene marcada y "Decidir después" no cambia ninguna. _(24 dic: la misma corrida; casos "with two versions none comes chosen" y "two profiles use the same window".)_
 - [x] Un permiso `advisor_profile` v1 ya no deja usar el perfil: el asesor responde sin él hasta que se acepta la v2. Dada con la cuenta, la v2 vale en otro navegador. _(24 dic: `uv run --env-file .env pytest tests/integration/test_api_account_data.py tests/integration/test_api_me.py -k "old_notice or any_device"` → `2 passed`.)_
-- [ ] Guardar una respuesta no guarda la pregunta.
-- [ ] Los archivos publicados de `legal/` no cambian: solo hay versiones nuevas.
-- [ ] Las pantallas están comparadas con la maqueta en escritorio y celular, y cada diferencia está en "Diseño visual".
+- [x] Guardar una respuesta no guarda la pregunta. _(24 dic: la misma corrida; caso "is saved without its question", que busca la pregunta en todo lo enviado; y `uv run --env-file .env pytest tests/integration/test_api_account_data.py -k no_place_for_the_question` → `1 passed`.)_
+- [x] Los archivos publicados de `legal/` no cambian: solo hay versiones nuevas. _(24 dic: `git diff --name-status origin/main -- legal/` → ocho archivos `A` y `M legal/README.md`, el índice.)_
+- [x] Las pantallas están comparadas con la maqueta en escritorio y celular, y cada diferencia está en "Diseño visual". _(24 dic: capturas a 1280 y 390 px de las pantallas de la maqueta, vistas junto a ella.)_
 - [x] Retirar `account_sync` borra las filas de la simulación y del perfil, y deja las respuestas (consulta pegada en el PR). _(24 dic: `uv run --env-file .env pytest tests/integration/test_api_account_data.py tests/integration/test_api_me.py -k "withdrawing_deletes"` → `1 passed`; cuenta las filas de las tres tablas antes y después, también las de otra cuenta.)_
-- [ ] Perfil y simulación guardados en un celular aparecen en otro navegador tras ingresar.
-- [ ] El ingreso y el ahorro no aparecen en logs, trazas ni correos (búsqueda en los tests).
+- [x] Perfil y simulación guardados en un celular aparecen en otro navegador tras ingresar. _(24 dic: la misma corrida; casos "shows on another device after signing in" y "works in another browser". Con la cuenta simulada: con dos aparatos de verdad se prueba al encender.)_
+- [x] El ingreso y el ahorro no aparecen en logs, trazas ni correos (búsqueda en los tests). _(24 dic: `uv run --env-file .env pytest tests/integration/test_api_account_data.py tests/unit/test_account_data_places.py -k "no_log or failed_statement or own_code or never_goes"` → `4 passed`. Ningún módulo de correos, informes ni del asesor lee esas tablas.)_
 - [x] El export trae todas las tablas de la cuenta y el borrado las vacía. _(24 dic: `uv run --env-file .env pytest tests/integration/test_api_account_data.py tests/integration/test_api_me.py -k "download or deleting_leaves"` → `4 passed`.)_
 
 ## Decisiones tomadas y descartadas
@@ -336,6 +339,10 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **No:** píxel de apertura ni enlaces con seguimiento. Se mide cuántos correos salen y cuántas bajas hay.
 - **Sí:** los lanzamientos sin precio vigente entran al listado. **No:** solo los que nunca lo tuvieron: hoy no habría ninguno.
 - **Sí:** un interruptor aparte para el sitio, `PUBLIC_ALERTS_ENABLED`, apagado hasta que termine la sombra: un corazón promete un correo que todavía no sale. _(24 dic.)_
+- **Sí:** otro interruptor del sitio, `PUBLIC_ACCOUNT_DATA_ENABLED`, apagado hasta que rija la política v5 (22 de enero de 2027). **No:** usar el de los avisos: cada parte espera una política distinta. _(24 dic.)_
+- **Sí:** el permiso se consulta antes de enviar una cifra, además del 403 de la API. **No:** enviar y esperar el rechazo: el ingreso ya habría salido del navegador. _(24 dic.)_
+- **Sí:** la confirmación de `advisor_profile` se pide una vez por navegador y cuenta; "Ahora no" cuenta como preguntada. _(24 dic.)_
+- **Sí:** "Retirar" y "Borrar" sin una segunda pregunta, como en la parte A: lo del navegador se queda. _(24 dic.)_
 - **Sí:** "Solo guardarlo" es un no y queda registrado; cerrar la ventana no es una respuesta, y otra página vuelve a preguntar. _(24 dic.)_
 - **Sí:** "Desde" encima del precio en todas las tarjetas, también sin corazón, para que no haya dos versiones de la misma tarjeta. _(24 dic.)_
 - **Sí:** esperar dos corridas para avisar un precio. En ocho semanas de historia, esta regla y la del 0,5 % bajan los avisos de precio de 76 a 46.

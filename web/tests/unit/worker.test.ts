@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import openapi from "../../src/lib/api/openapi.json";
 import {
   apiPath,
   cacheControl,
@@ -8,6 +9,7 @@ import {
   isAllowed,
   isBot,
   parseEvent,
+  PROMPT_REASONS,
   responseHeaders,
   SITEVERIFY_URL,
   verifyTurnstile,
@@ -516,6 +518,10 @@ describe("POST /api/events", () => {
     const body = '{"site":"auth_prompt","detail":"header","email":"a@b.co"}';
     expect((await handleApi(post(body), ENV, fetchFn)).status).toBe(204);
     expect(calls[0]?.init?.body).toBe('{"site":"auth_prompt","detail":"header"}');
+  });
+
+  it("knows the same reasons for an invitation as the API", () => {
+    expect([...PROMPT_REASONS]).toEqual(openapi.components.schemas.PromptReason.enum);
   });
 
   it("refuses more than 256 bytes", async () => {

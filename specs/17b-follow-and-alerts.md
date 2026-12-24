@@ -148,7 +148,7 @@ Dos temas que se activan aparte en `/cuenta/` y en un botón "Avísame" donde vi
 - **Pestaña "Guardado"** en `/cuenta/`, entre Avisos y Permisos y datos: la simulación, el perfil y las respuestas, cada uno con su fecha y su "Borrar". El aviso `account_sync` promete verlos y borrarlos en "Mi cuenta". Sin datos, cada bloque dice cómo guardarlos. _(Maqueta, 24 dic.)_
 - "Puedes comprar hasta" se calcula en el navegador con la tasa del día; no se guarda.
 - **Retirar `account_sync`** borra la simulación y el perfil del servidor en el acto, y deja lo del navegador y las respuestas guardadas.
-- **El asesor:** guardar el perfil no autoriza a usarlo. Con sesión, `advisor_profile` se registra a nombre de la cuenta y vale en todos los dispositivos; si ya lo dio en este navegador, se le pide confirmarlo una vez. El perfil sigue viajando por turno y nunca entra al hilo.
+- **El asesor:** guardar el perfil no autoriza a usarlo. Con sesión, `advisor_profile` se registra a nombre de la cuenta y vale en todos los dispositivos; si ya lo dio en este navegador, se le pide confirmarlo una vez. Con sesión manda la última respuesta de la cuenta; mientras no haya ninguna, sigue valiendo el permiso dado en ese navegador. El perfil sigue viajando por turno y nunca entra al hilo.
 - **Las respuestas no piden otro permiso:** el aviso `account` v1 ya dice que la cuenta guarda "lo que tú decidas guardar". Se guarda la respuesta, nunca la pregunta. Una respuesta guardada dice "Respuesta del 22 dic 2026. Los precios pueden haber cambiado", con enlaces a las fichas o a la norma. No se actualiza ni se vuelve a mandar al modelo.
 - **Permisos y datos** suma "Guardar tus datos en tu cuenta" y "Usar tu perfil con el asesor", cada uno con su fecha, la versión de su aviso y qué pasa al retirarlo.
 - Ingreso y ahorro nunca van en logs, trazas, correos ni en el informe de los lunes.
@@ -182,7 +182,7 @@ Migraciones `0018_follow_and_alerts` (parte A) con `0019_alerts_notice_v1`, que 
 
 - **A:** `followed_projects`, `saved_searches`, `saved_search_matches`, `alert_preferences`, `alert_sends` (única por cuenta, tipo y referencia), `project_states`, `project_changes` (única por proyecto, día, tipo y tipología).
 - **B:** `account_profiles`, `account_finances`, `advisor_notes`.
-- **Rutas:** `/me/follows/{slug}` (PUT, DELETE), `/me/searches` (GET, POST, DELETE), `/me/alerts` (GET, PUT), `/me/profile`, `/me/finances` (GET, PUT, DELETE), `/me/notes` (GET, POST, DELETE) y `/alerts/unsubscribe` (POST, sin sesión ni Turnstile, con el grupo `consent`).
+- **Rutas:** `/me/follows/{slug}` (PUT, DELETE), `/me/searches` (GET, POST, DELETE), `/me/alerts` (GET, PUT), `/me/profile`, `/me/finances` (GET, PUT, DELETE), `/me/notes` (GET, POST, DELETE), `/me/permissions/{purpose}` (PUT da el permiso `account_sync` o `advisor_profile`; DELETE lo retira) y `/alerts/unsubscribe` (POST, sin sesión ni Turnstile, con el grupo `consent`).
 - `GET /me/export` y `DELETE /me` del 17a cubren todo lo nuevo, y un test falla si una tabla con FK a `accounts` no está en el export.
 - **Envío sin duplicados:** la fila de `alert_sends` se confirma **antes** de llamar a SES. Si el proceso muere en medio, ese correo se pierde y no se repite; el cambio sigue visible en `/cuenta/`.
 
@@ -192,7 +192,7 @@ Migraciones `0018_follow_and_alerts` (parte A) con `0019_alerts_notice_v1`, que 
 
 `parseNotice` pasa a aceptar una casilla o dos: la mayoría de edad ya quedó confirmada en la cuenta, y el evento la copia. Los textos en español; el paso legal escribe su versión en inglés.
 
-**`legal/notices/alerts/v1.es.md`**
+**`legal/notices/alerts/v1.es.md`**, publicada, sin que nadie la aceptara. La v2 _(24 dic)_ dice lo mismo con la línea del Responsable al final, justo antes de la casilla, y es la que se muestra al encender los avisos.
 
 > **Avisos por correo (opcional)**
 >
@@ -226,13 +226,13 @@ La v1 publicada dice que los datos "se quedan en tu navegador" y que "Sobreplano
 - Empieza por qué datos usamos y para qué. El Responsable, con su nombre y su correo, va al final, justo antes de las casillas, como en `account_sync` v1.
 - La finalidad, el proveedor de inteligencia artificial en Estados Unidos y los 30 días quedan iguales.
 
-Una versión nueva vuelve a pedir el permiso a todos (`legal/README.md`, regla 2): quien dio la v1 la confirma una vez y, mientras tanto, el asesor responde sin su perfil. El texto lo aprueba Andrés antes del paso 11.
+Una versión nueva vuelve a pedir el permiso a todos (`legal/README.md`, regla 2): quien dio la v1 la confirma una vez y, mientras tanto, el asesor responde sin su perfil. Muestra siempre sus dos casillas, también al confirmarla con una cuenta: la constancia guarda la huella del texto completo. _(Texto aprobado por Andrés, 24 dic.)_
 
 **Política v5** _(24 dic)_: la v4 con lo de la parte B.
 
 - Sección 2: la simulación y las respuestas guardadas; el perfil, en el navegador y, si se autoriza, en la cuenta; y "Datos que nunca salen de tu navegador" pasa a "Datos que se quedan en tu navegador, salvo que los guardes en tu cuenta". La comparación y la lista de conversaciones nunca se envían.
 - Secciones 4, 6, 7 y 8: qué guarda la base de datos, cómo se ven y se borran en "Guardado", el cuarto permiso y los plazos.
-- Rige después de la v4, se anuncia 3 días antes en el pie, y nada de la parte B se enciende antes de que rija.
+- Rige desde el 22 de enero de 2027, dos semanas después de la v4; se anuncia 3 días antes en el pie, y nada de la parte B se enciende antes de que rija.
 
 **Política v4:** la v3 con lo seguido, los avisos y los datos sincronizados en las secciones 2, 6 y 8; "Datos que nunca salen de tu navegador" pasa a "salvo que los guardes en tu cuenta"; y la sección 10 distingue los avisos que la persona pide de la publicidad, que sigue sin existir. **Se anuncia 3 días antes en el pie:** la v3 pudo regir el mismo día porque no existía ninguna cuenta; ahora ya las hay. Si la parte B sale después, sus párrafos van en una v5. _(24 dic: la v4 cubre solo la parte A, porque la B no existe todavía; lo sincronizado y el cambio de "Datos que nunca salen de tu navegador" van en la v5. Rige desde el 8 de enero de 2027, cuando la sombra ya puede haber terminado. Mientras no se fusione, la fecha se puede mover.)_
 
@@ -259,7 +259,7 @@ Un commit por paso, en inglés.
 
 **Parte B**
 
-11. **Esquema `0020`, API** y `advisor_profile` a nombre de la cuenta. Siembra los avisos `account_sync` v1 y `advisor_profile` v2, con sus textos ya aprobados. Commit `feat:`. Andrés lo revisa antes del paso 12.
+11. **Esquema `0020`, API** y `advisor_profile` a nombre de la cuenta. Siembra los avisos `account_sync` v1, `advisor_profile` v2 y `alerts` v2, con sus textos ya aprobados, y retira las versiones anteriores. Commit `feat:`. Andrés lo revisa antes del paso 12. **La `0020` se aplica en la nube junto con la fusión, no antes:** desde ese momento el permiso `advisor_profile` v1 deja de valer y el sitio tiene que mostrar la v2.
 12. **Sitio** (maqueta aprobada)**:** guardar perfil, simulación y respuestas, con los tres estados; elegir entre dos versiones; la pestaña Guardado; los dos permisos nuevos; motivos `save_note` y `sync`. Capturas junto a la maqueta en el PR. Commit `feat:`.
 
 **Al cerrar cada parte:** `docs/alerts.md`, `security.md`, `data-protection.md`, `deploy.md`, `schema.md`, `backlog.md` y `CLAUDE.md`. Commit `docs:`.
@@ -308,14 +308,14 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - [ ] Con el permiso dado, cambiar la simulación o el perfil no envía nada hasta tocar "Actualizar en mi cuenta".
 - [ ] "Olvidar mis datos" borra la copia del navegador y deja la de la cuenta; "Borrar", en Guardado, hace lo contrario.
 - [ ] Con datos distintos en la cuenta y en el navegador, ninguna versión viene marcada y "Decidir después" no cambia ninguna.
-- [ ] Un permiso `advisor_profile` v1 ya no deja usar el perfil: el asesor responde sin él hasta que se acepta la v2. Dada con la cuenta, la v2 vale en otro navegador.
+- [x] Un permiso `advisor_profile` v1 ya no deja usar el perfil: el asesor responde sin él hasta que se acepta la v2. Dada con la cuenta, la v2 vale en otro navegador. _(24 dic: `uv run --env-file .env pytest tests/integration/test_api_account_data.py tests/integration/test_api_me.py -k "old_notice or any_device"` → `2 passed`.)_
 - [ ] Guardar una respuesta no guarda la pregunta.
 - [ ] Los archivos publicados de `legal/` no cambian: solo hay versiones nuevas.
 - [ ] Las pantallas están comparadas con la maqueta en escritorio y celular, y cada diferencia está en "Diseño visual".
-- [ ] Retirar `account_sync` borra las filas de la simulación y del perfil, y deja las respuestas (consulta pegada en el PR).
+- [x] Retirar `account_sync` borra las filas de la simulación y del perfil, y deja las respuestas (consulta pegada en el PR). _(24 dic: `uv run --env-file .env pytest tests/integration/test_api_account_data.py tests/integration/test_api_me.py -k "withdrawing_deletes"` → `1 passed`; cuenta las filas de las tres tablas antes y después, también las de otra cuenta.)_
 - [ ] Perfil y simulación guardados en un celular aparecen en otro navegador tras ingresar.
 - [ ] El ingreso y el ahorro no aparecen en logs, trazas ni correos (búsqueda en los tests).
-- [ ] El export trae todas las tablas de la cuenta y el borrado las vacía.
+- [x] El export trae todas las tablas de la cuenta y el borrado las vacía. _(24 dic: `uv run --env-file .env pytest tests/integration/test_api_account_data.py tests/integration/test_api_me.py -k "download or deleting_leaves"` → `4 passed`.)_
 
 ## Decisiones tomadas y descartadas
 
@@ -331,7 +331,8 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** "Olvidar mis datos" borra solo la copia del navegador. **No:** borrar también la de la cuenta desde la calculadora. _(Andrés, 24 dic.)_
 - **Sí:** `advisor_profile` v2, aunque haya que volver a pedir el permiso. **No:** dejar la v1, que diría algo falso. _(Andrés, 24 dic.)_
 - **Sí:** los avisos nuevos identifican al Responsable con su nombre y su correo (artículo 12 de la Ley 1581 y artículo 15 del Decreto 1377); "persona natural", el domicilio, la dirección y el teléfono quedan en la política enlazada. Los avisos ya publicados (`account` v1 y `advisor_profile` v1) no se tocan. _(Andrés, 24 dic.)_
-- **Sí:** en `account_sync` v1 y `advisor_profile` v2, esa línea va al final del aviso, justo antes de las casillas: "Responsable de tus datos: …". **No:** abrir con ella, como la maqueta: el aviso empieza por qué guardamos y para qué. _(Andrés, 24 dic.)_
+- **Sí:** en `account_sync` v1, `advisor_profile` v2 y `alerts` v2, esa línea va al final del aviso, justo antes de las casillas: "Responsable de tus datos: …". **No:** abrir con ella, como la maqueta: el aviso empieza por qué guardamos y para qué. _(Andrés, 24 dic.)_
+- **Sí:** las dos casillas de `advisor_profile` v2 siempre. **No:** una sola al confirmar con la cuenta, como la maqueta. _(Andrés, 24 dic.)_
 - **No:** píxel de apertura ni enlaces con seguimiento. Se mide cuántos correos salen y cuántas bajas hay.
 - **Sí:** los lanzamientos sin precio vigente entran al listado. **No:** solo los que nunca lo tuvieron: hoy no habría ninguno.
 - **Sí:** un interruptor aparte para el sitio, `PUBLIC_ALERTS_ENABLED`, apagado hasta que termine la sombra: un corazón promete un correo que todavía no sale. _(24 dic.)_

@@ -393,7 +393,8 @@ class SavedSearchRepository(Protocol):
     def delete(self, user_id: UUID, search_id: UUID) -> bool: ...  # False: not theirs
     def of(self, user_id: UUID) -> list[SavedSearch]: ...  # newest first
     def every(self) -> list[SavedSearch]: ...  # of every account, for the detector
-    def matches(self) -> dict[UUID, set[UUID]]: ...  # search id: projects found, known or not
+    def matches(self) -> dict[UUID, dict[UUID, bool]]: ...  # search: project: known when saved
+    def forget_known(self, search_id: UUID, project_id: UUID) -> None: ...
     def add_match(self, search_id: UUID, project_id: UUID) -> None: ...
     def found_since(self, user_id: UUID, since: datetime) -> list[tuple[UUID, UUID]]: ...
 

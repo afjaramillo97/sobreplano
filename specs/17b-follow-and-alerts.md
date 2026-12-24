@@ -60,7 +60,7 @@ La persona no se registra por tener una cuenta, sino por lo que no consigue en o
 
 - "Guardar esta búsqueda" junto a los filtros, con un nombre propuesto: "VIS en Bello, hasta $ 250 M". Máximo 10.
 - Se guarda el estado normalizado (`SearchState`), **sin el orden ni la zona visible del mapa**, y la ventana lo dice.
-- Al crearla se anotan los proyectos que ya cumplen: **solo se avisa de los que empiecen a cumplir después**, porque son nuevos, volvieron al catálogo o su precio entró en el rango. Cada proyecto avisa una vez por búsqueda.
+- Al crearla se anotan los proyectos que ya cumplen: **solo se avisa de los que empiecen a cumplir después**, porque son nuevos, volvieron al catálogo o su precio entró en el rango. Uno que ya cumplía, deja de cumplir y vuelve también avisa: puede ser la bajada de precio que la persona espera. Cada proyecto avisa una vez por búsqueda.
 - **Filtros nuevos:** `lanzamiento=1` (`sale_status = launch`) y `vis=1` (`housing_class` en `vis`, `vip` o `vis_vip`). El de VIS aclara: "Solo los que la constructora anuncia como VIS". Hoy son 11 de 54; el resto está sin clasificar, no descartado.
 - **Lanzamientos sin precio vigente:** un proyecto `launch` en `no_price` o `not_published` entra al listado como **"Lanzamiento · sin precio publicado"**, al final del orden por precio y fuera de cualquier filtro de precio. Si alguna vez tuvo precio, la tarjeta lo dice con su fecha: "Último precio: $ 2.905.200.000, el 3 dic 2026". No dice "por publicar", porque Reserva de los Bosques, el único caso de hoy, sí publicó entre el 30 de octubre y el 3 de diciembre. Seguirlo sirve para saber cuándo vuelve a tener precio. El informe de salud lo reporta hasta que cumple 14 corridas sin precio y después calla.
 

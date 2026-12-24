@@ -249,7 +249,8 @@ key to `accounts` has `ON DELETE CASCADE`.
   locks the account's row before counting, so two requests at once cannot pass the limit. `criteria`
   is a `SearchCriteria` without its empty fields; the name is what the person wrote.
 - **`saved_search_matches`**: the projects a search has found. `known` marks those it found when it was
-  saved, which are never told; the others are told once, since the key is `(search_id, project_id)`.
+  saved, which are not told; the row goes if the project stops passing, so its return is. The others
+  are told once, since the key is `(search_id, project_id)`.
 - **`alert_preferences`**: what to tell and how often. Not the permission, which is the latest `alerts`
   event in `consent_events`. `paused_reason` is set by a bounce or a complaint; `resumed_at` keeps what
   happened during the pause from being sent.

@@ -125,7 +125,10 @@ def test_a_search_comes_back_as_it_was_and_tells_each_project_once(
     searches.add_match(saved.id, new.id)
     searches.add_match(saved.id, new.id)
     searches.add_match(saved.id, there.id)  # it was there when saved: still not news
-    assert searches.matches()[saved.id] == {there.id, new.id}
+    assert searches.matches()[saved.id] == {there.id: True, new.id: False}
+    for project in (there, new):
+        searches.forget_known(saved.id, project.id)
+    assert searches.matches()[saved.id] == {new.id: False}
     assert searches.found_since(user, LONG_AGO) == [(saved.id, new.id)]
     assert searches.found_since(add_account(session), LONG_AGO) == []
 

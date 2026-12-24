@@ -161,14 +161,28 @@ class SqlSavedSearchRepository:
             for row in self._session.scalars(select(SavedSearchRow).order_by(SavedSearchRow.id))
         ]
 
-    def matches(self) -> dict[UUID, set[UUID]]:
-        """The projects each search has found so far, the ones it was saved with included."""
-        found: dict[UUID, set[UUID]] = defaultdict(set)
-        for search_id, project_id in self._session.execute(
-            select(SavedSearchMatchRow.search_id, SavedSearchMatchRow.project_id)
+    def matches(self) -> dict[UUID, dict[UUID, bool]]:
+        """The projects each search has found so far, and whether it was saved with them."""
+        found: dict[UUID, dict[UUID, bool]] = defaultdict(dict)
+        for search_id, project_id, known in self._session.execute(
+            select(
+                SavedSearchMatchRow.search_id,
+                SavedSearchMatchRow.project_id,
+                SavedSearchMatchRow.known,
+            )
         ):
-            found[search_id].add(project_id)
+            found[search_id][project_id] = known
         return dict(found)
+
+    def forget_known(self, search_id: UUID, project_id: UUID) -> None:
+        """Forget a project the search was saved with, so its return is told; never a told one."""
+        self._session.execute(
+            delete(SavedSearchMatchRow).where(
+                SavedSearchMatchRow.search_id == search_id,
+                SavedSearchMatchRow.project_id == project_id,
+                SavedSearchMatchRow.known.is_(True),
+            )
+        )
 
     def add_match(self, search_id: UUID, project_id: UUID) -> None:
         """Record a project the search has just started to find; once per search."""

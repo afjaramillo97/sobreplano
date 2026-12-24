@@ -12,7 +12,7 @@ from factories import (
     add_run,
     add_unit_type,
 )
-from sqlalchemy import text
+from sqlalchemy import text, update
 from sqlalchemy.orm import Session
 
 from sobreplano.application.detect_changes import (
@@ -22,7 +22,7 @@ from sobreplano.application.detect_changes import (
 )
 from sobreplano.application.send_alerts import BOGOTA, SendShadowAlerts
 from sobreplano.domain.alerts import Review, SavedSearch
-from sobreplano.domain.catalog import Developer, UnitType
+from sobreplano.domain.catalog import Developer, SaleStatus, UnitType
 from sobreplano.domain.changes import ChangeKind, HoldReason
 from sobreplano.domain.mail import Email
 from sobreplano.domain.scraping import ScrapeRunStatus
@@ -32,6 +32,7 @@ from sobreplano.infrastructure.db.catalog_change_repository import SqlCatalogCha
 from sobreplano.infrastructure.db.catalog_health_query import SqlCatalogHealthSource
 from sobreplano.infrastructure.db.catalog_repository import SqlCatalogRepository
 from sobreplano.infrastructure.db.follow_repository import SqlSavedSearchRepository
+from sobreplano.infrastructure.db.models import ProjectRow
 from sobreplano.infrastructure.db.price_observation_repository import (
     SqlPriceObservationRepository,
 )
@@ -214,6 +215,31 @@ def test_the_from_price_and_each_unit_type_look_at_their_own_history(
     assert found == [(590 * M, None), (600 * M, date(2026, 10, 1))]
 
 
+def test_a_return_and_its_untold_departure_are_both_discarded(session: Session, days: Days) -> None:
+    units = [days.unit(name) for name in ("Arista", "Mazzi", "Velvet")]
+    ids = [unit.project_id for unit in units]
+
+    def sale(status: SaleStatus) -> None:
+        session.execute(update(ProjectRow).where(ProjectRow.id.in_(ids)).values(sale_status=status))
+
+    prices = dict.fromkeys(units, 300.0)
+    days.day(1, prices)
+    sale(SaleStatus.SOLD_OUT)
+    days.day(2, prices)
+    gone = days.day(3, prices)
+    assert {c.held for c in gone.changes} == {HoldReason.MANY_LEAVING} and len(gone.changes) == 3
+    # The owner lets one go, so its return is news; nobody knows the other two had left.
+    told = next(s for s in days.changes.held() if s.change.project_id == ids[0])
+    days.changes.review(told.id, Review.RELEASED)
+
+    sale(SaleStatus.SELLING)
+    days.day(4, prices)
+    back = days.day(5, prices)
+    assert [(c.kind, c.project_id) for c in back.changes] == [(ChangeKind.BACK, ids[0])]
+    assert not [s for s in days.changes.held() if s.change.project_id in ids]
+    assert days.day(6, prices).changes == ()
+
+
 def save_search(session: Session, days: Days, criteria: SearchCriteria) -> UUID:
     user = add_auth_user(session)
     SqlAccountRepository(session).add(user, "Ana")
@@ -258,6 +284,55 @@ def test_a_new_project_reaches_a_search_on_its_second_run(session: Session, days
     assert found(session, search) == []
     days.day(2, {velvet: 260})
     assert found(session, search) == ["Velvet"]
+
+
+def test_a_project_known_to_a_search_that_leaves_and_returns_is_told_once(
+    session: Session, days: Days
+) -> None:
+    velvet, other = days.unit("Velvet"), days.unit("Arista")
+    user = add_auth_user(session)
+    SqlAccountRepository(session).add(user, "Ana")
+    criteria = SearchCriteria(developer=days.developer.slug, price_max=250 * M)
+    days.day(1, {velvet: 240, other: 400})
+    search = days.searches.add(
+        SavedSearch(uuid4(), user, "Hasta 250", criteria), [velvet.project_id]
+    ).id
+
+    # A price of one day takes nothing out, nor does the first day of a real one.
+    days.day(2, {velvet: 270, other: 400})
+    days.day(3, {velvet: 240, other: 400})
+    assert days.searches.matches()[search] == {velvet.project_id: True}
+    days.day(4, {velvet: 270, other: 400})
+    days.day(5, {velvet: 270, other: 400})
+    assert search not in days.searches.matches()
+
+    days.day(6, {velvet: 245, other: 400})
+    assert days.day(7, {velvet: 245, other: 400}).matches == 1
+    assert days.searches.matches()[search] == {velvet.project_id: False}
+    # Told once: neither leaving nor returning again changes it.
+    for day, price in ((8, 270), (9, 270), (10, 245), (11, 245)):
+        assert days.day(day, {velvet: price, other: 400}).matches == 0
+    assert days.searches.matches()[search] == {velvet.project_id: False}
+
+
+def test_a_project_that_only_lost_its_price_is_not_forgotten_by_a_search(
+    session: Session, days: Days
+) -> None:
+    velvet, other = days.unit("Velvet"), days.unit("Arista")
+    user = add_auth_user(session)
+    SqlAccountRepository(session).add(user, "Ana")
+    days.day(1, {velvet: 240, other: 400})
+    search = days.searches.add(
+        SavedSearch(
+            uuid4(), user, "Todo", SearchCriteria(developer=days.developer.slug, price_max=250 * M)
+        ),
+        [velvet.project_id],
+    ).id
+    for day in range(2, 8):
+        days.day(day, {other: 400})
+    for day in (8, 9):
+        assert days.day(day, {velvet: 240, other: 400}).matches == 0
+    assert days.searches.matches()[search] == {velvet.project_id: True}
 
 
 def test_the_projects_own_from_price_is_told(session: Session, days: Days) -> None:

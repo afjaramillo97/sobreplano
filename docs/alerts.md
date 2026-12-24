@@ -76,7 +76,7 @@ developer. It reuses the API's own statuses (`domain/listings.py`) and creates n
 | `unit_sold` | A unit type turns `sold` |
 | `on_sale` | `launch` turns `selling` |
 | `sold_out`, `withdrawn` | The project's status. Told alone, without that day's prices |
-| `back` | From `sold_out` or `withdrawn` to `current` |
+| `back` | From `sold_out` or `withdrawn` to `current`. If its departure is still held, both are discarded |
 
 **A price counts when two good runs in a row see it**, the same, for the four kinds that carry one.
 `sold_out`, `unit_sold` and `back` need two runs too: a page misread on one day says nothing.
@@ -87,7 +87,8 @@ not found again every day. Discarding one (`discard` in `domain/changes.py`) put
 and remembers the refused one, so neither the failure nor its end is told.
 
 **The saved searches see the prices already told** (`as_told`), not today's: a price of one day puts no
-project in range.
+project in range. A project found when the search was saved is not told, unless it stops passing and
+starts again: then it is, once. One that only lost its prices never stopped.
 
 What is **not** told, on purpose:
 

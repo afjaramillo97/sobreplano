@@ -494,21 +494,28 @@ def discard(state: ProjectState, change: Change) -> ProjectState:
 def as_told(listing: ProjectListing, state: ProjectState) -> ProjectListing:
     """The listing with the prices already told, for the searches people saved.
 
-    A search is then as careful as the detector: a price of one day puts no project in range.
-    A price nobody has been told of yet counts as none.
+    A search is then as careful as the detector: a price of one day puts no project in range, and
+    a unit type called sold on one day takes none out. A price nobody has been told of yet counts
+    as none.
     """
-    told = {unit.id: unit.told_price_cop for unit in state.units}
-    units = [
-        replace(unit, latest_price=replace(unit.latest_price, price_cop=price))
-        if unit.latest_price is not None and (price := told.get(unit.id)) is not None
-        else replace(unit, latest_price=None)
-        for unit in listing.unit_types
-    ]
+    known = {unit.id: unit for unit in state.units}
+    units = [_unit_as_told(unit, known.get(unit.id)) for unit in listing.unit_types]
     own = listing.from_price
     if own is not None:
         price = state.told_from_price_cop
         own = None if price is None else replace(own, price_cop=price)
     return replace(listing, unit_types=units, from_price=own)
+
+
+def _unit_as_told(unit: UnitTypeListing, state: UnitState | None) -> UnitTypeListing:
+    if unit.latest_price is None or state is None or state.told_price_cop is None:
+        return replace(unit, latest_price=None)
+    misread = unit.status is PublicationStatus.SOLD and not state.told_sold
+    return replace(
+        unit,
+        latest_price=replace(unit.latest_price, price_cop=state.told_price_cop),
+        status=PublicationStatus.CURRENT if misread else unit.status,
+    )
 
 
 def hold_suspicious(changes: Sequence[Change], current_projects: Mapping[str, int]) -> list[Change]:

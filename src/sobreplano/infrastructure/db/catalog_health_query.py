@@ -16,6 +16,7 @@ from sobreplano.domain.catalog_health import (
     ProjectSnapshot,
 )
 from sobreplano.domain.listings import ProjectFilters, ProjectSort
+from sobreplano.domain.rate_limit import BOGOTA
 from sobreplano.domain.scraping import ScrapeRunStatus
 from sobreplano.infrastructure.db.models import (
     CatalogSnapshotRow,
@@ -40,13 +41,16 @@ class SqlCatalogHealthSource:
 
     def entries(self) -> list[CatalogEntry]:
         """Every housing project, in any status, with the last day it was listed."""
-        listed = dict(
-            self._session.execute(select(ProjectRow.id, ProjectRow.last_listed_on)).tuples().all()
-        )
+        days = {
+            project_id: (listed_on, created_at.astimezone(BOGOTA).date())
+            for project_id, listed_on, created_at in self._session.execute(
+                select(ProjectRow.id, ProjectRow.last_listed_on, ProjectRow.created_at)
+            )
+        }
         page = SqlProjectListingQuery(self._session).list_projects(
             filters=ProjectFilters(), sort=ProjectSort.NAME, limit=_ALL, offset=0
         )
-        return [CatalogEntry(item, listed.get(item.id)) for item in page.items]
+        return [CatalogEntry(item, *days[item.id]) for item in page.items]
 
     def run_days(self) -> dict[str, list[date]]:
         """The latest days with a succeeded run of each developer, by slug, newest first."""

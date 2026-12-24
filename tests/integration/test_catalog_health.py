@@ -1,6 +1,6 @@
 """The weekly health report over Postgres (SPEC 16), with the case that made it: Velvet."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 from uuid import uuid4
 
 import pytest
@@ -109,7 +109,7 @@ def test_a_listed_project_whose_prices_stopped_is_reported_velvet(
     assert "Velvet: último precio el 2026-10-17" in email.text
 
 
-def test_a_launch_waiting_for_its_price_is_not_reported_but_one_that_lost_it_is(
+def test_a_launch_without_price_is_reported_until_14_runs_and_then_no_more(
     session: Session, developer: Developer
 ) -> None:
     catalog = SqlCatalogRepository(session)
@@ -117,15 +117,18 @@ def test_a_launch_waiting_for_its_price_is_not_reported_but_one_that_lost_it_is(
     for day in range(8, 17):  # 14 runs with the fixture's five
         add_run(session, developer, day)
     never = add_project(catalog, developer, "Nunca")
+    fresh = add_project(catalog, developer, "Recién llegado")
     long_ago = add_project(catalog, developer, "Reserva")
     add_price(prices, add_unit_type(catalog, long_ago, "Tipo A"), 7, 2_905_200_000)
     lost = add_project(catalog, developer, "Perdió el precio")
     add_price(prices, add_unit_type(catalog, lost, "Tipo A"), 17, 700_000_000)
-    for project in (never, long_ago, lost):
-        listed(session, project, sale_status=SaleStatus.LAUNCH)
+    for project, first_day in ((never, 8), (fresh, 20), (long_ago, 7), (lost, 7)):
+        seen = datetime(2026, 10, first_day, 11, tzinfo=UTC)
+        listed(session, project, sale_status=SaleStatus.LAUNCH, created_at=seen)
 
     found = report(session)
     assert of(found.without_price, never) == []
+    assert of(found.without_price, fresh) == ["nunca le hemos visto un precio"]
     assert of(found.without_price, long_ago) == []
     assert of(found.without_price, lost) == ["último precio el 2026-10-17, 4 corridas sin precio"]
 

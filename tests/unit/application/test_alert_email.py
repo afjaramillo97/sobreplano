@@ -9,8 +9,8 @@ import pytest
 
 from sobreplano.application.alert_email import (
     CONFIRM,
-    AlertLinks,
     alert_email,
+    alert_links,
     change_line,
     held_email,
     subject_line,
@@ -33,7 +33,7 @@ PRICE = Change(
     old_price_cop=310_000_000,
     new_price_cop=298_000_000,
 )
-LINKS = AlertLinks(unsubscribe="https://viviendasobreplano.com/alertas/baja/#abc")
+LINKS = alert_links("abc")
 FOUND = FoundProject("tropico", "Trópico", 166_800_000, DAY)
 
 
@@ -153,3 +153,14 @@ def test_the_owner_gets_the_held_changes_with_their_commands() -> None:
     assert "un precio se movió más de 25 %" in email.text
     command = "release_changes --developer constructora-capital --day 2026-12-24"
     assert f"{command} --release" in email.text and f"{command} --discard" in email.text
+
+
+def test_the_links_carry_a_token_and_never_the_address() -> None:
+    email = alert_email(digest(PRICE), LINKS, "ana@example.com")
+    assert email.to == "ana@example.com"
+    assert email.headers == {
+        "List-Unsubscribe": "<https://viviendasobreplano.com/api/alerts/unsubscribe?token=abc>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    }
+    assert "ana@example.com" not in email.text + email.html
+    assert alert_email(digest(PRICE), None).headers == {}

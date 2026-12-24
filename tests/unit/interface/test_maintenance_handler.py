@@ -2,12 +2,13 @@
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 import pytest
 
 from sobreplano.application.detect_changes import DetectionReport
+from sobreplano.domain.alerts import PauseReason
 from sobreplano.domain.errors import MailError
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface import maintenance_handler
@@ -18,6 +19,7 @@ from sobreplano.interface.maintenance_handler import (
     handle,
     handle_alerts,
     handle_detection,
+    handle_feedback,
     handle_health,
     handle_report,
     handle_task,
@@ -237,3 +239,22 @@ def test_the_handler_knows_the_alert_tasks(task: str, monkeypatch: pytest.Monkey
     monkeypatch.setattr(maintenance_handler.detect_changes, "detect", detect)
     monkeypatch.setattr(maintenance_handler.send_alerts, "send", send)
     assert maintenance_handler.handler({"task": task}, None)["task"] == task
+
+
+def test_a_complaint_stops_the_alerts_and_no_address_is_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    asked: list[tuple[str, PauseReason]] = []
+
+    def pause(settings: Settings, addresses: Sequence[tuple[str, PauseReason]]) -> int:
+        asked.extend(addresses)
+        return len(addresses)
+
+    recipients = [{"emailAddress": "ana@example.com"}]
+    message = {"eventType": "Complaint", "complaint": {"complainedRecipients": recipients}}
+    event = {"Records": [{"Sns": {"Message": json.dumps(message)}}]}
+    with caplog.at_level(logging.INFO):
+        result = handle_feedback(lambda: SETTINGS, event, pause)
+    assert result == {"task": "mail_feedback", "paused": 1}
+    assert asked == [("ana@example.com", PauseReason.COMPLAINT)]
+    assert "ana@example.com" not in caplog.text

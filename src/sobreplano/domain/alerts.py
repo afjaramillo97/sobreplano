@@ -3,7 +3,7 @@
 Following and being emailed are two permissions: without the `alerts` one, nothing here is sent.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
@@ -91,6 +91,22 @@ class AlertPreferences:
     def wants(self, topic: NewsTopic) -> bool:
         """Whether the person asked for that topic."""
         return self.subsidy if topic is NewsTopic.SUBSIDY else self.wage
+
+
+@dataclass(frozen=True)
+class AlertRecipient:
+    """An account that asked for the emails and may get them."""
+
+    user_id: UUID
+    email: str = field(repr=False)  # never in a log nor in a traceback
+    granted_at: datetime
+    preferences: AlertPreferences
+
+    @property
+    def since(self) -> datetime:
+        """The first moment anything may be told from."""
+        resumed = self.preferences.resumed_at
+        return self.granted_at if resumed is None else max(self.granted_at, resumed)
 
 
 @dataclass(frozen=True)

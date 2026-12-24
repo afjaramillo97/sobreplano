@@ -7,14 +7,15 @@ into the image (a dry run, or --apply) and returns its plan, for the regulations
 workflow. {"task": "catalog_health"} emails the weekly health report of the catalog, and
 {"task": "developer_report", "month": "2027-01"} the developers' monthly reports (without a
 month, the last whole one). {"task": "detect_changes"} finds what changed in the catalog after
-the scrapers, and {"task": "send_alerts"} emails it (SPEC 17b).
+the scrapers, and {"task": "send_alerts"} emails it (SPEC 17b). An SNS event carries the bounces
+and complaints of those emails, which stop them for that account.
 """
 
 import functools
 import json
 import logging
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,8 @@ from typing import Any
 import boto3
 
 from sobreplano.application.detect_changes import DetectionReport
+from sobreplano.domain.alerts import PauseReason
+from sobreplano.infrastructure.mail.ses_feedback import paused_addresses
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface.cli import (
     catalog_health,
@@ -46,6 +49,7 @@ HEALTH_TASK = "catalog_health"
 REPORT_TASK = "developer_report"
 DETECT_TASK = "detect_changes"
 SEND_TASK = "send_alerts"
+FEEDBACK_TASK = "mail_feedback"  # not in an event: SNS sends its own
 METRIC = "CatalogAnomalies"
 # Dockerfile.api copies corpus/ next to the package.
 CORPUS = Path(os.environ.get("LAMBDA_TASK_ROOT", ".")) / "corpus"
@@ -178,6 +182,22 @@ def handle_alerts(
     return {"task": SEND_TASK, "total": told}
 
 
+def handle_feedback(
+    load: Callable[[], Settings],
+    event: Mapping[str, Any],
+    pause: Callable[[Settings, Sequence[tuple[str, PauseReason]]], int],
+) -> dict[str, Any]:
+    """Stop the alerts of who bounced or complained; returns a total, never an address.
+
+    Raises whatever the pause raises, so Lambda retries it and the alarm fires.
+    """
+    messages = [str(record["Sns"]["Message"]) for record in event["Records"]]
+    addresses = [found for message in messages for found in paused_addresses(message)]
+    paused = pause(load(), addresses) if addresses else 0
+    logger.info("maintenance %s paused=%s", FEEDBACK_TASK, paused)
+    return {"task": FEEDBACK_TASK, "paused": paused}
+
+
 def _ingest(settings: Settings, apply: bool, out: Callable[[str], None]) -> int:
     return ingest_regulations.run(settings, CORPUS, apply=apply, out=out, null_pool=True)
 
@@ -202,6 +222,8 @@ def _cold_start_settings() -> Settings:
 def handler(event: Mapping[str, Any] | None, context: object) -> dict[str, Any]:
     """Lambda entry point (sobreplano.interface.maintenance_handler.handler): the task the
     event names, else the daily cleanups (the scheduler's event has no task)."""
+    if isinstance(event, Mapping) and "Records" in event:
+        return handle_feedback(_cold_start_settings, event, send_alerts.pause)
     if isinstance(event, Mapping) and event.get("task") == HEALTH_TASK:
         return handle_health(_cold_start_settings, catalog_health.send_report, datetime.now(UTC))
     if isinstance(event, Mapping) and event.get("task") == REPORT_TASK:

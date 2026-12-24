@@ -11,6 +11,7 @@ from sobreplano.domain.accounts import Account, AuthUser, Identity
 from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
 from sobreplano.domain.alerts import (
     AlertPreferences,
+    AlertRecipient,
     PauseReason,
     Review,
     SavedSearch,
@@ -405,6 +406,12 @@ class AlertPreferencesRepository(Protocol):
     def pause(self, email: str, reason: PauseReason) -> bool: ...  # False: no such account
 
 
+class AlertRecipientQuery(Protocol):
+    """The accounts with the permission in force and their emails not paused."""
+
+    def recipients(self) -> list[AlertRecipient]: ...
+
+
 class CatalogChangeRepository(Protocol):
     """The photos of the catalog and what changed between them. Flushes, never commits."""
 
@@ -484,7 +491,7 @@ class WageFinder(Protocol):
 
 
 class Mailer(Protocol):
-    """Sends an email to the owner; the addresses are configuration."""
+    """Sends an email to whom it names, or to the owner if it names nobody."""
 
     def send(self, email: Email) -> None: ...  # MailError
 

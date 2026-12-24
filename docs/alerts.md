@@ -23,11 +23,37 @@ uv run --env-file .env python -m sobreplano.interface.cli.release_changes \
     --developer constructora-capital --day 2026-12-24 --release                   # or --discard
 ```
 
-**In shadow for two weeks.** The owner gets the email of someone who follows every project, with
-"[Sombra]" in the subject, and nobody else gets anything.
+**In shadow for two weeks** (`ALERTS_MODE=shadow`, the default). The owner gets the email of someone
+who follows every project, with "[Sombra]" in the subject, and nobody else gets anything. With
+`ALERTS_MODE=live` each account gets its own.
 
 **Held changes** reach the owner the same day, with the two commands that decide. Released, they leave
 in the next email; discarded, neither the wrong price nor its end is ever told.
+
+## The email
+
+Who gets one: an account whose last answer to the `alerts` notice in force is yes, not paused, on
+its day (the weekly one leaves on the first working day of the week), and with something to tell. It
+covers from the latest of its last email, its permission, its resuming and, for each project, the day
+it was followed. A search tells only what it still finds.
+
+- **Once a day.** The `alert_sends` row is committed before SES is called, so an email may be lost
+  but never repeated. One that fails does not stop the others; the run ends in error and the alarm fires.
+- **The way out.** `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058) for the mail client's own
+  button, and a link to `/alertas/baja/` whose token goes after `#`, so no server logs it. The mailer
+  writes the `List-*` headers whole: Python would fold a URL that long into an encoded word that mail
+  clients do not read.
+- **Bounces and complaints.** SES publishes them in SNS, which invokes the maintenance Lambda: a
+  permanent bounce or a complaint pauses that account (`paused_reason`); a full mailbox does not.
+- **No tracking.** No image and no pixel. The project links carry nothing about the person, and the
+  logs hold totals only.
+
+| Variable | What for |
+| --- | --- |
+| `ALERTS_MODE` | `shadow` or `live` |
+| `ALERT_LINK_KEY` | Signs the unsubscribe links. Never changed. Without it, live mode sends nothing |
+| `ALERT_EMAIL_FROM` | `alertas@viviendasobreplano.com`, apart from the sign-in codes |
+| `ALERT_CONFIGURATION_SET` | The SES configuration set that publishes bounces and complaints |
 
 ## The detector
 

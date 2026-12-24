@@ -35,7 +35,8 @@ _INK, _SOFT, _PURPLE, _LINE = "#000929", "#4D5369", "#5245ED", "#F0EFFB"
 class AlertLinks:
     """Where the footer goes: what stops the emails, and where to choose them."""
 
-    unsubscribe: str
+    unsubscribe: str  # the page with the button: mail filters open the links by themselves
+    one_click: str  # what the mail client's own button posts to (RFC 8058)
     choose: str = f"{SITE}/cuenta/#avisos"
 
 
@@ -109,7 +110,15 @@ def subject_line(digest: Digest) -> str:
     return subject
 
 
-def alert_email(digest: Digest, links: AlertLinks | None) -> Email:
+def alert_links(token: str) -> AlertLinks:
+    """The links of an account. In the page's, the token goes after #: no server logs it."""
+    return AlertLinks(
+        unsubscribe=f"{SITE}/alertas/baja/#{token}",
+        one_click=f"{SITE}/api/alerts/unsubscribe?token={token}",
+    )
+
+
+def alert_email(digest: Digest, links: AlertLinks | None, to: str | None = None) -> Email:
     """The email of a digest. Without links (the owner's shadow copy) it has no footer."""
     text: list[str] = []
     html: list[str] = []
@@ -150,7 +159,16 @@ def alert_email(digest: Digest, links: AlertLinks | None) -> Email:
             f'<a href="{escape(links.choose)}" style="{style}">Elegir qué me llega</a> · '
             f'<a href="{escape(links.unsubscribe)}" style="{style}">No quiero más avisos</a></p>'
         )
-    return Email(subject_line(digest), "\n".join(text), page("".join(html)))
+    headers = {} if links is None else unsubscribe_headers(links)
+    return Email(subject_line(digest), "\n".join(text), page("".join(html)), to=to, headers=headers)
+
+
+def unsubscribe_headers(links: AlertLinks) -> dict[str, str]:
+    """What makes Gmail and the others show their own unsubscribe button (RFC 8058)."""
+    return {
+        "List-Unsubscribe": f"<{links.one_click}>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    }
 
 
 def page(body: str) -> str:

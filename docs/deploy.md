@@ -545,7 +545,8 @@ Many people is a good day: raise the limit in Supabase and `ses_sends_alarm_thre
 
 ### Alerts by email (SPEC 17b, by hand, once)
 
-**Not done yet.** Each step needs the owner's OK. **The order matters:** an image without this code does
+**Steps 1 to 4 were done on 2026-12-24;** the shadow period starts with them. Each of the others needs the
+owner's OK. **The order matters:** an image without this code does
 not know `ALERT_LINK_KEY` and stops at start, so `terraform apply` before the merge takes the API down.
 
 1. **Migrate the cloud** to `0019`, outside 5:45–6:45 Bogotá. The running code ignores the new tables.

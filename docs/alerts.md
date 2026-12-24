@@ -33,16 +33,15 @@ in the next email; discarded, neither the wrong price nor its end is ever told.
 
 ## The email
 
-**Weekly unless the person asks for the daily one** (`AlertPreferences`, the only place with the
-defaults: an account that never chose has no row). The weekly one leaves on the first working day of the
-week.
+**Weekly unless the person asks for the daily one.** The weekly one leaves on the first working day of
+the week. `AlertPreferences` is the only place with the defaults: an account that never chose has no row.
 
-Who gets one: an account whose last answer to the `alerts` notice in force is yes, not paused, on
-its day, and with something to tell. It
-covers from the latest of its last email, its permission, its resuming and, for each project, the day
-it was followed. A search tells only what it still finds.
+Who gets one: an account whose last answer to the `alerts` notice in force is yes, not paused, on its
+day, and with something to tell. It covers from the latest of its last email, its permission, its
+resuming and, for each project, the day it was followed. A search tells only what it still finds.
 
-- **A price that comes back says so:** "volvió a $ 435.700.000, el precio que tenía el 10 dic", if that
+- **A price that comes back says so:** "Apartamento 68 m²: volvió a $ 435.700.000, el precio que tenía
+  el 10 dic (estaba en $ 407.900.000, +6,8 %)", if that
   same unit type (or the project's "Desde") was already seen at that price before moving away from it.
   The day is the last one it was observed, from `price_observations` or `project_price_observations`,
   told or not. It is worked out when the change is read, so nothing more is stored.

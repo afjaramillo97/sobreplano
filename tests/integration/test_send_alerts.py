@@ -266,6 +266,15 @@ def test_the_weekly_email_covers_the_week_with_its_net_changes(town: Town) -> No
     assert "310.000.000" in text_ and "290.000.000" in text_ and "298.000.000" not in text_
 
 
+def test_a_price_that_moved_and_returned_in_the_week_is_not_in_the_weekly_email(
+    town: Town,
+) -> None:
+    town.person("ana@example.com", town.velvet)
+    town.change(datetime(2026, 1, 14, 12, tzinfo=UTC), 310, 298)
+    town.change(datetime(2026, 1, 16, 12, tzinfo=UTC), 298, 310)
+    assert town.run(MONDAY) == SendReport()
+
+
 def test_a_held_change_leaves_only_once_released(town: Town) -> None:
     town.daily("ana@example.com", town.velvet)
     town.change(MONDAY - timedelta(hours=1), 100, 126, HoldReason.BIG_MOVE)

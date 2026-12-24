@@ -160,6 +160,11 @@ def test_small_moves_add_up_against_the_last_price_told() -> None:
     assert told(runs(*photos)) == [(5, UP, 100, 100.6)]
 
 
+def test_three_rises_of_two_tenths_are_told_once() -> None:
+    prices = (100, 100, 100.2, 100.2, 100.4, 100.4, 100.6, 100.6)
+    assert told(runs(*(state(unit(price)) for price in prices))) == [(8, UP, 100, 100.6)]
+
+
 # --- The project's own "Desde" ---------------------------------------------------------------
 
 

@@ -243,25 +243,25 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 
 **Parte A**
 
-- [ ] `docs/alerts.md` tiene el detector corrido sobre toda la historia, con los casos de Velvet, Puerto Vallarta y Verdeventura resueltos sin aviso falso.
-- [ ] Tests, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; tablas nuevas cerradas al API de Supabase.
-- [ ] Los mismos vectores de búsqueda pasan en Vitest y en pytest.
+- [x] `docs/alerts.md` tiene el detector corrido sobre toda la historia, con los casos de Velvet, Puerto Vallarta y Verdeventura resueltos sin aviso falso. _(24 dic: `uv run --env-file .env.cloud python -m sobreplano.interface.cli.replay_changes`, solo lectura → 55 enviados y 44 retenidos, igual que en `docs/alerts.md`. De Velvet no sale nada desde el 14 dic; de Puerto Vallarta solo su `first_price` del 23, que es cierto; de Verdeventura no sale nada sin retener.)_
+- [x] Tests, ruff, pyright y lint-imports en verde; `alembic check` sin diferencias; tablas nuevas cerradas al API de Supabase. _(24 dic, parte A hasta el paso 6: `pytest -m "not integration"` → `1840 passed, 2 skipped`; `pytest -m integration` → `409 passed`, con `test_supabase_api_closed.py`; `ruff check` → `All checks passed!`; `pyright` → `0 errors`; `lint-imports` → `2 kept, 0 broken`; `alembic check` → `No new upgrade operations detected`. Se repite al cerrar la parte A.)_
+- [x] Los mismos vectores de búsqueda pasan en Vitest y en pytest. _(24 dic: `uv run pytest tests/unit/domain/test_search.py` → `36 passed`; `pnpm --dir web exec vitest run tests/unit/search-vectors.test.ts` → `26 passed`; `search_vectors --check` → `up to date`.)_
 - [ ] Tocar el corazón sin sesión, registrarse y volver deja el proyecto seguido sin otro clic.
 - [ ] El corazón, Siguiendo y Avisos están comparados con su pantalla del kit en escritorio y celular, y cada diferencia está en "Diseño visual".
-- [ ] Vender la tipología más barata no produce un `price_up`.
-- [ ] Un salto de 26 % queda retenido y llega a Andrés; al liberarlo sale en el correo siguiente.
-- [ ] Una cuenta nueva con avisos queda en "Semanal". Un precio que cambió y volvió en la misma semana no aparece en su resumen.
-- [ ] Correr `send_alerts` dos veces el mismo día envía un solo correo. En domingo y en festivo no envía ninguno.
-- [ ] Sin el permiso `alerts` no sale ningún correo a esa cuenta, aunque siga proyectos.
+- [x] Vender la tipología más barata no produce un `price_up`. _(24 dic: `uv run --env-file .env pytest tests/unit/domain/test_changes.py -k "cheapest"` → `2 passed`.)_
+- [x] Un salto de 26 % queda retenido y llega a Andrés; al liberarlo sale en el correo siguiente. _(24 dic: `uv run --env-file .env pytest tests/unit/domain/test_changes.py tests/integration/test_send_alerts.py tests/integration/test_detect_changes.py -k "jump or released"` → `4 passed`. Con un buzón de prueba; el correo real a Andrés se ve en la sombra.)_
+- [x] Una cuenta nueva con avisos queda en "Semanal". Un precio que cambió y volvió en la misma semana no aparece en su resumen. _(24 dic: `uv run --env-file .env pytest tests/integration/test_send_alerts.py tests/unit/domain/test_digest.py -k "never_chose or returned_in_the_week or came_back"` → `3 passed`.)_
+- [x] Correr `send_alerts` dos veces el mismo día envía un solo correo. En domingo y en festivo no envía ninguno. _(24 dic: `uv run --env-file .env pytest tests/integration/test_send_alerts.py -k "claimed or holiday_and_it_waits"` → `2 passed`.)_
+- [x] Sin el permiso `alerts` no sale ningún correo a esa cuenta, aunque siga proyectos. _(24 dic: `uv run --env-file .env pytest tests/integration/test_send_alerts.py tests/integration/test_api_alerts.py -k "only_who_said or never_turns"` → `2 passed`.)_
 - [ ] Un correo real en Gmail muestra "Cancelar suscripción", con DKIM que cubre las dos cabeceras de baja; un clic apaga los avisos. Abrir el enlace sin tocar el botón no da de baja.
 - [ ] El corazón, los avisos y la baja se prueban también en Safari (WebKit): en el 17a el botón de Google fallaba solo en iPhone y Playwright corre Chromium.
 - [ ] El aviso llega a la bandeja de entrada en Gmail y en Outlook, y el envío de la mañana no dispara `sobreplano-ses-sends`.
 - [ ] Un rebote y una queja del simulador de SES apagan los avisos de su cuenta.
 - [ ] El periodo en sombra de dos semanas termina sin un aviso falso, ni en la copia diaria ni en la semanal (tabla en el PR).
-- [ ] Un precio que vuelve a uno ya observado lo dice en el correo, con la fecha en que se vio por última vez.
-- [ ] Con el JWKS caído y claves guardadas hace menos de 24 horas, un token válido entra; sin claves, con claves más viejas o con una clave desconocida, 503.
-- [ ] Reserva de los Bosques aparece como "Lanzamiento · sin precio publicado", con su último precio y fecha, y no con filtros de precio. Si vuelve a publicar, aunque sea el mismo precio, avisa una vez.
-- [ ] El 14 y el 15 de diciembre de San Agustín no producen ningún aviso; tres subidas de 0,2 %, vistas dos días cada una, producen uno.
+- [x] Un precio que vuelve a uno ya observado lo dice en el correo, con la fecha en que se vio por última vez. _(24 dic: `uv run --env-file .env pytest tests/integration/test_detect_changes.py tests/unit/application/test_alert_email.py tests/unit/domain/test_digest.py -k "comes_back or last_observation or own_history or seen_before"` → `5 passed`.)_
+- [x] Con el JWKS caído y claves guardadas hace menos de 24 horas, un token válido entra; sin claves, con claves más viejas o con una clave desconocida, 503. _(24 dic: `uv run pytest tests/unit/infrastructure/test_token_verifier.py -k "outage or without_the_keys"` → `7 passed`.)_
+- [x] Reserva de los Bosques aparece como "Lanzamiento · sin precio publicado", con su último precio y fecha, y no con filtros de precio. Si vuelve a publicar, aunque sea el mismo precio, avisa una vez. _(24 dic: `uv run pytest tests/unit/domain/test_changes.py -k reserva` y `pnpm --dir web exec vitest run tests/unit/projects.test.ts tests/unit/project-card.test.ts`, en verde. Con la respuesta real de la API, la tarjeta dice "Lanzamiento · sin precio publicado" y "Último precio: $ 2.905,2 millones, el 3 dic 2026", y no sale con precio mínimo ni máximo. En producción se verá al publicar el sitio.)_
+- [x] El 14 y el 15 de diciembre de San Agustín no producen ningún aviso; tres subidas de 0,2 %, vistas dos días cada una, producen uno. _(24 dic: `uv run pytest tests/unit/domain/test_changes.py -k "san_agustin or two_tenths or small_moves"` → `3 passed`.)_
 
 **Parte B**
 

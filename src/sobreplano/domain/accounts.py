@@ -36,6 +36,8 @@ class PromptReason(StrEnum):
     FOLLOW = "follow"  # the heart of a project (SPEC 17b)
     SAVED_SEARCH = "saved_search"
     TOPIC = "topic"  # the news about subsidies or the minimum wage
+    SAVE_NOTE = "save_note"  # keeping an answer of the advisor
+    SYNC = "sync"  # keeping the simulation or the profile in the account
 
 
 @dataclass(frozen=True)

@@ -29,7 +29,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from sobreplano.domain.accounts import PromptReason, SignInMethod
@@ -42,7 +42,7 @@ from sobreplano.domain.media import MediaKind
 from sobreplano.domain.pricing import ObservationSource
 from sobreplano.domain.regulations import DocumentKind, DocumentStatus
 from sobreplano.domain.scraping import ScrapeRunStatus
-from sobreplano.domain.subsidy import IncomeBracket
+from sobreplano.domain.subsidy import CajaOption, IncomeBracket
 
 # Explicit names so migrations and `alembic check` agree on constraint names.
 NAMING_CONVENTION = {
@@ -85,15 +85,15 @@ def _enum_values(enum_cls: type[enum.Enum]) -> list[str]:
     return [str(member.value) for member in enum_cls]
 
 
-def _str_enum(enum_cls: type[enum.StrEnum], name: str) -> Enum:
-    """A varchar(16) column with a CHECK constraint over the enum values."""
+def _str_enum(enum_cls: type[enum.StrEnum], name: str, length: int = 16) -> Enum:
+    """A varchar column with a CHECK constraint over the enum values."""
     return Enum(
         enum_cls,
         name=name,
         native_enum=False,
         # Without this SQLAlchemy does not emit the CHECK constraint.
         create_constraint=True,
-        length=16,
+        length=length,
         # Store "medellin", not the member name "MEDELLIN".
         values_callable=_enum_values,
     )
@@ -600,6 +600,60 @@ class AlertSendRow(IdMixin, CreatedAtMixin, Base):
     kind: Mapped[SendKind] = mapped_column(_str_enum(SendKind, "send_kind"))
     reference: Mapped[str] = mapped_column(Text)  # the day, or the news
     covers_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AccountProfileRow(TimestampsMixin, Base):
+    """Row of `account_profiles`: the subsidy profile an account keeps, two codes (SPEC 17b)."""
+
+    __tablename__ = "account_profiles"
+
+    user_id: Mapped[UUID] = _account_id(primary_key=True)
+    income_bracket: Mapped[IncomeBracket] = mapped_column(
+        _str_enum(IncomeBracket, "profile_income_bracket")
+    )
+    caja: Mapped[CajaOption] = mapped_column(_str_enum(CajaOption, "profile_caja", length=24))
+
+
+class AccountFinancesRow(TimestampsMixin, Base):
+    """Row of `account_finances`: the calculator's simulation an account keeps (SPEC 17b)."""
+
+    __tablename__ = "account_finances"
+    __table_args__ = (
+        CheckConstraint("income_cop > 0", name="income_positive"),
+        CheckConstraint("savings_cop >= 0", name="savings_not_negative"),
+        CheckConstraint("months_to_delivery BETWEEN 1 AND 60", name="months_range"),
+        CheckConstraint("rate_ea_pct > 0 AND rate_ea_pct <= 40", name="rate_range"),
+        CheckConstraint("years BETWEEN 5 AND 30", name="years_range"),
+        CheckConstraint(
+            "down_payment_pct >= 20 AND down_payment_pct < 100", name="down_payment_range"
+        ),
+    )
+
+    user_id: Mapped[UUID] = _account_id(primary_key=True)
+    income_cop: Mapped[int | None] = mapped_column(BigInteger)
+    savings_cop: Mapped[int | None] = mapped_column(BigInteger)
+    vis: Mapped[bool] = mapped_column(Boolean)
+    months_to_delivery: Mapped[int | None] = mapped_column(SmallInteger)
+    # No scale: what comes back must equal what the browser holds, or it would look changed.
+    rate_ea_pct: Mapped[Decimal | None] = mapped_column(Numeric)
+    years: Mapped[int] = mapped_column(SmallInteger)
+    down_payment_pct: Mapped[Decimal] = mapped_column(Numeric)
+
+
+class AdvisorNoteRow(IdMixin, CreatedAtMixin, Base):
+    """Row of `advisor_notes`: an answer of the advisor an account keeps, never the question."""
+
+    __tablename__ = "advisor_notes"
+    __table_args__ = (
+        CheckConstraint("char_length(text) BETWEEN 1 AND 10000", name="text_length"),
+        CheckConstraint("cardinality(projects) <= 6", name="projects_at_most"),
+    )
+
+    user_id: Mapped[UUID] = _account_id(index=True)
+    text: Mapped[str] = mapped_column(Text)
+    answered_on: Mapped[date] = mapped_column(Date)
+    # Slugs, not keys: the note is what the answer said that day, not a relation of the catalog.
+    projects: Mapped[list[str]] = mapped_column(ARRAY(Text))
 
 
 class ProjectStateRow(TimestampsMixin, Base):

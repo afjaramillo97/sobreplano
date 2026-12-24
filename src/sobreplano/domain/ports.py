@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any, Protocol
 from uuid import UUID
 
+from sobreplano.domain.account_data import AdvisorNote, Saved, Simulation
 from sobreplano.domain.accounts import Account, AuthUser, Identity
 from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
 from sobreplano.domain.alerts import (
@@ -59,7 +60,7 @@ from sobreplano.domain.scraping import (
     ScrapedPage,
     ScrapeRun,
 )
-from sobreplano.domain.subsidy import BracketKey, SubsidyBracket
+from sobreplano.domain.subsidy import BracketKey, SubsidyBracket, SubsidyProfile
 from sobreplano.domain.watch import (
     Candidate,
     Classification,
@@ -384,6 +385,21 @@ class FollowRepository(Protocol):
     def unfollow(self, user_id: UUID, slug: str) -> None: ...  # nothing if not followed
     def followed(self, user_id: UUID) -> dict[UUID, datetime]: ...  # project id: since when
     def slugs(self, project_ids: Sequence[UUID]) -> dict[UUID, str]: ...
+
+
+class AccountDataRepository(Protocol):
+    """What an account keeps (SPEC 17b, part B). Flushes, never commits; checks no permission."""
+
+    def lock(self, user_id: UUID) -> None: ...  # one request of the account at a time
+    def simulation(self, user_id: UUID) -> Saved[Simulation] | None: ...
+    def save_simulation(self, user_id: UUID, simulation: Simulation) -> Saved[Simulation]: ...
+    def delete_simulation(self, user_id: UUID) -> None: ...  # nothing if there was none
+    def profile(self, user_id: UUID) -> Saved[SubsidyProfile] | None: ...
+    def save_profile(self, user_id: UUID, profile: SubsidyProfile) -> Saved[SubsidyProfile]: ...
+    def delete_profile(self, user_id: UUID) -> None: ...
+    def notes(self, user_id: UUID) -> list[AdvisorNote]: ...  # the last one first
+    def add_note(self, note: AdvisorNote) -> AdvisorNote: ...  # AccountLimitError
+    def delete_note(self, user_id: UUID, note_id: UUID) -> bool: ...  # False: not theirs
 
 
 class SavedSearchRepository(Protocol):

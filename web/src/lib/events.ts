@@ -27,7 +27,10 @@ export type PromptReason =
   /** Following a project, saving a search, asking for news (SPEC 17b). */
   | "follow"
   | "saved_search"
-  | "topic";
+  | "topic"
+  /** Keeping an answer, or the simulation and the profile, in the account (SPEC 17b). */
+  | "save_note"
+  | "sync";
 
 /** The events already sent in this session, as "slug:kind" or "auth_prompt:reason". */
 export const SENT_KEY = "sobreplano.eventos.v1";

@@ -15,6 +15,7 @@ from sobreplano.infrastructure.settings import Settings, load_settings
 from sobreplano.interface.api.origin import check_startup, require_origin
 from sobreplano.interface.api.rate_limit import RateLimiter
 from sobreplano.interface.api.routes import (
+    account_data,
     advisor,
     alerts,
     consents,
@@ -80,6 +81,7 @@ def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> 
     app.include_router(events.router)
     app.include_router(me.router)
     app.include_router(alerts.router)
+    app.include_router(account_data.router)
     app.include_router(robots.router)
     if startup is not None and startup.cors_allowed_origins:
         # GET for the reads, POST for the advisor (SPEC 11c), the rest for /me*. The

@@ -19,6 +19,7 @@ from sobreplano.domain.language import Language
 ADVISOR_PROFILE = "advisor_profile"  # the subsidy profile in the advisor (SPEC 15b)
 ACCOUNT = "account"  # opening an account (SPEC 17a)
 ALERTS = "alerts"  # emails about what the account follows (SPEC 17b)
+ACCOUNT_SYNC = "account_sync"  # keeping the profile and the simulation in the account (SPEC 17b)
 
 _TRAILING_SPACE = re.compile(r"[ \t]+$", re.MULTILINE)
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")

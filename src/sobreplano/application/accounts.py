@@ -3,14 +3,21 @@
 None of them commits. The user always comes from a verified token, never from a body or a URL.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 from uuid import UUID
 
-from sobreplano.application.consents import RecordConsent
+from sobreplano.application.consents import RecordConsent, withdraw
 from sobreplano.domain.accounts import Account, AuthUser, Identity, PromptReason
-from sobreplano.domain.consent import ACCOUNT, ALERTS, ConsentEvent, SubjectKind
+from sobreplano.domain.consent import (
+    ACCOUNT,
+    ACCOUNT_SYNC,
+    ADVISOR_PROFILE,
+    ALERTS,
+    ConsentEvent,
+    SubjectKind,
+)
 from sobreplano.domain.errors import InvalidTokenError
 from sobreplano.domain.events import SiteEventKind
 from sobreplano.domain.ports import AccountRepository, ConsentRepository, SiteEventRepository
@@ -121,19 +128,13 @@ class DeleteAccount:
     consents: ConsentRepository
 
     def __call__(self, user_id: UUID) -> ConsentEvent | None:
-        """Record the withdrawal and delete the user, with all that hangs from it.
+        """Record the withdrawals and delete the user, with all that hangs from it.
 
-        Returns the withdrawal, or None if there was no permission to withdraw (the last screen
-        was never finished). It repeats the version the person had accepted, which may no longer
-        be the one in force, so it does not go through RecordConsent.
+        Returns the withdrawal of the account's permission, or None if there was none (the last
+        screen was never finished).
         """
-        self._withdraw(user_id, ALERTS)
-        withdrawal = self._withdraw(user_id, ACCOUNT)
+        for purpose in (ALERTS, ACCOUNT_SYNC, ADVISOR_PROFILE):
+            withdraw(self.consents, user_id, purpose)
+        withdrawal = withdraw(self.consents, user_id, ACCOUNT)
         self.accounts.delete(user_id)
         return withdrawal
-
-    def _withdraw(self, user_id: UUID, purpose: str) -> ConsentEvent | None:
-        given = self.consents.latest(SubjectKind.USER, user_id, purpose)
-        if given is None or not given.granted:
-            return None
-        return self.consents.add(replace(given, id=None, created_at=None, granted=False))

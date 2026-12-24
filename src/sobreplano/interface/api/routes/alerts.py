@@ -12,9 +12,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from sobreplano.application.consents import GiveAccountPermission
 from sobreplano.application.following import (
     AlertPermission,
-    AnswerAlertNotice,
     ChoosePreferences,
     FoundSearch,
     SaveSearch,
@@ -303,7 +303,7 @@ def set_alerts(
     """
     if body.answer is not None:
         try:
-            AnswerAlertNotice(consents)(user_id, _answer(user_id, body.answer))
+            GiveAccountPermission(consents)(user_id, _answer(user_id, body.answer))
         except (ConsentRejectedError, DomainValidationError) as error:
             raise HTTPException(422, detail=str(error)) from error
     chosen = AlertPreferences(

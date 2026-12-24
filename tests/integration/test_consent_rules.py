@@ -38,11 +38,15 @@ def event_id(session: Session) -> Iterator[UUID]:
 
 
 def test_the_advisor_profile_purpose_is_seeded(session: Session) -> None:
-    row = session.execute(
-        text("SELECT status, notice_hashes FROM consent_purposes WHERE code = 'advisor_profile'")
-    ).one()
-    assert row.status == "active"
-    assert row.notice_hashes["es"] == ES_HASH
+    rows = session.execute(
+        text(
+            "SELECT version, status, notice_hashes FROM consent_purposes"
+            " WHERE code = 'advisor_profile' ORDER BY version"
+        )
+    ).all()
+    # The v1 stays, retired: its events are the proof of who accepted it (SPEC 17b).
+    assert [(row.version, row.status) for row in rows] == [(1, "retired"), (2, "active")]
+    assert rows[0].notice_hashes["es"] == ES_HASH
 
 
 def test_update_is_rejected(session: Session, event_id: UUID) -> None:
@@ -88,7 +92,7 @@ def test_unknown_purpose_is_rejected(session: Session) -> None:
                 INSERT INTO consent_events (id, subject_kind, subject_ref, purpose_code,
                     purpose_version, granted, age_confirmed, notice_version, notice_hash,
                     policy_version, channel, locale)
-                VALUES (:id, 'anon', :id, 'advisor_profile', 2, true, true, 2, :hash, 1, 'web',
+                VALUES (:id, 'anon', :id, 'advisor_profile', 9, true, true, 9, :hash, 1, 'web',
                     'es')
                 """
             ),

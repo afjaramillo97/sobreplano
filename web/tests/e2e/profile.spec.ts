@@ -6,8 +6,8 @@ import { expect, type Page, POLICY_IN_FORCE, test } from "./fixtures";
 
 const ADVISOR = "/asesor/";
 const THREAD = "6f1c2b9e-1d1e-4c55-9c1b-0b8a4f1d2e3f";
-// The API's hash of legal/notices/advisor_profile/v1.es.md (migration 0012).
-const NOTICE_HASH = "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b";
+// The API's hash of legal/notices/advisor_profile/v2.es.md (migration 0020).
+const NOTICE_HASH = "a2f4e56ea248488fdcff14bf281dad6a217c8af8362be717210f2c2f54284cd9";
 // The profile's codes: none of them may ever be in a URL.
 const PROFILE_CODES = ["over_2_up_to_4", "comfenalco", "up_to_2", "comfama", "income_bracket"];
 
@@ -88,7 +88,7 @@ async function authorize(page: Page) {
   await dialog.getByLabel("Caja de compensación", { exact: true }).selectOption("comfenalco_antioquia");
   await dialog.getByRole("button", { name: "Guardar perfil" }).click();
   const mine = sheet(page, "Mi perfil");
-  await expect(mine.getByText(/^Autorizaste el uso de tu perfil el .+ · aviso v1$/)).toBeVisible();
+  await expect(mine.getByText(/^Autorizaste el uso de tu perfil el .+ · aviso v2$/)).toBeVisible();
   return mine;
 }
 
@@ -101,8 +101,8 @@ test.describe("the subsidy profile", () => {
     expect(api.consents.map((c) => c.body)).toEqual([
       expect.objectContaining({
         purpose_code: "advisor_profile",
-        purpose_version: 1,
-        notice_version: 1,
+        purpose_version: 2,
+        notice_version: 2,
         notice_hash: NOTICE_HASH,
         policy_version: POLICY_IN_FORCE.version,
         granted: true,
@@ -168,7 +168,7 @@ test.describe("the subsidy profile", () => {
         "sobreplano.privacidad.v1",
         JSON.stringify({
           subjectRef: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
-          records: [{ id: "e1", at: "2026-12-20T15:00:00Z", version: 2, granted: true }],
+          records: [{ id: "e1", at: "2026-12-20T15:00:00Z", version: 1, granted: true }],
           promptDismissed: false,
         }),
       );

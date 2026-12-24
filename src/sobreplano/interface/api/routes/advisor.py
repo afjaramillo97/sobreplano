@@ -69,8 +69,8 @@ class ProfileIn(BaseModel):
 class ChatIn(BaseModel):
     """A user message; without thread_id it starts a new conversation.
 
-    profile and consent_subject travel together: the server looks up that subject's
-    permission before the turn and uses the profile only if it is in force.
+    profile comes with consent_subject, the browser's own id, or with an account: the server
+    looks up that permission before the turn and uses the profile only if it is in force.
     """
 
     message: Annotated[
@@ -82,8 +82,8 @@ class ChatIn(BaseModel):
 
     @model_validator(mode="after")
     def _profile_with_subject(self) -> "ChatIn":
-        if (self.profile is None) != (self.consent_subject is None):
-            raise ValueError("profile and consent_subject go together")
+        if self.profile is None and self.consent_subject is not None:
+            raise ValueError("consent_subject goes with a profile")
         return self
 
 
@@ -129,18 +129,22 @@ def _status_and_detail(error: Exception) -> tuple[int, str]:
     return UNAVAILABLE
 
 
-def resolve_turn_profile(body: ChatIn, consents: ConsentRepositoryDep) -> TurnProfile:
+def resolve_turn_profile(
+    body: ChatIn, consents: ConsentRepositoryDep, caller: AdvisorCallerDep
+) -> TurnProfile:
     """The profile the turn may use, after checking the subject's permission. Writes nothing.
 
     A dependency, so the stream knows it before its thread starts. Neither the subject nor
-    the profile is logged.
+    the profile is logged. 422 for a profile that nobody could have allowed.
     """
+    if body.profile is not None and body.consent_subject is None and caller.account is None:
+        raise HTTPException(422, detail="a profile needs consent_subject or an account")
     profile = (
         None
         if body.profile is None
         else SubsidyProfile(body.profile.income_bracket, body.profile.caja)
     )
-    return profile_for_turn(consents, profile, body.consent_subject)
+    return profile_for_turn(consents, profile, body.consent_subject, caller.account)
 
 
 TurnProfileDep = Annotated[TurnProfile, Depends(resolve_turn_profile)]

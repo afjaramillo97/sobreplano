@@ -1,6 +1,5 @@
 """The accounts, what they follow and the emails that left, for the sending tests (SPEC 17b)."""
 
-import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -8,6 +7,7 @@ from uuid import UUID
 
 import pytest
 from factories import add_auth_user, add_project, add_unit_type
+from people import put_in_force
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -170,12 +170,5 @@ def consent(user: UUID, granted: bool) -> ConsentEvent:
 @pytest.fixture
 def town(session: Session, developer: Developer) -> Town:
     """The alerts' notice in force, and nobody yet."""
-    session.execute(
-        text(
-            "INSERT INTO consent_purposes (code, version, status, notice_hashes, created_on)"
-            " VALUES ('alerts', 1, 'active', :hashes, current_date)"
-            " ON CONFLICT (code, version) DO UPDATE SET notice_hashes = excluded.notice_hashes"
-        ),
-        {"hashes": json.dumps({"es": HASH, "en": "b" * 64})},
-    )
+    put_in_force(session, "alerts", HASH)
     return Town(session, developer)

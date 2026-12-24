@@ -96,7 +96,11 @@ class IdentityUnavailableError(Exception):
 
 
 class AccountLimitError(Exception):
-    """Raised when an account already keeps as many projects or searches as it may."""
+    """Raised when an account already keeps as many projects, searches or answers as it may."""
+
+
+class PermissionRequiredError(Exception):
+    """Raised when something needs a permission the person has not given."""
 
 
 class RateLimitStoreError(Exception):

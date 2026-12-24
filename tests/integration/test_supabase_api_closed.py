@@ -66,6 +66,9 @@ def test_the_consent_and_bracket_tables_are_among_them(session: Session, table: 
         "alert_sends",
         "project_states",
         "project_changes",
+        "account_profiles",
+        "account_finances",
+        "advisor_notes",
     ],
 )
 def test_the_alert_tables_are_among_them(session: Session, table: str) -> None:

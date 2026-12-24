@@ -29,10 +29,11 @@ def get_database_url() -> str:
 def engine_options(url: str, *, null_pool: bool = False) -> dict[str, Any]:
     """Return the create_engine keyword arguments for url.
 
-    Turns psycopg prepared statements off when url points at the transaction
-    pooler, and adds NullPool when null_pool is true.
+    Keeps the values of a failed statement out of its error, turns psycopg prepared statements
+    off when url points at the transaction pooler, and adds NullPool when null_pool is true.
     """
-    options: dict[str, Any] = {}
+    # A failed statement is logged with its error: without this, also with the income it carried.
+    options: dict[str, Any] = {"hide_parameters": True}
     if make_url(url).port == TRANSACTION_POOLER_PORT:
         options["connect_args"] = {"prepare_threshold": None}
     if null_pool:

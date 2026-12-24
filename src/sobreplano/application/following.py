@@ -9,13 +9,10 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sobreplano.application.consents import RecordConsent
 from sobreplano.domain.alerts import AlertPreferences, SavedSearch
 from sobreplano.domain.consent import (
-    ACCOUNT,
     ALERTS,
     ConsentChannel,
-    ConsentEvent,
     SubjectKind,
     is_current,
 )
@@ -103,33 +100,6 @@ def alert_permission(consents: ConsentRepository, user_id: UUID) -> AlertPermiss
     return (
         AlertPermission.GRANTED if is_current(latest, purpose.version) else AlertPermission.REFUSED
     )
-
-
-@dataclass(frozen=True)
-class AnswerAlertNotice:
-    """Records a yes or a no to the emails."""
-
-    consents: ConsentRepository
-
-    def __call__(self, user_id: UUID, answer: ConsentEvent) -> None:
-        """Record the answer; the same one again writes nothing.
-
-        The age was confirmed when the account was opened, and the event copies it.
-
-        Raises:
-            ConsentRejectedError: if the answer is not to the notice in force.
-            DomainValidationError: if it grants without an age confirmed in the account.
-        """
-        latest = self.consents.latest(SubjectKind.USER, user_id, ALERTS)
-        if latest is not None and (latest.granted, latest.purpose_version) == (
-            answer.granted,
-            answer.purpose_version,
-        ):
-            return
-        opened = self.consents.latest(SubjectKind.USER, user_id, ACCOUNT)
-        RecordConsent(self.consents)(
-            replace(answer, age_confirmed=opened is not None and opened.age_confirmed)
-        )
 
 
 @dataclass(frozen=True)

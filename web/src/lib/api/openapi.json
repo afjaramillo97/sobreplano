@@ -225,7 +225,7 @@
         "type": "object"
       },
       "ChatIn": {
-        "description": "A user message; without thread_id it starts a new conversation.\n\nprofile and consent_subject travel together: the server looks up that subject's\npermission before the turn and uses the profile only if it is in force.",
+        "description": "A user message; without thread_id it starts a new conversation.\n\nprofile comes with consent_subject, the browser's own id, or with an account: the server\nlooks up that permission before the turn and uses the profile only if it is in force.",
         "properties": {
           "consent_subject": {
             "anyOf": [
@@ -701,6 +701,58 @@
         "title": "FromPriceOut",
         "type": "object"
       },
+      "GivePermissionIn": {
+        "additionalProperties": false,
+        "description": "A yes to a notice, as it was shown. \"Ahora no\" sends nothing.",
+        "properties": {
+          "granted": {
+            "const": true,
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "locale": {
+            "enum": [
+              "es",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "notice_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Notice Hash",
+            "type": "string"
+          },
+          "notice_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Notice Version",
+            "type": "integer"
+          },
+          "policy_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Policy Version",
+            "type": "integer"
+          },
+          "purpose_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Purpose Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "purpose_version",
+          "notice_version",
+          "notice_hash",
+          "policy_version",
+          "granted",
+          "locale"
+        ],
+        "title": "GivePermissionIn",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -984,6 +1036,97 @@
         ],
         "title": "Municipality",
         "type": "string"
+      },
+      "NoteIn": {
+        "additionalProperties": false,
+        "description": "An answer of the advisor. There is no field for the question, and an extra one is a 422.",
+        "properties": {
+          "answered_on": {
+            "format": "date",
+            "title": "Answered On",
+            "type": "string"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Projects",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "answered_on"
+        ],
+        "title": "NoteIn",
+        "type": "object"
+      },
+      "NoteOut": {
+        "description": "A saved answer.",
+        "properties": {
+          "answered_on": {
+            "format": "date",
+            "title": "Answered On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "projects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "answered_on",
+          "projects",
+          "saved_at"
+        ],
+        "title": "NoteOut",
+        "type": "object"
+      },
+      "NotesOut": {
+        "description": "The saved answers, the last one first.",
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/NoteOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "NotesOut",
+        "type": "object"
       },
       "ObservationSource": {
         "description": "How a price was obtained.",
@@ -1534,7 +1677,9 @@
           "advisor_budget",
           "follow",
           "saved_search",
-          "topic"
+          "topic",
+          "save_note",
+          "sync"
         ],
         "title": "PromptReason",
         "type": "string"
@@ -1693,6 +1838,46 @@
           "filters"
         ],
         "title": "SaveSearchIn",
+        "type": "object"
+      },
+      "SavedProfileOut": {
+        "description": "The profile, or null if the account keeps none.",
+        "properties": {
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubsidyProfileOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "title": "SavedProfileOut",
+        "type": "object"
+      },
+      "SavedSimulationOut": {
+        "description": "The simulation, or null if the account keeps none.",
+        "properties": {
+          "simulation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimulationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "simulation"
+        ],
+        "title": "SavedSimulationOut",
         "type": "object"
       },
       "SearchFilters": {
@@ -1926,6 +2111,168 @@
         "title": "SignInMethod",
         "type": "string"
       },
+      "SimulationIn": {
+        "additionalProperties": false,
+        "description": "What the calculator starts from. The domain checks the ranges.",
+        "properties": {
+          "down_payment_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Down Payment Pct"
+          },
+          "income_cop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Income Cop"
+          },
+          "months_to_delivery": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months To Delivery"
+          },
+          "rate_ea_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Ea Pct"
+          },
+          "savings_cop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savings Cop"
+          },
+          "vis": {
+            "title": "Vis",
+            "type": "boolean"
+          },
+          "years": {
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "income_cop",
+          "savings_cop",
+          "vis",
+          "months_to_delivery",
+          "rate_ea_pct",
+          "years",
+          "down_payment_pct"
+        ],
+        "title": "SimulationIn",
+        "type": "object"
+      },
+      "SimulationOut": {
+        "additionalProperties": false,
+        "description": "The simulation in the account and when it was saved.",
+        "properties": {
+          "down_payment_pct": {
+            "title": "Down Payment Pct",
+            "type": "string"
+          },
+          "income_cop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Income Cop"
+          },
+          "months_to_delivery": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months To Delivery"
+          },
+          "rate_ea_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Ea Pct"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "savings_cop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savings Cop"
+          },
+          "vis": {
+            "title": "Vis",
+            "type": "boolean"
+          },
+          "years": {
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "income_cop",
+          "savings_cop",
+          "vis",
+          "months_to_delivery",
+          "rate_ea_pct",
+          "years",
+          "down_payment_pct",
+          "saved_at"
+        ],
+        "title": "SimulationOut",
+        "type": "object"
+      },
       "SiteEventIn": {
         "additionalProperties": false,
         "description": "An invitation to open an account that was shown, and why.\n\nThe other totals of the site are counted by POST /me, never on the browser's word.",
@@ -1944,6 +2291,48 @@
           "detail"
         ],
         "title": "SiteEventIn",
+        "type": "object"
+      },
+      "SubsidyProfileIn": {
+        "additionalProperties": false,
+        "description": "The subsidy profile: two codes, never free text.",
+        "properties": {
+          "caja": {
+            "$ref": "#/components/schemas/CajaOption"
+          },
+          "income_bracket": {
+            "$ref": "#/components/schemas/IncomeBracket"
+          }
+        },
+        "required": [
+          "income_bracket",
+          "caja"
+        ],
+        "title": "SubsidyProfileIn",
+        "type": "object"
+      },
+      "SubsidyProfileOut": {
+        "additionalProperties": false,
+        "description": "The profile in the account and when it was saved.",
+        "properties": {
+          "caja": {
+            "$ref": "#/components/schemas/CajaOption"
+          },
+          "income_bracket": {
+            "$ref": "#/components/schemas/IncomeBracket"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "income_bracket",
+          "caja",
+          "saved_at"
+        ],
+        "title": "SubsidyProfileOut",
         "type": "object"
       },
       "UnitTypeDetailOut": {
@@ -2807,6 +3196,81 @@
         ]
       }
     },
+    "/me/finances": {
+      "delete": {
+        "description": "Delete the account's simulation; the same answer if there was none.",
+        "operationId": "delete_simulation_me_finances_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Simulation",
+        "tags": [
+          "account"
+        ]
+      },
+      "get": {
+        "description": "The simulation the account keeps.",
+        "operationId": "read_simulation_me_finances_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSimulationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Simulation",
+        "tags": [
+          "account"
+        ]
+      },
+      "put": {
+        "description": "Save the simulation over the one before. 403 without the `account_sync` permission.",
+        "operationId": "save_simulation_me_finances_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Simulation",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/me/follows": {
       "get": {
         "description": "The followed projects with their last change, never one that was held back.",
@@ -2898,6 +3362,275 @@
           }
         },
         "summary": "Follow",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/me/notes": {
+      "get": {
+        "description": "The answers the account keeps.",
+        "operationId": "read_notes_me_notes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Notes",
+        "tags": [
+          "account"
+        ]
+      },
+      "post": {
+        "description": "Keep an answer; the same one twice is kept once. 409: the account keeps too many.\n\nA slug that is not in the catalog is left out.",
+        "operationId": "save_note_me_notes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Note",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/me/notes/{note_id}": {
+      "delete": {
+        "description": "Delete an answer; 404 if the account keeps no such one.",
+        "operationId": "delete_note_me_notes__note_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Note",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/me/permissions/{purpose}": {
+      "delete": {
+        "description": "Withdraw a permission; the same answer if it was not given.\n\nWithout `account_sync` the simulation and the profile are deleted at once; the answers stay.",
+        "operationId": "withdraw_permission_me_permissions__purpose__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purpose",
+            "required": true,
+            "schema": {
+              "enum": [
+                "account_sync",
+                "advisor_profile"
+              ],
+              "title": "Purpose",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Permission",
+        "tags": [
+          "account"
+        ]
+      },
+      "put": {
+        "description": "Record the yes to a notice, on every device of the account. Saves no data by itself.\n\n422 when the notice is not the published one.",
+        "operationId": "give_permission_me_permissions__purpose__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purpose",
+            "required": true,
+            "schema": {
+              "enum": [
+                "account_sync",
+                "advisor_profile"
+              ],
+              "title": "Purpose",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GivePermissionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Give Permission",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/me/profile": {
+      "delete": {
+        "description": "Delete the account's profile; the same answer if there was none.",
+        "operationId": "delete_profile_me_profile_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Profile",
+        "tags": [
+          "account"
+        ]
+      },
+      "get": {
+        "description": "The subsidy profile the account keeps.",
+        "operationId": "read_profile_me_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Profile",
+        "tags": [
+          "account"
+        ]
+      },
+      "put": {
+        "description": "Save the profile over the one before. 403 without the `account_sync` permission.\n\nIt does not let the advisor use it: that is `advisor_profile`, and it travels in each turn.",
+        "operationId": "save_profile_me_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubsidyProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubsidyProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Profile",
         "tags": [
           "account"
         ]

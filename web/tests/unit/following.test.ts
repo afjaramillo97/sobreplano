@@ -126,8 +126,8 @@ describe("the account's client", () => {
       resume: false,
       answer: {
         granted: false,
-        purpose_version: 1,
-        notice_version: 1,
+        purpose_version: 2,
+        notice_version: 2,
         notice_hash: notice.hash,
         policy_version: notice.policyVersion,
         locale: "es",

@@ -25,8 +25,8 @@ from sobreplano.interface.api.rate_limit import limit_advisor, limit_consent
 
 pytestmark = pytest.mark.integration
 
-ES_HASH = "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b"
-EN_HASH = "8d30aa7d282dd41e06d19e291ff32734df7895c8126f87bb61e0ce72fd9c29e2"
+ES_HASH = "a2f4e56ea248488fdcff14bf281dad6a217c8af8362be717210f2c2f54284cd9"
+EN_HASH = "7681da700addf88186d39fed2c27da69175938ca2742b1ac8b9b403261144812"
 PROFILE = {"income_bracket": "over_2_up_to_4", "caja": "comfenalco_antioquia"}
 
 
@@ -75,7 +75,7 @@ def consent(subject: UUID, **changes: object) -> dict[str, object]:
     return {
         "subject_ref": str(subject),
         "purpose_code": "advisor_profile",
-        "purpose_version": 1,
+        "purpose_version": 2,
         "notice_version": 1,
         "notice_hash": ES_HASH,
         "policy_version": 1,
@@ -126,7 +126,7 @@ def test_the_english_notice_has_its_own_hash(api: TestClient) -> None:
     [
         {"notice_hash": "0" * 64},  # a notice nobody published
         {"granted": True, "age_confirmed": False},  # no age confirmation
-        {"purpose_version": 2},  # not the active version
+        {"purpose_version": 1},  # retired: not the active version
         {"purpose_code": "marketing"},  # no such purpose
         {"purpose_code": "account"},  # only POST /me records it, for the token's user
         {"channel": "email"},  # by hand only
@@ -169,12 +169,12 @@ def test_a_permission_to_another_version_runs_without_the_profile(
 ) -> None:
     subject = uuid4()
     api.post("/consents", json=consent(subject))
-    # A v2 of the notice comes out: the v1 "yes" no longer counts (pantalla 5).
+    # A v3 of the notice comes out: the v2 "yes" no longer counts (pantalla 5).
     session.execute(text("UPDATE consent_purposes SET status = 'retired'"))
     session.execute(
         text(
             "INSERT INTO consent_purposes (code, version, status, notice_hashes, created_on) "
-            "VALUES ('advisor_profile', 2, 'active', :hashes, current_date)"
+            "VALUES ('advisor_profile', 3, 'active', :hashes, current_date)"
         ),
         {"hashes": json.dumps({"es": "1" * 64, "en": "2" * 64})},
     )

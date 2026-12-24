@@ -35,6 +35,8 @@ export const PROMPT_REASONS = [
   "follow",
   "saved_search",
   "topic",
+  "save_note",
+  "sync",
 ] as const;
 /** What POST /events counts (SPEC 16); the API's EventKind. */
 export const EVENT_KINDS = ["view", "site", "whatsapp", "tour", "video", "plan", "advisor_link"] as const;

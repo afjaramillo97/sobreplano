@@ -208,11 +208,11 @@ Migraciones `0018_follow_and_alerts` (parte A) con `0019_alerts_notice_v1`, que 
 
 > **Guardar tus datos en tu cuenta (opcional)**
 >
-> Responsable: Andrés Felipe Jaramillo Rueda · datos@viviendasobreplano.com
->
 > Hoy tu perfil de subsidio (rango de ingresos y caja de compensación) y tu simulación (ingreso, ahorro y datos del crédito) viven solo en este navegador. Si lo autorizas, guardaremos en tu cuenta los que elijas, en servidores en Estados Unidos, **solo para que los tengas en todos tus dispositivos**. No los usamos para nada más ni los compartimos con constructoras, bancos ni otras empresas.
 >
 > Es voluntario y todo funciona sin guardarlos. Puedes verlos, cambiarlos, descargarlos o borrarlos en "Mi cuenta"; si retiras este permiso, los borramos de inmediato. Más en la [Política de tratamiento de datos](/privacidad/).
+>
+> Responsable de tus datos: Andrés Felipe Jaramillo Rueda · datos@viviendasobreplano.com
 >
 > - [ ] Autorizo que Sobreplano guarde en mi cuenta los datos que elija de mi perfil de subsidio y mi simulación, en los términos anteriores.
 
@@ -223,7 +223,7 @@ La v1 publicada dice que los datos "se quedan en tu navegador" y que "Sobreplano
 - Los datos se quedan en el navegador **y, si se autorizó aparte, en la cuenta**. Este permiso no autoriza a guardarlos.
 - Dado con una cuenta, vale en todos los dispositivos donde la persona ingrese.
 - Se retira en "Mi perfil" o en "Mi cuenta".
-- Identifica al Responsable con su nombre y su correo, como los demás avisos nuevos.
+- Empieza por qué datos usamos y para qué. El Responsable, con su nombre y su correo, va al final, justo antes de las casillas, como en `account_sync` v1.
 - La finalidad, el proveedor de inteligencia artificial en Estados Unidos y los 30 días quedan iguales.
 
 Una versión nueva vuelve a pedir el permiso a todos (`legal/README.md`, regla 2): quien dio la v1 la confirma una vez y, mientras tanto, el asesor responde sin su perfil. El texto lo aprueba Andrés antes del paso 11.
@@ -330,7 +330,8 @@ Cada criterio se verifica pegando el comando y su salida en el PR (constitución
 - **Sí:** cada cambio se guarda con un toque. **No:** sincronizar solo después de dar el permiso. _(Andrés, 24 dic.)_
 - **Sí:** "Olvidar mis datos" borra solo la copia del navegador. **No:** borrar también la de la cuenta desde la calculadora. _(Andrés, 24 dic.)_
 - **Sí:** `advisor_profile` v2, aunque haya que volver a pedir el permiso. **No:** dejar la v1, que diría algo falso. _(Andrés, 24 dic.)_
-- **Sí:** los avisos nuevos (`alerts` y `account_sync`) identifican al Responsable con su nombre y su correo; "persona natural", el domicilio, la dirección y el teléfono quedan en la política enlazada. Los avisos ya publicados (`account` v1 y `advisor_profile` v1) no se tocan. _(Andrés, 24 dic.)_
+- **Sí:** los avisos nuevos identifican al Responsable con su nombre y su correo (artículo 12 de la Ley 1581 y artículo 15 del Decreto 1377); "persona natural", el domicilio, la dirección y el teléfono quedan en la política enlazada. Los avisos ya publicados (`account` v1 y `advisor_profile` v1) no se tocan. _(Andrés, 24 dic.)_
+- **Sí:** en `account_sync` v1 y `advisor_profile` v2, esa línea va al final del aviso, justo antes de las casillas: "Responsable de tus datos: …". **No:** abrir con ella, como la maqueta: el aviso empieza por qué guardamos y para qué. _(Andrés, 24 dic.)_
 - **No:** píxel de apertura ni enlaces con seguimiento. Se mide cuántos correos salen y cuántas bajas hay.
 - **Sí:** los lanzamientos sin precio vigente entran al listado. **No:** solo los que nunca lo tuvieron: hoy no habría ninguno.
 - **Sí:** un interruptor aparte para el sitio, `PUBLIC_ALERTS_ENABLED`, apagado hasta que termine la sombra: un corazón promete un correo que todavía no sale. _(24 dic.)_

@@ -14,6 +14,12 @@ export type AccountsConfig = {
 /** Whether "Ingresar", the invitations and /cuenta/ show in this build. */
 export const ACCOUNTS_ENABLED = import.meta.env.PUBLIC_ACCOUNTS_ENABLED === "true";
 
+/**
+ * Whether the hearts, the saved searches and the alerts show (SPEC 17b). Apart from the accounts:
+ * the site must not promise an email while the alerts still run in shadow (docs/alerts.md).
+ */
+export const ALERTS_ENABLED = ACCOUNTS_ENABLED && import.meta.env.PUBLIC_ALERTS_ENABLED === "true";
+
 /** The settings, or null with accounts off or half configured. */
 export function accountsConfig(): AccountsConfig | null {
   const env = import.meta.env;

@@ -1,6 +1,125 @@
 {
   "components": {
     "schemas": {
+      "AlertAnswerIn": {
+        "additionalProperties": false,
+        "description": "A yes or a no to the notice of the emails, as it was shown.",
+        "properties": {
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "locale": {
+            "enum": [
+              "es",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "notice_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Notice Hash",
+            "type": "string"
+          },
+          "notice_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Notice Version",
+            "type": "integer"
+          },
+          "policy_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Policy Version",
+            "type": "integer"
+          },
+          "purpose_version": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Purpose Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "granted",
+          "purpose_version",
+          "notice_version",
+          "notice_hash",
+          "policy_version",
+          "locale"
+        ],
+        "title": "AlertAnswerIn",
+        "type": "object"
+      },
+      "AlertFrequency": {
+        "description": "How often the email about followed projects and searches may arrive.",
+        "enum": [
+          "daily",
+          "weekly"
+        ],
+        "title": "AlertFrequency",
+        "type": "string"
+      },
+      "AlertPermission": {
+        "description": "What the person answered to the notice in force.",
+        "enum": [
+          "none",
+          "granted",
+          "refused"
+        ],
+        "title": "AlertPermission",
+        "type": "string"
+      },
+      "AlertsOut": {
+        "additionalProperties": false,
+        "description": "The choices, the permission they depend on, and why the emails stopped, if they did.",
+        "properties": {
+          "frequency": {
+            "$ref": "#/components/schemas/AlertFrequency"
+          },
+          "paused_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PauseReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permission": {
+            "$ref": "#/components/schemas/AlertPermission"
+          },
+          "projects": {
+            "title": "Projects",
+            "type": "boolean"
+          },
+          "searches": {
+            "title": "Searches",
+            "type": "boolean"
+          },
+          "subsidy": {
+            "title": "Subsidy",
+            "type": "boolean"
+          },
+          "wage": {
+            "title": "Wage",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projects",
+          "searches",
+          "subsidy",
+          "wage",
+          "frequency",
+          "permission",
+          "paused_reason"
+        ],
+        "title": "AlertsOut",
+        "type": "object"
+      },
       "AreaBasis": {
         "description": "Which area a price per m² is computed on.",
         "enum": [
@@ -21,6 +140,89 @@
         ],
         "title": "CajaOption",
         "type": "string"
+      },
+      "ChangeKind": {
+        "description": "What can be told about a followed project.",
+        "enum": [
+          "price_down",
+          "price_up",
+          "first_price",
+          "new_unit",
+          "unit_sold",
+          "on_sale",
+          "sold_out",
+          "withdrawn",
+          "back"
+        ],
+        "title": "ChangeKind",
+        "type": "string"
+      },
+      "ChangeOut": {
+        "description": "One change of a project; the unit type fields only when it is about one.",
+        "properties": {
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area M2"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChangeKind"
+          },
+          "new_price_cop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Price Cop"
+          },
+          "old_price_cop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Price Cop"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "day",
+          "kind",
+          "unit",
+          "area_m2",
+          "old_price_cop",
+          "new_price_cop"
+        ],
+        "title": "ChangeOut",
+        "type": "object"
       },
       "ChatIn": {
         "description": "A user message; without thread_id it starts a new conversation.\n\nprofile and consent_subject travel together: the server looks up that subject's\npermission before the turn and uses the profile only if it is in force.",
@@ -377,6 +579,17 @@
             },
             "title": "Permissions",
             "type": "array"
+          },
+          "saved": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "title": "Saved",
+            "type": "object"
           }
         },
         "required": [
@@ -384,7 +597,8 @@
           "account",
           "identity",
           "permissions",
-          "advisor_questions"
+          "advisor_questions",
+          "saved"
         ],
         "title": "ExportOut",
         "type": "object"
@@ -412,6 +626,54 @@
           "consulted_on"
         ],
         "title": "FichaSourceOut",
+        "type": "object"
+      },
+      "FollowOut": {
+        "description": "A followed project and the last thing that changed in it.",
+        "properties": {
+          "followed_at": {
+            "format": "date-time",
+            "title": "Followed At",
+            "type": "string"
+          },
+          "last_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "followed_at",
+          "last_change"
+        ],
+        "title": "FollowOut",
+        "type": "object"
+      },
+      "FollowsOut": {
+        "description": "The followed projects, the last one first.",
+        "properties": {
+          "follows": {
+            "items": {
+              "$ref": "#/components/schemas/FollowOut"
+            },
+            "title": "Follows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "follows"
+        ],
+        "title": "FollowsOut",
         "type": "object"
       },
       "FromPriceOut": {
@@ -501,6 +763,26 @@
         ],
         "title": "IncomeBracket",
         "type": "string"
+      },
+      "LatestMatchOut": {
+        "description": "The newest project a search has found since it was saved.",
+        "properties": {
+          "found_at": {
+            "format": "date-time",
+            "title": "Found At",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "found_at"
+        ],
+        "title": "LatestMatchOut",
+        "type": "object"
       },
       "LatestPriceOut": {
         "description": "Most recent observed price of a unit type.",
@@ -841,6 +1123,15 @@
         ],
         "title": "PassageValidityOut",
         "type": "object"
+      },
+      "PauseReason": {
+        "description": "Why the emails of an account stopped without the person asking.",
+        "enum": [
+          "bounce",
+          "complaint"
+        ],
+        "title": "PauseReason",
+        "type": "string"
       },
       "PermissionOut": {
         "description": "A permission given or withdrawn, as recorded.",
@@ -1240,7 +1531,10 @@
         "enum": [
           "header",
           "advisor_quota",
-          "advisor_budget"
+          "advisor_budget",
+          "follow",
+          "saved_search",
+          "topic"
         ],
         "title": "PromptReason",
         "type": "string"
@@ -1380,6 +1674,248 @@
         ],
         "title": "SaleStatus",
         "type": "string"
+      },
+      "SaveSearchIn": {
+        "additionalProperties": false,
+        "description": "A search and the name the person gave it.",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/SearchFilters"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "filters"
+        ],
+        "title": "SaveSearchIn",
+        "type": "object"
+      },
+      "SearchFilters": {
+        "additionalProperties": false,
+        "description": "The filters of the site's search, without the order nor the map.",
+        "properties": {
+          "area_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Max"
+          },
+          "area_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Min"
+          },
+          "bathrooms_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bathrooms Min"
+          },
+          "bedrooms_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bedrooms Min"
+          },
+          "developer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Developer"
+          },
+          "launch": {
+            "default": false,
+            "title": "Launch",
+            "type": "boolean"
+          },
+          "municipalities": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Municipality"
+            },
+            "maxItems": 10,
+            "title": "Municipalities",
+            "type": "array"
+          },
+          "price_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Max"
+          },
+          "price_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Min"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Q",
+            "type": "string"
+          },
+          "vis": {
+            "default": false,
+            "title": "Vis",
+            "type": "boolean"
+          }
+        },
+        "title": "SearchFilters",
+        "type": "object"
+      },
+      "SearchOut": {
+        "description": "A saved search, how many projects it finds today and the newest one.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/SearchFilters"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latest_match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestMatchOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matching": {
+            "title": "Matching",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "filters",
+          "matching",
+          "latest_match",
+          "created_at"
+        ],
+        "title": "SearchOut",
+        "type": "object"
+      },
+      "SearchesOut": {
+        "description": "The saved searches, the last one first.",
+        "properties": {
+          "searches": {
+            "items": {
+              "$ref": "#/components/schemas/SearchOut"
+            },
+            "title": "Searches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "searches"
+        ],
+        "title": "SearchesOut",
+        "type": "object"
+      },
+      "SetAlertsIn": {
+        "additionalProperties": false,
+        "description": "The choices and, if the person has just given it, their answer to the notice.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlertAnswerIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/AlertFrequency"
+          },
+          "projects": {
+            "title": "Projects",
+            "type": "boolean"
+          },
+          "resume": {
+            "default": false,
+            "title": "Resume",
+            "type": "boolean"
+          },
+          "searches": {
+            "title": "Searches",
+            "type": "boolean"
+          },
+          "subsidy": {
+            "title": "Subsidy",
+            "type": "boolean"
+          },
+          "wage": {
+            "title": "Wage",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projects",
+          "searches",
+          "subsidy",
+          "wage",
+          "frequency"
+        ],
+        "title": "SetAlertsIn",
+        "type": "object"
       },
       "SignInMethod": {
         "description": "How the person proved who they are.",
@@ -1708,6 +2244,19 @@
         "title": "UnitTypeOut",
         "type": "object"
       },
+      "UnsubscribedOut": {
+        "description": "The emails are off.",
+        "properties": {
+          "unsubscribed": {
+            "const": true,
+            "default": true,
+            "title": "Unsubscribed",
+            "type": "boolean"
+          }
+        },
+        "title": "UnsubscribedOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1852,6 +2401,50 @@
         "summary": "Chat Stream",
         "tags": [
           "advisor"
+        ]
+      }
+    },
+    "/alerts/unsubscribe": {
+      "post": {
+        "description": "Stop the emails at once, without signing in (RFC 8058: the mail client posts here).\n\nThe token is in the URL because that is the one the client calls; the body is not read.\nThe answer is the same for an account that was deleted or had already left. 422 for a token\nthat is not ours.",
+        "operationId": "unsubscribe_alerts_unsubscribe_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsubscribedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unsubscribe",
+        "tags": [
+          "account"
         ]
       }
     },
@@ -2130,6 +2723,68 @@
         ]
       }
     },
+    "/me/alerts": {
+      "get": {
+        "description": "What the person chose; the defaults if they never did.",
+        "operationId": "read_alerts_me_alerts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Alerts",
+        "tags": [
+          "account"
+        ]
+      },
+      "put": {
+        "description": "Save the choices and the answer to the notice, both or neither.\n\n422 when the notice is not the published one.",
+        "operationId": "set_alerts_me_alerts_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAlertsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Alerts",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/me/export": {
       "get": {
         "description": "Everything kept of the person, as JSON. 403 without a sign-in of the last 15 minutes.",
@@ -2147,6 +2802,201 @@
           }
         },
         "summary": "Export Me",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/me/follows": {
+      "get": {
+        "description": "The followed projects with their last change, never one that was held back.",
+        "operationId": "read_follows_me_follows_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Follows",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/me/follows/{slug}": {
+      "delete": {
+        "description": "Stop following a project; the same answer if it was not followed.",
+        "operationId": "unfollow_me_follows__slug__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unfollow",
+        "tags": [
+          "account"
+        ]
+      },
+      "put": {
+        "description": "Follow a project, in any status. 404: no such project; 409: too many followed.",
+        "operationId": "follow_me_follows__slug__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Follow",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/me/searches": {
+      "get": {
+        "description": "The saved searches.",
+        "operationId": "read_searches_me_searches_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Searches",
+        "tags": [
+          "account"
+        ]
+      },
+      "post": {
+        "description": "Save a search. 422: a filter out of range, or none; 409: too many saved.",
+        "operationId": "save_search_me_searches_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSearchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Search",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/me/searches/{search_id}": {
+      "delete": {
+        "description": "Delete a search; 404 if the account has no such search.",
+        "operationId": "delete_search_me_searches__search_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "search_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Search Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Search",
         "tags": [
           "account"
         ]

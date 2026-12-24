@@ -56,6 +56,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/alerts/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsubscribe
+         * @description Stop the emails at once, without signing in (RFC 8058: the mail client posts here).
+         *
+         *     The token is in the URL because that is the one the client calls; the body is not read.
+         *     The answer is the same for an account that was deleted or had already left. 422 for a token
+         *     that is not ours.
+         */
+        post: operations["unsubscribe_alerts_unsubscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/consents": {
         parameters: {
             query?: never;
@@ -175,6 +199,32 @@ export interface paths {
         patch: operations["rename_me_me_patch"];
         trace?: never;
     };
+    "/me/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Alerts
+         * @description What the person chose; the defaults if they never did.
+         */
+        get: operations["read_alerts_me_alerts_get"];
+        /**
+         * Set Alerts
+         * @description Save the choices and the answer to the notice, both or neither.
+         *
+         *     422 when the notice is not the published one.
+         */
+        put: operations["set_alerts_me_alerts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/export": {
         parameters: {
             query?: never;
@@ -190,6 +240,94 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Follows
+         * @description The followed projects with their last change, never one that was held back.
+         */
+        get: operations["read_follows_me_follows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/follows/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow
+         * @description Follow a project, in any status. 404: no such project; 409: too many followed.
+         */
+        put: operations["follow_me_follows__slug__put"];
+        post?: never;
+        /**
+         * Unfollow
+         * @description Stop following a project; the same answer if it was not followed.
+         */
+        delete: operations["unfollow_me_follows__slug__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Searches
+         * @description The saved searches.
+         */
+        get: operations["read_searches_me_searches_get"];
+        put?: never;
+        /**
+         * Save Search
+         * @description Save a search. 422: a filter out of range, or none; 409: too many saved.
+         */
+        post: operations["save_search_me_searches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/searches/{search_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Search
+         * @description Delete a search; 404 if the account has no such search.
+         */
+        delete: operations["delete_search_me_searches__search_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -295,6 +433,56 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AlertAnswerIn
+         * @description A yes or a no to the notice of the emails, as it was shown.
+         */
+        AlertAnswerIn: {
+            /** Granted */
+            granted: boolean;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "es" | "en";
+            /** Notice Hash */
+            notice_hash: string;
+            /** Notice Version */
+            notice_version: number;
+            /** Policy Version */
+            policy_version: number;
+            /** Purpose Version */
+            purpose_version: number;
+        };
+        /**
+         * AlertFrequency
+         * @description How often the email about followed projects and searches may arrive.
+         * @enum {string}
+         */
+        AlertFrequency: "daily" | "weekly";
+        /**
+         * AlertPermission
+         * @description What the person answered to the notice in force.
+         * @enum {string}
+         */
+        AlertPermission: "none" | "granted" | "refused";
+        /**
+         * AlertsOut
+         * @description The choices, the permission they depend on, and why the emails stopped, if they did.
+         */
+        AlertsOut: {
+            frequency: components["schemas"]["AlertFrequency"];
+            paused_reason: components["schemas"]["PauseReason"] | null;
+            permission: components["schemas"]["AlertPermission"];
+            /** Projects */
+            projects: boolean;
+            /** Searches */
+            searches: boolean;
+            /** Subsidy */
+            subsidy: boolean;
+            /** Wage */
+            wage: boolean;
+        };
+        /**
          * AreaBasis
          * @description Which area a price per m² is computed on.
          * @enum {string}
@@ -306,6 +494,32 @@ export interface components {
          * @enum {string}
          */
         CajaOption: "comfama" | "comfenalco_antioquia" | "other" | "none" | "undisclosed";
+        /**
+         * ChangeKind
+         * @description What can be told about a followed project.
+         * @enum {string}
+         */
+        ChangeKind: "price_down" | "price_up" | "first_price" | "new_unit" | "unit_sold" | "on_sale" | "sold_out" | "withdrawn" | "back";
+        /**
+         * ChangeOut
+         * @description One change of a project; the unit type fields only when it is about one.
+         */
+        ChangeOut: {
+            /** Area M2 */
+            area_m2: string | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            kind: components["schemas"]["ChangeKind"];
+            /** New Price Cop */
+            new_price_cop: number | null;
+            /** Old Price Cop */
+            old_price_cop: number | null;
+            /** Unit */
+            unit: string | null;
+        };
         /**
          * ChatIn
          * @description A user message; without thread_id it starts a new conversation.
@@ -487,6 +701,12 @@ export interface components {
             permissions: {
                 [key: string]: unknown;
             }[];
+            /** Saved */
+            saved: {
+                [key: string]: {
+                    [key: string]: unknown;
+                }[];
+            };
         };
         /**
          * FichaSourceOut
@@ -502,6 +722,28 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /**
+         * FollowOut
+         * @description A followed project and the last thing that changed in it.
+         */
+        FollowOut: {
+            /**
+             * Followed At
+             * Format: date-time
+             */
+            followed_at: string;
+            last_change: components["schemas"]["ChangeOut"] | null;
+            /** Slug */
+            slug: string;
+        };
+        /**
+         * FollowsOut
+         * @description The followed projects, the last one first.
+         */
+        FollowsOut: {
+            /** Follows */
+            follows: components["schemas"]["FollowOut"][];
         };
         /**
          * FromPriceOut
@@ -553,6 +795,19 @@ export interface components {
          * @enum {string}
          */
         IncomeBracket: "up_to_2" | "over_2_up_to_4" | "over_4" | "undisclosed";
+        /**
+         * LatestMatchOut
+         * @description The newest project a search has found since it was saved.
+         */
+        LatestMatchOut: {
+            /**
+             * Found At
+             * Format: date-time
+             */
+            found_at: string;
+            /** Slug */
+            slug: string;
+        };
         /**
          * LatestPriceOut
          * @description Most recent observed price of a unit type.
@@ -707,6 +962,12 @@ export interface components {
             version: number;
         };
         /**
+         * PauseReason
+         * @description Why the emails of an account stopped without the person asking.
+         * @enum {string}
+         */
+        PauseReason: "bounce" | "complaint";
+        /**
          * PermissionOut
          * @description A permission given or withdrawn, as recorded.
          */
@@ -858,7 +1119,7 @@ export interface components {
          * @description What the person was doing when the site offered them an account.
          * @enum {string}
          */
-        PromptReason: "header" | "advisor_quota" | "advisor_budget";
+        PromptReason: "header" | "advisor_quota" | "advisor_budget" | "follow" | "saved_search" | "topic";
         /**
          * PublicationStatus
          * @description Whether the developer still publishes a unit type's price.
@@ -911,6 +1172,106 @@ export interface components {
          * @enum {string}
          */
         SaleStatus: "launch" | "selling" | "sold_out" | "not_housing" | "unknown";
+        /**
+         * SaveSearchIn
+         * @description A search and the name the person gave it.
+         */
+        SaveSearchIn: {
+            filters: components["schemas"]["SearchFilters"];
+            /** Name */
+            name: string;
+        };
+        /**
+         * SearchFilters
+         * @description The filters of the site's search, without the order nor the map.
+         */
+        SearchFilters: {
+            /** Area Max */
+            area_max?: number | null;
+            /** Area Min */
+            area_min?: number | null;
+            /** Bathrooms Min */
+            bathrooms_min?: number | null;
+            /** Bedrooms Min */
+            bedrooms_min?: number | null;
+            /** Developer */
+            developer?: string | null;
+            /**
+             * Launch
+             * @default false
+             */
+            launch: boolean;
+            /**
+             * Municipalities
+             * @default []
+             */
+            municipalities: components["schemas"]["Municipality"][];
+            /** Price Max */
+            price_max?: number | null;
+            /** Price Min */
+            price_min?: number | null;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /**
+             * Vis
+             * @default false
+             */
+            vis: boolean;
+        };
+        /**
+         * SearchOut
+         * @description A saved search, how many projects it finds today and the newest one.
+         */
+        SearchOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            filters: components["schemas"]["SearchFilters"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            latest_match: components["schemas"]["LatestMatchOut"] | null;
+            /** Matching */
+            matching: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * SearchesOut
+         * @description The saved searches, the last one first.
+         */
+        SearchesOut: {
+            /** Searches */
+            searches: components["schemas"]["SearchOut"][];
+        };
+        /**
+         * SetAlertsIn
+         * @description The choices and, if the person has just given it, their answer to the notice.
+         */
+        SetAlertsIn: {
+            answer?: components["schemas"]["AlertAnswerIn"] | null;
+            frequency: components["schemas"]["AlertFrequency"];
+            /** Projects */
+            projects: boolean;
+            /**
+             * Resume
+             * @default false
+             */
+            resume: boolean;
+            /** Searches */
+            searches: boolean;
+            /** Subsidy */
+            subsidy: boolean;
+            /** Wage */
+            wage: boolean;
+        };
         /**
          * SignInMethod
          * @description How the person proved who they are.
@@ -1002,6 +1363,18 @@ export interface components {
             /** Tour Url */
             tour_url: string | null;
         };
+        /**
+         * UnsubscribedOut
+         * @description The emails are off.
+         */
+        UnsubscribedOut: {
+            /**
+             * Unsubscribed
+             * @default true
+             * @constant
+             */
+            unsubscribed: true;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1077,6 +1450,37 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_alerts_unsubscribe_post: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsubscribedOut"];
                 };
             };
             /** @description Validation Error */
@@ -1318,6 +1722,59 @@ export interface operations {
             };
         };
     };
+    read_alerts_me_alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsOut"];
+                };
+            };
+        };
+    };
+    set_alerts_me_alerts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAlertsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_me_me_export_get: {
         parameters: {
             query?: never;
@@ -1334,6 +1791,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+        };
+    };
+    read_follows_me_follows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowsOut"];
+                };
+            };
+        };
+    };
+    follow_me_follows__slug__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unfollow_me_follows__slug__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_searches_me_searches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchesOut"];
+                };
+            };
+        };
+    };
+    save_search_me_searches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSearchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_search_me_searches__search_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

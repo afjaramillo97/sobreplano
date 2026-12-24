@@ -10,6 +10,8 @@ interface ImportMetaEnv {
   readonly PUBLIC_MEDIA_TEST_ORIGIN?: string;
   /** "true" shows "Ingresar" and the invitations, and opens the CSP to them (SPEC 17a). */
   readonly PUBLIC_ACCOUNTS_ENABLED?: string;
+  /** "true" shows the hearts, "Guardar esta búsqueda" and the alerts (SPEC 17b); needs accounts. */
+  readonly PUBLIC_ALERTS_ENABLED?: string;
   /** The Supabase project the sign-in talks to; required with accounts on. */
   readonly PUBLIC_SUPABASE_URL?: string;
   /** Its publishable key; required with accounts on. */

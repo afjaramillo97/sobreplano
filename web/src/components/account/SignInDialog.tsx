@@ -18,6 +18,7 @@ import { CONNECTION_TEXT, countdown, failureText, REASON_LINES } from "@/lib/acc
 import type { SignInOptions } from "@/lib/account/open";
 import { type SavedAccount, savedToken } from "@/lib/account/session";
 import { TurnstileTokens } from "@/lib/advisor/turnstile";
+import { NoticeBox } from "./NoticeBox";
 import { TextInput } from "./TextInput";
 
 const CODE_LENGTH = 6;
@@ -34,7 +35,7 @@ type Props = SignInOptions & { onDone: (account: SavedAccount | null) => void };
 
 const saved = (me: Me): SavedAccount => ({ id: me.id, displayName: me.display_name });
 
-export function SignInDialog({ reason, confirmEmail, onDone }: Props) {
+export function SignInDialog({ reason, line, confirmEmail, onDone }: Props) {
   const config = useMemo(accountsConfig, []);
   const api = useMemo(accountClient, []);
   const [open, setOpen] = useState(true);
@@ -178,7 +179,7 @@ export function SignInDialog({ reason, confirmEmail, onDone }: Props) {
     </p>
   );
   const invalid = error ? errorId : undefined;
-  const reasonLine = REASON_LINES[reason];
+  const reasonLine = line ?? REASON_LINES[reason];
 
   return (
     <Dialog
@@ -303,15 +304,7 @@ export function SignInDialog({ reason, confirmEmail, onDone }: Props) {
           />
           {notice ? (
             <>
-              <div
-                role="region"
-                aria-label="Aviso de tu cuenta"
-                // Focusable, so the keyboard can scroll it.
-                tabIndex={0}
-                className="mt-5 flex h-[270px] flex-col gap-2.5 overflow-y-auto rounded-md border-(length:--border-width-default) border-border-input px-4 py-3.5 text-body-sm text-text-secondary outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring [&_a]:font-bold [&_a]:text-action-soft-text [&_a]:underline [&_strong]:text-text-primary"
-                // Our own file from legal/, rendered at build time.
-                dangerouslySetInnerHTML={{ __html: notice.html }}
-              />
+              <NoticeBox label="Aviso de tu cuenta" html={notice.html} className="mt-5 h-[270px]" />
               <div className="mt-5 flex flex-col gap-3.5">
                 <NativeCheckbox checked={permission} onChange={setPermission}>
                   {notice.checkboxes[0]}

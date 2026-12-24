@@ -31,7 +31,7 @@ const mediaHosts = preconnectOrigins(items.map((item) => item.coverImageUrl));
          controls only with JavaScript. -->
     <script is:inline>
       if (
-        /[?&](?:q|municipio|constructora|precio_min|precio_max|alcobas|banos|area_min|area_max|orden|vista)=[^&]/.test(
+        /[?&](?:q|municipio|constructora|precio_min|precio_max|alcobas|banos|area_min|area_max|lanzamiento|vis|orden|vista)=[^&]/.test(
           location.search,
         )
       ) {

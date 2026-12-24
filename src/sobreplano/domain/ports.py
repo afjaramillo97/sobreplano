@@ -9,6 +9,15 @@ from uuid import UUID
 
 from sobreplano.domain.accounts import Account, AuthUser, Identity
 from sobreplano.domain.advisor import AdvisorReply, AdvisorStep, LlmCall, TurnContext
+from sobreplano.domain.alerts import (
+    AlertPreferences,
+    AlertRecipient,
+    PauseReason,
+    Review,
+    SavedSearch,
+    SendKind,
+    StoredChange,
+)
 from sobreplano.domain.catalog import (
     Developer,
     GeoPoint,
@@ -18,6 +27,7 @@ from sobreplano.domain.catalog import (
     UnitType,
 )
 from sobreplano.domain.catalog_health import CatalogEntry, ProjectSnapshot
+from sobreplano.domain.changes import Change, ProjectState
 from sobreplano.domain.consent import ConsentEvent, ConsentPurpose, SubjectKind
 from sobreplano.domain.developer_report import DeveloperReport, Month
 from sobreplano.domain.events import EventKind, SiteEventKind, SiteTotals
@@ -362,8 +372,69 @@ class AccountRepository(Protocol):
     def rename(self, user_id: UUID, display_name: str) -> Account | None: ...
     def drop_other_access(self, user_id: UUID, keep_session: UUID | None) -> None: ...
     def stored_identity(self, user_id: UUID) -> dict[str, Any]: ...  # for the download
+    def stored_data(self, user_id: UUID) -> dict[str, list[dict[str, Any]]]: ...  # by table
     def delete(self, user_id: UUID) -> None: ...  # the user, with everything that hangs from it
     def delete_unfinished(self, before: datetime) -> int: ...  # users without an account
+
+
+class FollowRepository(Protocol):
+    """The projects an account follows (SPEC 17b). Flushes, never commits."""
+
+    def follow(self, user_id: UUID, slug: str) -> bool: ...  # False: no such project
+    def unfollow(self, user_id: UUID, slug: str) -> None: ...  # nothing if not followed
+    def followed(self, user_id: UUID) -> dict[UUID, datetime]: ...  # project id: since when
+    def slugs(self, project_ids: Sequence[UUID]) -> dict[UUID, str]: ...
+
+
+class SavedSearchRepository(Protocol):
+    """The searches of an account and the projects each has found. Flushes, never commits."""
+
+    def add(self, search: SavedSearch, known: Sequence[UUID]) -> SavedSearch: ...
+    def delete(self, user_id: UUID, search_id: UUID) -> bool: ...  # False: not theirs
+    def of(self, user_id: UUID) -> list[SavedSearch]: ...  # newest first
+    def every(self) -> list[SavedSearch]: ...  # of every account, for the detector
+    def matches(self) -> dict[UUID, dict[UUID, bool]]: ...  # search: project: known when saved
+    def forget_known(self, search_id: UUID, project_id: UUID) -> None: ...
+    def add_match(self, search_id: UUID, project_id: UUID) -> None: ...
+    def found_since(self, user_id: UUID, since: datetime) -> list[tuple[UUID, UUID]]: ...
+    def latest_found(self, user_id: UUID) -> dict[UUID, tuple[str, datetime]]: ...  # slug, when
+
+
+class AlertPreferencesRepository(Protocol):
+    """What each account wants to be told. Flushes, never commits."""
+
+    def get(self, user_id: UUID) -> AlertPreferences | None: ...  # None: it never chose
+    def save(self, user_id: UUID, preferences: AlertPreferences) -> None: ...  # upsert
+    def pause(self, email: str, reason: PauseReason) -> bool: ...  # False: no such account
+
+
+class AlertRecipientQuery(Protocol):
+    """The accounts with the permission in force and their emails not paused."""
+
+    def recipients(self) -> list[AlertRecipient]: ...
+
+
+class CatalogChangeRepository(Protocol):
+    """The photos of the catalog and what changed between them. Flushes, never commits."""
+
+    def photos(self) -> dict[UUID, ProjectState]: ...
+    def save_photos(self, states: Sequence[ProjectState]) -> None: ...  # upsert
+    def add(self, changes: Sequence[Change]) -> None: ...
+    def held(self) -> list[StoredChange]: ...  # not reviewed yet, oldest first
+    def review(self, change_id: UUID, review: Review) -> None: ...
+    def available_since(self, since: datetime) -> list[StoredChange]: ...  # for the emails
+    def latest(self, project_ids: Sequence[UUID]) -> dict[UUID, StoredChange]: ...
+
+
+class AlertSendRepository(Protocol):
+    """The emails already claimed. The row is committed before the email leaves."""
+
+    def claim(
+        self, user_id: UUID, kind: SendKind, reference: str, covers_until: datetime
+    ) -> bool: ...  # False: it was already claimed
+    def covered_until(self, user_id: UUID) -> datetime | None: ...  # of its last changes email
+    def claimed(self, kind: SendKind, reference: str) -> set[UUID]: ...  # who already got it
+    def emailed_since(self, moment: datetime) -> set[UUID]: ...  # any kind of email
 
 
 class SubsidyBracketQuery(Protocol):
@@ -424,7 +495,7 @@ class WageFinder(Protocol):
 
 
 class Mailer(Protocol):
-    """Sends an email to the owner; the addresses are configuration."""
+    """Sends an email to whom it names, or to the owner if it names nobody."""
 
     def send(self, email: Email) -> None: ...  # MailError
 

@@ -108,6 +108,19 @@ test.describe("filters", () => {
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL("/proyectos/?constructora=ceiba-urbana");
   });
+
+  test("shows only launches and only VIS, each with its chip", async ({ page }) => {
+    await page.goto("/proyectos/");
+    await hydrated(page);
+    await page.getByRole("button", { name: "Más filtros" }).click();
+    const sheet = page.getByRole("dialog", { name: "Más filtros" });
+    await sheet.getByLabel("Solo lanzamientos").check();
+    await sheet.getByLabel("Solo VIS").check();
+    await expect(sheet.getByText("Solo los que la constructora anuncia como VIS.")).toBeVisible();
+    await sheet.getByRole("button", { name: "Ver 1 proyecto" }).click();
+    await expect(page).toHaveURL("/proyectos/?lanzamiento=1&vis=1");
+    await expect(page.getByRole("link", { name: "Jardines de San Cristóbal" }).first()).toBeVisible();
+  });
 });
 
 test.describe("map", () => {

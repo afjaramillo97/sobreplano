@@ -61,8 +61,15 @@ describe("parseNotice", () => {
     expect(checkboxes[1]).toBe("Confirmo que soy mayor de 18 años.");
   });
 
-  it("refuses a notice without exactly two checkboxes", () => {
-    expect(() => parseNotice("Aviso.\n- [ ] Una.\n")).toThrow(/two checkboxes/);
+  it("takes a notice with the permission alone, for someone whose account confirmed the age", () => {
+    const { checkboxes } = parseNotice(read("notices/alerts/v1.es.md"));
+    expect(checkboxes).toHaveLength(1);
+    expect(checkboxes[0]).toMatch(/^Autorizo que Sobreplano me envíe por correo/);
+  });
+
+  it("refuses a notice with no checkbox or with three", () => {
+    expect(() => parseNotice("Aviso.\n")).toThrow(/one or two checkboxes/);
+    expect(() => parseNotice("Aviso.\n- [ ] Una.\n- [ ] Dos.\n- [ ] Tres.\n")).toThrow(/one or two checkboxes/);
   });
 });
 
@@ -112,6 +119,21 @@ describe("which policy rules", () => {
     ["2026-12-31", null],
   ])("on %s announces %s", (day, version) => {
     expect(policyToAnnounce(policies, day)?.version ?? null).toBe(version);
+  });
+
+  it("announces version 4, the one of the alerts, three days before it rules", () => {
+    const real = [1, 2, 3, 4].map((version) => parsePolicy(read(`policy/v${version}.es.md`)));
+    expect(policyInForce(real, "2027-01-07").version).toBe(3);
+    expect(policyToAnnounce(real, "2027-01-04")).toBeNull();
+    expect(policyToAnnounce(real, "2027-01-05")?.version).toBe(4);
+    expect(policyInForce(real, "2027-01-08").version).toBe(4);
+  });
+
+  it.each([1, 2, 3, 4])("version %i says the same in both languages: number, date and sections", (version) => {
+    const [es, en] = ["es", "en"].map((lang) => parsePolicy(read(`policy/v${version}.${lang}.md`)));
+    expect([en?.version, en?.effectiveOn]).toEqual([es?.version, es?.effectiveOn]);
+    const shape = (body = "") => body.split("\n").map((line) => /^(#+ \d*|\||- |\d+\.|\*\*)/.exec(line)?.[1] ?? "");
+    expect(shape(en?.body)).toEqual(shape(es?.body));
   });
 
   it("counts the days in Bogotá", () => {

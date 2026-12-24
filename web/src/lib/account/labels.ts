@@ -11,10 +11,13 @@ export const REASON_LINES: Record<PromptReason, string | null> = {
   header: null,
   advisor_quota: `Con tu cuenta gratis tienes ${ACCOUNT_QUESTIONS} preguntas al día.`,
   advisor_budget: "Con tu cuenta todavía puedes preguntarle hoy.",
+  follow: "Guarda los proyectos que te interesan y te avisamos si cambia su precio.",
+  saved_search: "Guarda esta búsqueda y te avisamos cuando un proyecto nuevo la cumpla.",
+  topic: "Te avisamos por correo cuando haya una novedad.",
 };
 
 /** The invitation in the advisor. */
-export const INVITATIONS: Record<Exclude<PromptReason, "header">, { title: string; text: string }> = {
+export const INVITATIONS: Record<"advisor_quota" | "advisor_budget", { title: string; text: string }> = {
   advisor_quota: {
     // "Desde esta conexión" is literal: several people may share an IP.
     title: `Llegaste a las ${ANONYMOUS_QUESTIONS} preguntas gratis de hoy desde esta conexión.`,

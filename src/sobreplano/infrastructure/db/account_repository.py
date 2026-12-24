@@ -43,6 +43,38 @@ _STORED_SESSIONS = text(
     FROM auth.sessions WHERE user_id = :id ORDER BY created_at
     """
 )
+# Every table with a key to accounts, as the person downloads it: with slugs instead of our ids.
+# A test fails if one is missing here.
+_STORED_DATA = {
+    "followed_projects": text(
+        """
+        SELECT p.slug, p.name, f.created_at AS followed_at
+        FROM followed_projects f JOIN projects p ON p.id = f.project_id
+        WHERE f.user_id = :id ORDER BY f.created_at, p.slug
+        """
+    ),
+    "saved_searches": text(
+        """
+        SELECT s.name, s.criteria, s.created_at,
+            ARRAY(SELECT p.slug FROM saved_search_matches m JOIN projects p ON p.id = m.project_id
+                  WHERE m.search_id = s.id ORDER BY p.slug) AS projects_found
+        FROM saved_searches s WHERE s.user_id = :id ORDER BY s.created_at, s.id
+        """
+    ),
+    "alert_preferences": text(
+        """
+        SELECT projects, searches, subsidy, wage, frequency, paused_reason, resumed_at,
+            created_at, updated_at
+        FROM alert_preferences WHERE user_id = :id
+        """
+    ),
+    "alert_sends": text(
+        """
+        SELECT kind, reference, created_at AS sent_at
+        FROM alert_sends WHERE user_id = :id ORDER BY created_at, reference
+        """
+    ),
+}
 _DELETE_UNFINISHED = text(
     """
     DELETE FROM auth.users u
@@ -124,6 +156,13 @@ class SqlAccountRepository:
             "user": dict(user),
             "identities": [dict(row) for row in identities],
             "sessions": [dict(row) for row in sessions],
+        }
+
+    def stored_data(self, user_id: UUID) -> dict[str, list[dict[str, Any]]]:
+        """What the account saved and was sent, by table, for its download."""
+        return {
+            table: [dict(row) for row in self._session.execute(query, {"id": user_id}).mappings()]
+            for table, query in _STORED_DATA.items()
         }
 
     def delete(self, user_id: UUID) -> None:

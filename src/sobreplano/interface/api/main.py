@@ -16,6 +16,7 @@ from sobreplano.interface.api.origin import check_startup, require_origin
 from sobreplano.interface.api.rate_limit import RateLimiter
 from sobreplano.interface.api.routes import (
     advisor,
+    alerts,
     consents,
     developers,
     events,
@@ -78,9 +79,10 @@ def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> 
     app.include_router(consents.router)
     app.include_router(events.router)
     app.include_router(me.router)
+    app.include_router(alerts.router)
     app.include_router(robots.router)
     if startup is not None and startup.cors_allowed_origins:
-        # GET for the reads, POST for the advisor (SPEC 11c), the rest for /me (SPEC 17a). The
+        # GET for the reads, POST for the advisor (SPEC 11c), the rest for /me*. The
         # middleware answers the preflight itself, so it never counts against a limit.
         # Without expose_headers a browser cannot read Retry-After on a 429. Production has
         # no CORS (SPEC 12, same origin); a site built with a Turnstile key still sends its
@@ -88,7 +90,7 @@ def create_app(settings: Settings | None = None, *, null_pool: bool = False) -> 
         app.add_middleware(
             CORSMiddleware,
             allow_origins=startup.cors_allowed_origins,
-            allow_methods=["GET", "POST", "PATCH", "DELETE"],
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
             allow_headers=["Authorization", "Content-Type", "X-Turnstile-Token"],
             allow_credentials=False,
             expose_headers=["Retry-After"],

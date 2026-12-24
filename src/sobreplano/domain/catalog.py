@@ -50,13 +50,18 @@ VIS_CLASSES = frozenset({HousingClass.VIS, HousingClass.VIP, HousingClass.VIS_VI
 VIS_CAP_SMMLV: dict[Municipality, int] = dict.fromkeys(Municipality, 150)
 
 
+def vis_cap_cop(minimum_wage_cop: int, municipality: Municipality) -> int:
+    """The VIS price cap of a municipality in pesos, with that minimum wage."""
+    return VIS_CAP_SMMLV[municipality] * minimum_wage_cop
+
+
 def exceeds_vis_cap(price_cop: int, minimum_wage_cop: int, municipality: Municipality) -> bool:
     """Whether a price is above the VIS cap of its municipality with that minimum wage.
 
-    A check for the catalog health report only: a project announced as VIS is never
-    reclassified because of it.
+    For the catalog health report and the news about the wage: a project announced as VIS is
+    never reclassified because of it.
     """
-    return price_cop > VIS_CAP_SMMLV[municipality] * minimum_wage_cop
+    return price_cop > vis_cap_cop(minimum_wage_cop, municipality)
 
 
 @dataclass(frozen=True)

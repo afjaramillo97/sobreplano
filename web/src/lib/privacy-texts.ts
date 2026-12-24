@@ -25,6 +25,11 @@ const accountNotices = import.meta.glob<string>("../../../legal/notices/account/
   import: "default",
   eager: true,
 });
+const alertNotices = import.meta.glob<string>("../../../legal/notices/alerts/v*.es.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 const chatNotices = import.meta.glob<string>("../../../legal/notices/advisor_chat/v*.es.md", {
   query: "?raw",
   import: "default",
@@ -64,22 +69,34 @@ export function policyHtml(policy: Policy): string {
   return html(policy.body);
 }
 
-/** A notice with two checkboxes, its hash and its text as HTML. */
+/** A notice, its hash, its text as HTML and its checkboxes. */
 async function noticeOf(files: Record<string, string>) {
   const { version, text } = latest(files);
   const parsed = parseNotice(text);
   return { version, hash: await noticeHash(text), html: html(parsed.body), checkboxes: parsed.checkboxes };
 }
 
+/** A notice that also asks the age: the ones for someone who has no account yet. */
+async function noticeWithAge(files: Record<string, string>) {
+  const { checkboxes, ...notice } = await noticeOf(files);
+  if (checkboxes.length !== 2) throw new Error("this notice must ask the age");
+  return { ...notice, checkboxes };
+}
+
 /** The account's notice (SPEC 17a), with the policy in force; /cuenta/aviso.json serves it. */
 export async function loadAccountNotice() {
-  return { ...(await noticeOf(accountNotices)), policyVersion: currentPolicy().version };
+  return { ...(await noticeWithAge(accountNotices)), policyVersion: currentPolicy().version };
+}
+
+/** The notice of the alert emails (SPEC 17b); /cuenta/aviso-correos.json serves it. */
+export async function loadAlertNotice() {
+  return { ...(await noticeOf(alertNotices)), policyVersion: currentPolicy().version };
 }
 
 /** What the advisor's island needs: the profile notice with its hash, and the chat's line. */
 export async function loadAdvisorTexts() {
   return {
-    notice: await noticeOf(profileNotices),
+    notice: await noticeWithAge(profileNotices),
     policyVersion: currentPolicy().version,
     chatNoticeHtml: html(latest(chatNotices).text.trim(), true),
   };

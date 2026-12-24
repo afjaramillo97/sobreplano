@@ -8,10 +8,16 @@ interface Csp {
 }
 
 /** The policy astro.config.mjs builds with those variables; the file reads them when loaded. */
-async function policy(enabled: string | undefined, supabaseUrl: string | undefined): Promise<Csp> {
+async function policy(
+  enabled: string | undefined,
+  supabaseUrl: string | undefined,
+  alerts?: string,
+): Promise<Csp> {
   vi.resetModules();
   vi.stubEnv("PUBLIC_API_URL", "/api");
   vi.stubEnv("PUBLIC_ACCOUNTS_ENABLED", enabled);
+  // Always set here: CI has it on for the whole job, and alerts without accounts do not build.
+  vi.stubEnv("PUBLIC_ALERTS_ENABLED", alerts);
   vi.stubEnv("PUBLIC_SUPABASE_URL", supabaseUrl);
   vi.stubEnv("PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
   const { default: config } = await import("../../astro.config.mjs");
@@ -48,5 +54,11 @@ describe("the policy of every page", () => {
 
   it("does not build with accounts on and no Supabase project", async () => {
     await expect(policy("true", undefined)).rejects.toThrow("PUBLIC_SUPABASE_URL");
+  });
+
+  it("does not build with alerts on and accounts off", async () => {
+    await expect(policy("false", "https://ref.supabase.co", "true")).rejects.toThrow(
+      "PUBLIC_ALERTS_ENABLED needs PUBLIC_ACCOUNTS_ENABLED",
+    );
   });
 });

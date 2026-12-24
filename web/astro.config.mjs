@@ -19,6 +19,9 @@ const mapOrigin = "https://tiles.openfreemap.org";
 // it loads then, and nothing else: Google's button, Turnstile and this project's Supabase Auth.
 // Off (the default), the policies stay as they were.
 const accounts = process.env.PUBLIC_ACCOUNTS_ENABLED === "true";
+if (process.env.PUBLIC_ALERTS_ENABLED === "true" && !accounts) {
+  throw new Error("PUBLIC_ALERTS_ENABLED needs PUBLIC_ACCOUNTS_ENABLED");
+}
 const supabaseUrl = process.env.PUBLIC_SUPABASE_URL;
 if (accounts && !(supabaseUrl && process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {
   throw new Error("PUBLIC_ACCOUNTS_ENABLED needs PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_PUBLISHABLE_KEY");
@@ -32,7 +35,7 @@ export default defineConfig({
   site,
   output: "static",
   trailingSlash: "always",
-  integrations: [react(), sitemap({ filter: (page) => !page.includes("/404") && !page.includes("/cuenta/") })],
+  integrations: [react(), sitemap({ filter: (page) => !page.includes("/404") && !/\/(cuenta|alertas)\//.test(page) })],
   vite: {
     plugins: [tailwindcss()],
     // resvg is a native binary that only the og:image endpoint uses, at build time. Pre-bundling

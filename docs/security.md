@@ -60,13 +60,17 @@ answers 503.
 | Threat | Control | Tested in | What remains |
 | --- | --- | --- | --- |
 | Reading or changing another person's account | The id comes only from the verified token; no route takes one | `tests/integration/test_api_me.py` | |
-| A forged or foreign token | Only `ES256`, with this project's keys, `iss`, `aud`, `exp` and a UUID `sub`; an unknown `kid` refetches the JWKS at most once a minute | `tests/unit/infrastructure/test_token_verifier.py`, `tests/integration/test_api_me.py` | A stolen token works until it expires, up to an hour |
+| A forged or foreign token | Only `ES256`, with this project's keys, `iss`, `aud`, `exp` and a UUID `sub`; an unknown `kid` refetches the JWKS at most once a minute | `tests/unit/infrastructure/test_token_verifier.py`, `tests/integration/test_api_me.py` | A stolen token works until it expires, up to an hour. While the JWKS does not answer, a key Supabase has just withdrawn still serves, up to 24 hours |
 | A stolen session exporting or deleting the account | Both ask for a sign-in of the last 15 minutes (`amr`, which a refresh does not renew) | `tests/integration/test_api_me.py`, `web/tests/e2e/accounts.spec.ts` | It can still read the account and change the name |
 | Registering someone else's email with a password, and waiting | "Confirm email" on; `POST /me` clears the password and closes every other session | `tests/integration/test_api_me.py`; end to end against a real Supabase Auth on 2026-12-23 | |
 | Finding out who has an account | The second screen is the same for every email, and so is the message | `web/tests/e2e/accounts.spec.ts` | |
 | Sending codes to many addresses | Turnstile on the code request, one a minute per address, 100 an hour in all, alarm `sobreplano-ses-sends` | `infra/alerts.tf` | Those 100 are everyone's: an attack that passes Turnstile leaves people without codes for the hour |
 | Phishing with our own emails | Every template has only the code or a neutral text, no links nor images, as anyone may call Supabase's other routes | 5 kinds of email read in the lab | |
 | A script stealing the session from `localStorage` | The site's CSP: only our scripts, Google's and Turnstile's | `web/tests/unit/accounts-csp.test.ts`, the `cspErrors` fixture | Google's script runs in the page while the window is used. A cookie would avoid it, at the cost of a server for the session |
+| Unsubscribing someone else, or reading what they follow, with a forged link | The token is an HMAC of the account's id and the purpose (`ALERT_LINK_KEY`, `domain/alert_links.py`), compared in constant time; all it can do is stop emails, and the answer never says whether the account exists | `tests/unit/domain/test_alert_links.py`, `tests/integration/test_api_alerts.py` | It does not expire: whoever is forwarded the email can stop them |
+| A forged bounce stopping someone's alerts | Only the SNS topic invokes the Lambda, and only SES, from our account and configuration set, publishes in it | `infra/ses_alerts.tf`; what each event does, `tests/unit/interface/test_maintenance_handler.py` | |
+| A complaint about an alert leaving that person without sign-in codes | Another sender and a configuration set without SES's suppression list; alarm `sobreplano-ses-complaints` | `infra/ses_alerts.tf`, `infra/alerts.tf` | Both share the domain, and so its reputation |
+| A mail filter that opens every link unsubscribes people | Only a `POST` does it; the page of the link shows a button (RFC 8058) | `tests/integration/test_api_alerts.py` | |
 | A cached answer reaching another person | The Worker passes `Authorization` only to `/me*` and the advisor's stream, and stores neither | `web/tests/unit/worker.test.ts` | |
 
 ### 4. Integrity of the prices shown

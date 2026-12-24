@@ -99,6 +99,16 @@ From the kit's *Login*, *Sign Up*, *Settings - Profile*, *Settings - My Account*
 - **`/cuenta/`.** Lavender page; tabs at the left with a 3 px action bar, underlined on a phone; one white card, up to 628, its sections split by lines. No avatar, phone nor password: we do not ask for them.
 - **Invitation in the advisor.** The white box of its errors, with a main button and a soft one. It says "desde esta conexión": several people may share an IP, and the text must not blame who did not ask.
 
+## Follow and alerts (SPEC 17b)
+
+From the kit's *Favorited Properties*, *Settings - Notifications* and *Notification*. The approved mockup and the table of changes are in the spec.
+
+- **Heart** (`follow/FollowButton.tsx`). White 48 px circle with a border, at the right of the price, never over the photo. Purple outline when not followed, filled with `follow-on` (`#F06565`, the kit's red, 3.11:1 on white) when followed. That red is only for the heart: a price change stays purple (rule 4). Its name does not change ("Seguir Velvet"); `aria-pressed` says the state.
+- **"Desde" goes on its own line over the price**, in every card, with or without the heart: beside it a long price would not fit in one line.
+- **Siguiendo.** Two columns of the same card, without the ribbon of the whole rise; the last change and its date go in a lavender band at the foot. **Búsquedas**, rows in one card. **Avisos**, one card up to 628 with the switch above, groups split by lines and the frequency last.
+- **Permission windows** are the sign-in's, with the notice at 200 px (270 on a phone) and two buttons, main and `outline`. Nothing is checked beforehand.
+- **After a click** that removes its own button, the focus goes to the sentence that says what happened. A button that opens a window takes the focus first (Safari does not give it on a click) and is `aria-disabled`, not `disabled`, while it waits: the window gives the focus back to it.
+
 ## Advisor waiting animation (SPEC 11e)
 
 While a reply runs, the line in progress ("Pensando…" or the newest running step) shows three balls on an orbit seen in depth, the "giroscopio", and its text shimmers. Only that line moves: one loop at a time, never on a done step. Code in `components/advisor/ThinkingOrbit.tsx` and `ShimmerText.tsx`.

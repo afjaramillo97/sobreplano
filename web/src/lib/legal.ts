@@ -34,24 +34,28 @@ export async function noticeHash(text: string): Promise<string> {
 export type ParsedNotice = {
   /** The notice above the checkboxes, as Markdown. */
   body: string;
-  /** In order: the permission, then the age confirmation. */
-  checkboxes: [string, string];
+  /** In order: the permission, then the age confirmation when the notice asks for it. */
+  checkboxes: [string] | [string, string];
 };
 
 /**
  * Split a notice into its text and its checkboxes: the lines that start with "- [ ] ".
  *
- * Throws when there are not exactly two, the permission and the age (legal/README.md, rule 3).
+ * One, the permission, or two, with the age: an account already confirmed it (SPEC 17b). Throws
+ * for any other number (legal/README.md, rule 3).
  */
 export function parseNotice(text: string): ParsedNotice {
   const lines = normalizeNotice(text).split("\n");
   const boxes = lines.filter((line) => line.startsWith(CHECKBOX)).map((line) => line.slice(CHECKBOX.length));
-  if (boxes.length !== 2) throw new Error(`a notice needs two checkboxes, found ${boxes.length}`);
+  const [permission, age] = boxes;
+  if (permission === undefined || boxes.length > 2) {
+    throw new Error(`a notice needs one or two checkboxes, found ${boxes.length}`);
+  }
   const body = lines
     .filter((line) => !line.startsWith(CHECKBOX))
     .join("\n")
     .trim();
-  return { body, checkboxes: [boxes[0] as string, boxes[1] as string] };
+  return { body, checkboxes: age === undefined ? [permission] : [permission, age] };
 }
 
 export type Policy = { version: number; effectiveOn: string; body: string };

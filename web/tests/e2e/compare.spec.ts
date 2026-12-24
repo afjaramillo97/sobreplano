@@ -33,7 +33,10 @@ test("two from the search and one from its page compare in that order", async ({
   await expect(bar(page)).toContainText("Comparar (2)");
 
   await page.goto(PAGES.projectWithMap);
-  await page.getByRole("button", { name: "Agregar al comparador" }).click();
+  // It loads when it comes into view, and is disabled until then: a click would not scroll to it.
+  const add = page.getByRole("button", { name: "Agregar al comparador" });
+  await add.scrollIntoViewIfNeeded();
+  await add.click();
   await expect(page.getByRole("button", { name: "Quitar del comparador" })).toBeVisible();
   await page.getByRole("link", { name: "Comparar (3)" }).click();
   await expect(page).toHaveURL(PAGES.compare);

@@ -1,11 +1,19 @@
 """Application settings read from the environment."""
 
 from decimal import Decimal
+from enum import StrEnum
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 
 from sobreplano.domain.regulations import SearchMode
+
+
+class AlertsMode(StrEnum):
+    """Who gets the alerts."""
+
+    SHADOW = "shadow"
+    LIVE = "live"
 
 
 class Settings(BaseSettings):
@@ -88,6 +96,14 @@ class Settings(BaseSettings):
     # /me (SPEC 17a), per IP: a household or a mobile operator shares one.
     rate_limit_account_per_minute: int = Field(default=60, gt=0)
     rate_limit_account_per_day: int = Field(default=1000, gt=0)
+    # Who gets the alerts (SPEC 17b): "shadow", only the owner; "live", who asked for them.
+    alerts_mode: AlertsMode = AlertsMode.SHADOW
+    alert_email_from: str = "alertas@viviendasobreplano.com"
+    # The SES configuration set that publishes the bounces and complaints of the alerts.
+    alert_configuration_set: str | None = None
+    # Signs the unsubscribe links of the alerts (SPEC 17b). Never changed: the links of the
+    # emails already sent would stop working. Without it the route answers 503.
+    alert_link_key: SecretStr | None = None
     # Supabase project that signs the access tokens, "https://<ref>.supabase.co" (SPEC 17a).
     # Without it /me answers 503. Public: it is also in the site.
     supabase_url: str | None = None

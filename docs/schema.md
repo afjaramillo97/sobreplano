@@ -240,6 +240,31 @@ Migrations `0016` (tables) and `0017` (the hashes of the `account` v1 notice).
 - **`site_events_daily`**: totals of invitations, accounts created and sign-in methods, raised like
   `project_events_daily` and with nothing about who.
 
+## Follow and alerts (SPEC 17b)
+
+Migration `0018`. Seven tables, all with RLS and no grants. The first five belong to a person: their
+key to `accounts` has `ON DELETE CASCADE`.
+
+- **`followed_projects`** and **`saved_searches`**: at most 50 and 10 per account. The repository
+  locks the account's row before counting, so two requests at once cannot pass the limit. `criteria`
+  is a `SearchCriteria` without its empty fields; the name is what the person wrote.
+- **`saved_search_matches`**: the projects a search has found. `known` marks those it found when it was
+  saved, which are not told; the row goes if the project stops passing, so its return is. The others
+  are told once, since the key is `(search_id, project_id)`.
+- **`alert_preferences`**: what to tell and how often. Not the permission, which is the latest `alerts`
+  event in `consent_events`. `paused_reason` is set by a bounce or a complaint; `resumed_at` keeps what
+  happened during the pause from being sent.
+- **`alert_sends`**: one row per email, committed **before** it is sent. Unique by account, kind and
+  reference (the day, or the news), so a second run sends nothing. `covers_until` is where the next
+  email of changes starts.
+- **`project_states`**: the last photo of each project (`ProjectState` as JSON), with what was told of
+  it. It is replaced every day; `docs/alerts.md` says how the detector uses it.
+- **`project_changes`**: what the detector found, one per project, day, kind and unit type (`NULLS NOT
+  DISTINCT`: a change of the project itself has none). **Append-only** by trigger, with one exception:
+  `review` and `reviewed_at` of a held change, once. `unit_name` is the name it had that day.
+
+`site_events_daily` also accepts the reasons `follow`, `saved_search` and `topic`.
+
 ## Project media (SPEC 14)
 
 `project_media` holds **URLs only**: the browser loads each image from the developer's own site,
@@ -309,4 +334,4 @@ Migration `0012` (and `0013`, which replaced the v1 notice's hashes after a corr
 
 ## Not in the schema yet
 
-Saved projects and alerts (SPEC 17b), construction progress, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.
+The subsidy profile, simulation and answers an account may keep (SPEC 17b, part B), construction progress, zones as polygons and copies of the developers' media (the "Vitrina" license). Each arrives in its own spec.

@@ -3,8 +3,11 @@
 // role="log"; the steps of the reply in flight are a polite live region of their own.
 import { lazy, Suspense } from "react";
 
+import { FollowAll } from "@/components/follow/FollowAll";
+import TopicAlert from "@/components/follow/TopicAlert";
 import ProjectCard from "@/components/ProjectCard";
-import { stepSummary, usedRegulations } from "@/lib/advisor/labels";
+import { ALERTS_ENABLED } from "@/lib/account/config";
+import { isAboutSubsidies, stepSummary, usedRegulations } from "@/lib/advisor/labels";
 import type { LinkPolicy } from "@/lib/advisor/links";
 import type { StoredMessage } from "@/lib/advisor/store";
 import { cardProject, knownProjects, messageTime } from "@/lib/advisor/view";
@@ -25,6 +28,8 @@ type Props = {
 };
 
 export function Thread({ messages, pending, catalog, policy }: Props) {
+  // Offered once, under the last answer that talks about them.
+  const lastOnSubsidies = messages.findLastIndex((m) => m.role === "advisor" && isAboutSubsidies(m.text, m.tools));
   return (
     <>
       {/* role="log" goes on a div: axe does not allow it on a list. */}
@@ -38,7 +43,12 @@ export function Thread({ messages, pending, catalog, policy }: Props) {
                 {message.text}
               </Bubble>
             ) : (
-              <AdvisorMessage message={message} catalog={catalog} policy={policy} />
+              <AdvisorMessage
+                message={message}
+                catalog={catalog}
+                policy={policy}
+                offerSubsidies={ALERTS_ENABLED && index === lastOnSubsidies}
+              />
             )}
           </li>
         ))}
@@ -58,10 +68,12 @@ function AdvisorMessage({
   message,
   catalog,
   policy,
+  offerSubsidies,
 }: {
   message: StoredMessage & { role: "advisor" };
   catalog: ReadonlyMap<string, SearchItem>;
   policy: LinkPolicy;
+  offerSubsidies: boolean;
 }) {
   const projects = knownProjects(message.projects, catalog);
   const summary = stepSummary(message.tools);
@@ -88,8 +100,9 @@ function AdvisorMessage({
         </>
       }
       after={
-        projects.length > 0 && (
-          <ul
+        (projects.length > 0 || offerSubsidies) && (
+          <div className="flex w-full flex-col items-start gap-3">
+          {projects.length > 0 && <ul
             className="grid w-full grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3"
             aria-label="Proyectos de esta respuesta"
           >
@@ -104,7 +117,10 @@ function AdvisorMessage({
                 />
               </li>
             ))}
-          </ul>
+          </ul>}
+          {ALERTS_ENABLED && projects.length > 0 && <FollowAll projects={projects} />}
+          {offerSubsidies && <TopicAlert topic="subsidy" className="w-full" />}
+          </div>
         )
       }
     >

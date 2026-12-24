@@ -23,10 +23,19 @@ export const CONSENTS_PATH = "/consents";
 export const EVENTS_PATH = "/events";
 /** The account of whoever signed in (SPEC 17a), with what hangs from it. */
 export const ME_PATH = "/me";
+/** The link of an email, and the "unsubscribe" button of Gmail and others (SPEC 17b). */
+export const UNSUBSCRIBE_PATH = "/alerts/unsubscribe";
 export const TURNSTILE_HEADER = "x-turnstile-token";
 export const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 /** Why an invitation to open an account was shown: PromptReason of the API. */
-export const PROMPT_REASONS = ["header", "advisor_quota", "advisor_budget"] as const;
+export const PROMPT_REASONS = [
+  "header",
+  "advisor_quota",
+  "advisor_budget",
+  "follow",
+  "saved_search",
+  "topic",
+] as const;
 /** What POST /events counts (SPEC 16); the API's EventKind. */
 export const EVENT_KINDS = ["view", "site", "whatsapp", "tour", "video", "plan", "advisor_link"] as const;
 export const MAX_EVENT_BYTES = 256;
@@ -46,8 +55,15 @@ const CACHED_PATHS = new Map([
   ["/developers", 300],
   ["/minimum-wages", 86_400],
 ]);
-const ALLOWED_METHODS = "GET, HEAD, POST";
-const ME_METHODS = `${ALLOWED_METHODS}, PATCH, DELETE`;
+// What each route of the account takes besides reading.
+const ACCOUNT_METHODS: readonly (readonly [RegExp, readonly string[]])[] = [
+  [/^\/me$/, ["POST", "PATCH", "DELETE"]],
+  [/^\/me\/follows\/[a-z0-9-]+$/, ["PUT", "DELETE"]],
+  [/^\/me\/searches$/, ["POST"]],
+  [/^\/me\/searches\/[0-9a-f-]{36}$/, ["DELETE"]],
+  [/^\/me\/alerts$/, ["PUT"]],
+];
+const POST_PATHS = [STREAM_PATH, CHAT_PATH, CONSENTS_PATH, EVENTS_PATH, UNSUBSCRIBE_PATH];
 // Lambda and its function URL add request ids and traces: they say what runs behind the edge.
 const AWS_HEADER_PREFIXES = ["x-amzn-", "x-amz-"] as const;
 
@@ -63,11 +79,17 @@ export function isAccountPath(path: string): boolean {
   return path === ME_PATH || path.startsWith(`${ME_PATH}/`);
 }
 
+/** The methods an API path takes, for the bridge and its `Allow` header. */
+export function allowedMethods(path: string): string[] {
+  const reading = ["GET", "HEAD"];
+  if (!isAccountPath(path)) return [...reading, "POST"];
+  return [...reading, ...(ACCOUNT_METHODS.find(([route]) => route.test(path))?.[1] ?? [])];
+}
+
 /** Whether the bridge lets this method through to this API path. */
 export function isAllowed(method: string, path: string): boolean {
-  if (method === "GET" || method === "HEAD") return true;
-  if (path === ME_PATH) return ["POST", "PATCH", "DELETE"].includes(method);
-  return method === "POST" && [STREAM_PATH, CHAT_PATH, CONSENTS_PATH, EVENTS_PATH].includes(path);
+  if (method === "POST" && !isAccountPath(path)) return POST_PATHS.includes(path);
+  return allowedMethods(path).includes(method);
 }
 
 /**
@@ -188,7 +210,7 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
   const path = apiPath(url.pathname);
   if (path === null) return json(404, "Not Found");
   if (!isAllowed(request.method, path)) {
-    return json(405, "Method Not Allowed", { allow: path === ME_PATH ? ME_METHODS : ALLOWED_METHODS });
+    return json(405, "Method Not Allowed", { allow: allowedMethods(path).join(", ") });
   }
   // The JSON endpoint has no Turnstile; the site only uses the stream.
   if (request.method === "POST" && path === CHAT_PATH) return json(403, "forbidden");
@@ -200,7 +222,7 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
   }
 
   const clientIp = request.headers.get("cf-connecting-ip") ?? "";
-  let body: BodyInit | null = ["POST", "PATCH"].includes(request.method) ? request.body : null;
+  let body: BodyInit | null = ["POST", "PUT", "PATCH"].includes(request.method) ? request.body : null;
   if (request.method === "POST" && path === EVENTS_PATH) {
     // No Turnstile: a beacon cannot solve one. A declared length over the limit is not read.
     if (Number(request.headers.get("content-length") ?? 0) > MAX_EVENT_BYTES) return json(413, "body too large");
@@ -209,8 +231,11 @@ export async function handleApi(request: Request, env: Env, fetchFn: Fetch): Pro
     // Answered like a counted one: a crawler that runs the page has nothing to retry.
     if (isBot(request.headers.get("user-agent"))) return new Response(null, { status: 204 });
     body = event;
+  } else if (request.method === "POST" && path === UNSUBSCRIBE_PATH) {
+    // No Turnstile: a mail client cannot solve one. The signed token in the URL is the proof.
+    body = null;
   } else if (request.method === "POST" && !account) {
-    // Not for /me: whoever has a session already passed Turnstile or Google.
+    // Not for /me*: whoever has a session already passed Turnstile or Google.
     const token = request.headers.get(TURNSTILE_HEADER);
     if (!(await verifyTurnstile(token, clientIp, env.TURNSTILE_SECRET_KEY, fetchFn))) {
       return json(403, "turnstile failed");

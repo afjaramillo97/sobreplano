@@ -95,9 +95,17 @@ class IdentityUnavailableError(Exception):
     """Raised when a token cannot be checked now: the signing keys cannot be read."""
 
 
+class AccountLimitError(Exception):
+    """Raised when an account already keeps as many projects or searches as it may."""
+
+
 class RateLimitStoreError(Exception):
     """Raised when the rate limit counters cannot be read or written."""
 
 
 class MailError(Exception):
     """Raised when an email could not be handed to the mail service."""
+
+
+class NewsError(Exception):
+    """Raised when a piece of news may not be sent now (SPEC 17b)."""

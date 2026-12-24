@@ -29,6 +29,9 @@ _REASONS = {
     PromptReason.HEADER: "Cabecera",
     PromptReason.ADVISOR_QUOTA: "Cupo del asesor",
     PromptReason.ADVISOR_BUDGET: "Presupuesto del asesor",
+    PromptReason.FOLLOW: "Seguir un proyecto",
+    PromptReason.SAVED_SEARCH: "Guardar una búsqueda",
+    PromptReason.TOPIC: "Noticias",
 }
 
 

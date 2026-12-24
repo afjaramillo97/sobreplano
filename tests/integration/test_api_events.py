@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
+from sobreplano.domain.accounts import PromptReason
 from sobreplano.domain.catalog import Project
 from sobreplano.infrastructure.settings import load_settings
 from sobreplano.interface.advisor_composition import today_in_bogota
@@ -65,6 +66,17 @@ def test_an_invitation_adds_one_to_the_site_and_reason(api: TestClient, session:
     )
     assert [tuple(row) for row in rows] == [("auth_prompt", "advisor_quota", 2)]
     assert totals(session) == []
+
+
+@pytest.mark.parametrize("reason", PromptReason)
+def test_every_reason_of_an_invitation_is_counted(
+    api: TestClient, session: Session, reason: PromptReason
+) -> None:
+    # The table has its own closed list: a reason missing there would be an error.
+    response = api.post("/events", json={"site": "auth_prompt", "detail": reason})
+    assert response.status_code == 204
+    query = text("SELECT count FROM site_events_daily WHERE kind = 'auth_prompt' AND detail = :r")
+    assert session.scalars(query, {"r": reason}).all() == [1]
 
 
 def test_an_unknown_project_creates_no_row(api: TestClient, session: Session) -> None:

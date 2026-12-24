@@ -36,6 +36,11 @@ const STEPS = new Map<string, StepLabels>([
   ],
 ]);
 
+/** Whether an answer talks about housing subsidies: where "Avísame" belongs (SPEC 17b). */
+export function isAboutSubsidies(text: string, tools: readonly string[]): boolean {
+  return tools.includes("caja_subsidy_bracket") || (usedRegulations(tools) && /subsidio/i.test(text));
+}
+
 /** Tools that read the regulations corpus: their answers link to /normas/ (SPEC 15c). */
 export const REGULATION_TOOLS: ReadonlySet<string> = new Set([
   "search_regulations",
@@ -93,7 +98,7 @@ export function invitationFor(
   viewer: Viewer,
   error: AdvisorError | null,
   remainingToday: number | null,
-): Exclude<PromptReason, "header"> | null {
+): Extract<PromptReason, "advisor_quota" | "advisor_budget"> | null {
   if (viewer !== "anonymous") return null;
   if (error === null) return remainingToday === 0 ? "advisor_quota" : null;
   if (error.kind === "rate-day") return "advisor_quota";

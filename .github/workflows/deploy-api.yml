@@ -13,6 +13,8 @@ on:
       - "src/**"
       # The maintenance image carries the corpus; regulations-ingest.yml ingests it after this.
       - "corpus/**"
+      # So are the news that send-news.yml emails (SPEC 17b).
+      - "news/**"
       - "Dockerfile.api"
       - "uv.lock"
       - ".github/workflows/deploy-api.yml"

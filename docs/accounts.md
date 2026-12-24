@@ -20,8 +20,10 @@ browser ── code or Google ──> Supabase Auth        only to sign in, rene
   nobody's: `GET /me` is `404` and the advisor counts the IP. `unfinished_accounts_deleted`, at night,
   deletes the registrations of more than 24 hours without an account.
 - **The token** is an ES256 JWT of one hour. The API accepts only `ES256`, this project's `iss`,
-  `aud: authenticated`, a valid `exp` and a UUID `sub`; it keeps the JWKS 10 minutes. A bad token is a
-  `401`, never an anonymous visitor in silence: the browser renews it and tries once more.
+  `aud: authenticated`, a valid `exp` and a UUID `sub`; it keeps the JWKS 10 minutes. If Supabase
+  does not answer when they are due, the keys it has serve for up to 24 hours, and it asks again at
+  most every 30 seconds; without keys, with older ones or with an unknown `kid` it is a `503`. A bad
+  token is a `401`, never an anonymous visitor in silence: the browser renews it and tries once more.
 - **The person always comes from the token.** No route of `/me` takes an id.
 
 | Route | What it does |
@@ -31,6 +33,19 @@ browser ── code or Google ──> Supabase Auth        only to sign in, rene
 | `PATCH /me` | Changes the name |
 | `GET /me/export` | Everything Sobreplano keeps of the person, in JSON. Asks for a sign-in of the last 15 minutes (`403`) |
 | `DELETE /me` | Records the withdrawal and deletes the user, in one transaction. Same 15 minutes |
+
+Since SPEC 17b (`docs/alerts.md`), all of them `404` before the last screen:
+
+| Route | What it does |
+| --- | --- |
+| `GET /me/follows` | The followed projects with their last change, never one that was held back |
+| `PUT`, `DELETE /me/follows/{slug}` | Follow and stop. `409` past 50; a sold or withdrawn project can be followed too |
+| `GET`, `POST /me/searches`, `DELETE /me/searches/{id}` | Saved searches, with how many projects each finds today. `409` past 10 |
+| `GET`, `PUT /me/alerts` | What to tell and how often. The `PUT` may carry the answer to the `alerts` notice, and `resume` after a bounce or a complaint |
+| `POST /alerts/unsubscribe?token=` | Stops the emails with the signed link of one, without a session or Turnstile. Limit group `consent` |
+
+`GET /me/export` brings them under `saved`, by table; a test fails if a table with a key to `accounts`
+is missing there.
 
 **In the browser**, two `localStorage` keys: `sobreplano.sesion.v1`, written by `@supabase/auth-js`,
 and `sobreplano.cuenta.v1` with the id and the name, written once the API confirms the account. The
@@ -45,7 +60,8 @@ account, and the last 0.08 USD of the day's budget only for accounts.
 page); the advisor's invitation, when it shows. The Monday report has them.
 
 **Two switches:** `ACCOUNTS_ENABLED` in the API decides the quota and `PUBLIC_ACCOUNTS_ENABLED`, when
-the site is built, whether there is anything to see. Off, the site is as before.
+the site is built, whether there is anything to see. Off, the site is as before. Following and the
+alerts have their own switch, `PUBLIC_ALERTS_ENABLED` (`docs/alerts.md`).
 
 ## What was checked before writing code
 

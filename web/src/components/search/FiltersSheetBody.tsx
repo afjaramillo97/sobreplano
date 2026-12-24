@@ -2,7 +2,14 @@
 // not needed to paint the listing (SPEC 11b, JavaScript budget).
 import type { Municipality } from "@/lib/api/client";
 import type { PriceHistogram, SearchState } from "@/lib/search";
-import { AreaFilter, DeveloperFilter, MunicipalityFilter, PriceFilter, RoomsFilter } from "./filters";
+import {
+  AreaFilter,
+  DeveloperFilter,
+  MunicipalityFilter,
+  OnlyFilter,
+  PriceFilter,
+  RoomsFilter,
+} from "./filters";
 import type { HistoryWrite } from "./useSearchState";
 
 type Props = {
@@ -28,6 +35,11 @@ export default function FiltersSheetBody({
         options={municipalities}
         value={state.municipalities}
         onChange={(selected) => update((s) => ({ ...s, municipalities: selected }))}
+      />
+      <OnlyFilter
+        launch={state.launch}
+        vis={state.vis}
+        onChange={(change) => update((s) => ({ ...s, ...change }))}
       />
       <DeveloperFilter
         options={developers}

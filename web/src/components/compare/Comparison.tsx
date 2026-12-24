@@ -343,7 +343,7 @@ function From({ from, status }: CompareItem) {
 function LastObserved({ lastObservedOn, status }: CompareItem) {
   if (!lastObservedOn) return "Sin precios";
   const day = formatDate(lastObservedOn);
-  if (isOffered(status)) return day;
+  if (isOffered(status) && status !== "price-pending") return day;
   return (
     <>
       <span className="block font-bold text-text-primary">{unpricedLabel(status)}</span>

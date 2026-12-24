@@ -2,7 +2,7 @@
 // POST /consents and the stream, and records every request, so no test reaches the API.
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
-import { expect, type Page, test } from "./fixtures";
+import { expect, type Page, POLICY_IN_FORCE, test } from "./fixtures";
 
 const ADVISOR = "/asesor/";
 const THREAD = "6f1c2b9e-1d1e-4c55-9c1b-0b8a4f1d2e3f";
@@ -10,7 +10,6 @@ const THREAD = "6f1c2b9e-1d1e-4c55-9c1b-0b8a4f1d2e3f";
 const NOTICE_HASH = "74dbf30eefc2c20a4824e3968b7311f6f6b082858d3e504c0f37a6e6adfc1c2b";
 // The profile's codes: none of them may ever be in a URL.
 const PROFILE_CODES = ["over_2_up_to_4", "comfenalco", "up_to_2", "comfama", "income_bracket"];
-const POLICY = readFileSync(new URL("../../../legal/policy/v3.es.md", import.meta.url), "utf8");
 
 type Recorded = { url: string; body: Record<string, unknown> | null };
 
@@ -105,7 +104,7 @@ test.describe("the subsidy profile", () => {
         purpose_version: 1,
         notice_version: 1,
         notice_hash: NOTICE_HASH,
-        policy_version: 3,
+        policy_version: POLICY_IN_FORCE.version,
         granted: true,
         age_confirmed: true,
         channel: "web",
@@ -223,10 +222,13 @@ test.describe("the data protection policy", () => {
     await expect(page.getByText("datos@viviendasobreplano.com").first()).toBeVisible();
     for (const marker of ["[dirección de correspondencia]", "[teléfono]", "[fecha de publicación]"]) {
       await expect(page.getByText(marker, { exact: false })).toHaveCount(0);
-      expect(POLICY).not.toContain(marker);
     }
-    await expect(page.getByText(/^Versión 3\./)).toBeVisible();
+    await expect(page.getByText(new RegExp(`^Versión ${POLICY_IN_FORCE.version}\\.`))).toBeVisible();
     await expect(page.getByText(/Contamos cuántas veces se ve cada proyecto/)).toBeVisible();
+    // A version is published before it rules, so that it can be read when the footer announces it.
+    await page.goto("/privacidad/v4/");
+    await expect(page.getByText(/^Versión 4\. Vigente desde 8 de enero de 2027\./)).toBeVisible();
+    await expect(page.getByText(/los avisos tienen su propio permiso/)).toBeVisible();
     await page.goto("/privacidad/v1/");
     await expect(page.getByText("Esta es la versión 1.")).toBeVisible();
     await expect(page.getByText(/Contamos cuántas veces se ve cada proyecto/)).toHaveCount(0);

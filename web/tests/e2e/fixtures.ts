@@ -2,8 +2,10 @@
 // the map nor Turnstile reaches the network: OpenFreeMap's style is answered with a local one
 // (SPEC 11b), and Cloudflare's Turnstile script with a fake that hands out numbered tokens
 // (SPEC 12). `test.use({ realTurnstile: true })` loads Cloudflare's real script instead.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test as base, expect, type Page, type Route } from "@playwright/test";
+
+import { bogotaDay, parsePolicy, policyInForce } from "../../src/lib/legal";
 
 /** A style with land only: no tiles, fonts or sprites, so the map draws without the network. */
 export const MAP_STYLE = readFileSync(new URL("../fixtures/map-style.json", import.meta.url), "utf8");
@@ -167,3 +169,12 @@ export async function loadHistory(page: Page) {
   await section.scrollIntoViewIfNeeded();
   await expect(section.locator("[aria-busy=true]")).toHaveCount(0, { timeout: 10_000 });
 }
+
+const POLICIES = new URL("../../../legal/policy/", import.meta.url);
+/** The policy that rules today, as the build chooses it: a new version changes it on its day. */
+export const POLICY_IN_FORCE = policyInForce(
+  readdirSync(POLICIES)
+    .filter((file) => file.endsWith(".es.md"))
+    .map((file) => parsePolicy(readFileSync(new URL(file, POLICIES), "utf8"))),
+  bogotaDay(),
+);

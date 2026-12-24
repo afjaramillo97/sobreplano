@@ -1,0 +1,804 @@
+{
+  "projects": [
+    {
+      "id": "cb0d29cc-b8bc-5f04-a416-50f02c389fbe",
+      "slug": "torre-zuniga",
+      "name": "Torre Zúñiga",
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana"
+      },
+      "municipality": "envigado",
+      "neighborhood": "Zúñiga",
+      "location": null,
+      "source_url": "https://example.com/torre-zuniga",
+      "status": "current",
+      "sale_status": "selling",
+      "housing_class": "no_vis",
+      "from_price": null,
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": [
+        {
+          "id": "5d136de7-1b67-5e8e-9b3f-c3e9cddcdf3d",
+          "name": "A",
+          "private_area_m2": 60.0,
+          "built_area_m2": null,
+          "bedrooms": 2,
+          "bathrooms": 2,
+          "latest_price": {
+            "price_cop": 400000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 400000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 6666667,
+          "area_basis": "private",
+          "status": "current",
+          "floor_plan": null,
+          "tour_url": null
+        },
+        {
+          "id": "a23d859b-9cfe-5336-af63-5547c9f7f8e1",
+          "name": "B",
+          "private_area_m2": 78.5,
+          "built_area_m2": null,
+          "bedrooms": 3,
+          "bathrooms": 2,
+          "latest_price": {
+            "price_cop": 520000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 520000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 6624204,
+          "area_basis": "private",
+          "status": "current",
+          "floor_plan": null,
+          "tour_url": null
+        }
+      ]
+    },
+    {
+      "id": "bed5f3fe-fe64-5548-87e8-4f6cece0af0c",
+      "slug": "niquia-vis",
+      "name": "Niquía Real",
+      "developer": {
+        "name": "Grupo Nogal",
+        "slug": "grupo-nogal"
+      },
+      "municipality": "bello",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/niquia-vis",
+      "status": "current",
+      "sale_status": "selling",
+      "housing_class": "vis",
+      "from_price": null,
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": [
+        {
+          "id": "28d38e36-0c07-5307-be46-13d2d373f100",
+          "name": "A",
+          "private_area_m2": 46.88,
+          "built_area_m2": 51.57,
+          "bedrooms": 2,
+          "bathrooms": 1,
+          "latest_price": {
+            "price_cop": 240000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 240000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 5119454,
+          "area_basis": "private",
+          "status": "current",
+          "floor_plan": null,
+          "tour_url": null
+        },
+        {
+          "id": "bb421d1d-08a9-505d-8e99-00118ca07c98",
+          "name": "B",
+          "private_area_m2": 50.0,
+          "built_area_m2": null,
+          "bedrooms": 3,
+          "bathrooms": 2,
+          "latest_price": {
+            "price_cop": 200000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 200000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 4000000,
+          "area_basis": "private",
+          "status": "sold",
+          "floor_plan": null,
+          "tour_url": null
+        },
+        {
+          "id": "aeeb5c96-12f8-5948-9c75-c75b1d4bc986",
+          "name": "C",
+          "private_area_m2": 50.0,
+          "built_area_m2": null,
+          "bedrooms": 3,
+          "bathrooms": 2,
+          "latest_price": {
+            "price_cop": 190000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 190000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 3800000,
+          "area_basis": "private",
+          "status": "not_published",
+          "floor_plan": null,
+          "tour_url": null
+        }
+      ]
+    },
+    {
+      "id": "5d4e8236-9c03-53d6-98be-12c9d34b33be",
+      "slug": "tropico",
+      "name": "Trópico",
+      "developer": {
+        "name": "Grupo Nogal",
+        "slug": "grupo-nogal"
+      },
+      "municipality": "bello",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/tropico",
+      "status": "current",
+      "sale_status": "launch",
+      "housing_class": "vis_vip",
+      "from_price": null,
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": [
+        {
+          "id": "0790dbaa-b31a-5b0b-8d75-a2adafe50282",
+          "name": "A",
+          "private_area_m2": null,
+          "built_area_m2": 30.1,
+          "bedrooms": null,
+          "bathrooms": null,
+          "latest_price": {
+            "price_cop": 166800000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 166800000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 5541528,
+          "area_basis": "built",
+          "status": "current",
+          "floor_plan": null,
+          "tour_url": null
+        }
+      ]
+    },
+    {
+      "id": "3ca6fa21-032d-5b20-8c6c-63cd77617596",
+      "slug": "velvet",
+      "name": "Velvet",
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana"
+      },
+      "municipality": "itagui",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/velvet",
+      "status": "current",
+      "sale_status": "selling",
+      "housing_class": "unknown",
+      "from_price": {
+        "price_cop": 619800000,
+        "observed_on": "2026-12-24",
+        "current": true
+      },
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": [
+        {
+          "id": "b848a5aa-3b01-5055-933e-0e5e1b0b3ca6",
+          "name": "A",
+          "private_area_m2": 61.34,
+          "built_area_m2": null,
+          "bedrooms": 2,
+          "bathrooms": 2,
+          "latest_price": {
+            "price_cop": 576000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 576000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 9390284,
+          "area_basis": "private",
+          "status": "not_published",
+          "floor_plan": null,
+          "tour_url": null
+        }
+      ]
+    },
+    {
+      "id": "9880b1c2-29f5-5830-9b6c-82852ae286e6",
+      "slug": "artevera",
+      "name": "Artevera",
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana"
+      },
+      "municipality": "sabaneta",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/artevera",
+      "status": "current",
+      "sale_status": "selling",
+      "housing_class": "vip",
+      "from_price": {
+        "price_cop": 580900000,
+        "observed_on": "2026-12-24",
+        "current": true
+      },
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": [
+        {
+          "id": "a05ff542-b51f-51a2-90bd-4abe775fc216",
+          "name": "A",
+          "private_area_m2": 80.8,
+          "built_area_m2": null,
+          "bedrooms": 3,
+          "bathrooms": 3,
+          "latest_price": {
+            "price_cop": 996000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 996000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 12326733,
+          "area_basis": "private",
+          "status": "current",
+          "floor_plan": null,
+          "tour_url": null
+        }
+      ]
+    },
+    {
+      "id": "8902a050-0fcf-5765-bd6b-a466ab276677",
+      "slug": "reserva-bosques",
+      "name": "Reserva de los Bosques",
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana"
+      },
+      "municipality": "envigado",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/reserva-bosques",
+      "status": "not_published",
+      "sale_status": "launch",
+      "housing_class": "unknown",
+      "from_price": null,
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": [
+        {
+          "id": "394b073e-d8b4-5a0e-87f8-ec60d6742f90",
+          "name": "A",
+          "private_area_m2": null,
+          "built_area_m2": 181.0,
+          "bedrooms": 3,
+          "bathrooms": 5,
+          "latest_price": {
+            "price_cop": 2905000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 2905000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 16049724,
+          "area_basis": "built",
+          "status": "not_published",
+          "floor_plan": null,
+          "tour_url": null
+        }
+      ]
+    },
+    {
+      "id": "795c1d5f-9d7a-5458-9aa9-642bdec39925",
+      "slug": "mazzi",
+      "name": "Mazzi",
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana"
+      },
+      "municipality": "la_estrella",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/mazzi",
+      "status": "no_price",
+      "sale_status": "launch",
+      "housing_class": "unknown",
+      "from_price": null,
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": []
+    },
+    {
+      "id": "a873f29b-b45a-5d5e-84f9-3db212fa4089",
+      "slug": "sin-precio",
+      "name": "Sin Precio Aún",
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana"
+      },
+      "municipality": "caldas",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/sin-precio",
+      "status": "no_price",
+      "sale_status": "selling",
+      "housing_class": "unknown",
+      "from_price": null,
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": []
+    },
+    {
+      "id": "e7978e02-8780-5f96-abf6-e3bf42c0cac5",
+      "slug": "retirado",
+      "name": "Retirado",
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana"
+      },
+      "municipality": "bello",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/retirado",
+      "status": "not_published",
+      "sale_status": "selling",
+      "housing_class": "vis",
+      "from_price": null,
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": [
+        {
+          "id": "08df5f3f-1996-502d-80e6-a551d58d41b0",
+          "name": "A",
+          "private_area_m2": 50.0,
+          "built_area_m2": null,
+          "bedrooms": 2,
+          "bathrooms": 2,
+          "latest_price": {
+            "price_cop": 210000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 210000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 4200000,
+          "area_basis": "private",
+          "status": "not_published",
+          "floor_plan": null,
+          "tour_url": null
+        }
+      ]
+    },
+    {
+      "id": "696ebf44-8026-50d8-be4c-40c2604a3c3b",
+      "slug": "vendido",
+      "name": "Vendido",
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana"
+      },
+      "municipality": "bello",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/vendido",
+      "status": "sold_out",
+      "sale_status": "sold_out",
+      "housing_class": "vis",
+      "from_price": null,
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": [
+        {
+          "id": "2ba167e7-0209-56aa-b4fe-25b812a15763",
+          "name": "A",
+          "private_area_m2": 50.0,
+          "built_area_m2": null,
+          "bedrooms": 2,
+          "bathrooms": 2,
+          "latest_price": {
+            "price_cop": 210000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 210000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 4200000,
+          "area_basis": "private",
+          "status": "current",
+          "floor_plan": null,
+          "tour_url": null
+        }
+      ]
+    },
+    {
+      "id": "6a3cf985-d2bf-5d4b-8191-69609aae6b3a",
+      "slug": "ya-no-esta",
+      "name": "Ya No Está",
+      "developer": {
+        "name": "Ceiba Urbana",
+        "slug": "ceiba-urbana"
+      },
+      "municipality": "bello",
+      "neighborhood": null,
+      "location": null,
+      "source_url": "https://example.com/ya-no-esta",
+      "status": "withdrawn",
+      "sale_status": "launch",
+      "housing_class": "unknown",
+      "from_price": null,
+      "whatsapp_number": null,
+      "cover_image_url": null,
+      "media": [],
+      "unit_types": [
+        {
+          "id": "87a09aac-f008-545d-84d4-9edf1ece418d",
+          "name": "A",
+          "private_area_m2": 50.0,
+          "built_area_m2": null,
+          "bedrooms": 2,
+          "bathrooms": 2,
+          "latest_price": {
+            "price_cop": 210000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "first_price": {
+            "price_cop": 210000000,
+            "observed_on": "2026-12-24",
+            "source": "scraper"
+          },
+          "change_since_first_pct": null,
+          "price_per_m2_cop": 4200000,
+          "area_basis": "private",
+          "status": "current",
+          "floor_plan": null,
+          "tour_url": null
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "no filters: everything on offer",
+      "search": {},
+      "expected": [
+        "artevera",
+        "mazzi",
+        "niquia-vis",
+        "reserva-bosques",
+        "sin-precio",
+        "torre-zuniga",
+        "tropico",
+        "velvet"
+      ]
+    },
+    {
+      "name": "accents and case",
+      "search": {
+        "q": "  ZUÑIGA "
+      },
+      "expected": [
+        "torre-zuniga"
+      ]
+    },
+    {
+      "name": "a word in another field each",
+      "search": {
+        "q": "nogal bello"
+      },
+      "expected": [
+        "niquia-vis",
+        "tropico"
+      ]
+    },
+    {
+      "name": "a municipality by its name",
+      "search": {
+        "q": "itagui"
+      },
+      "expected": [
+        "velvet"
+      ]
+    },
+    {
+      "name": "every word must be there",
+      "search": {
+        "q": "velvet bello"
+      },
+      "expected": []
+    },
+    {
+      "name": "two municipalities",
+      "search": {
+        "municipalities": [
+          "envigado",
+          "itagui"
+        ]
+      },
+      "expected": [
+        "reserva-bosques",
+        "torre-zuniga",
+        "velvet"
+      ]
+    },
+    {
+      "name": "a developer",
+      "search": {
+        "developer": "grupo-nogal"
+      },
+      "expected": [
+        "niquia-vis",
+        "tropico"
+      ]
+    },
+    {
+      "name": "an unknown developer",
+      "search": {
+        "developer": "otra"
+      },
+      "expected": []
+    },
+    {
+      "name": "up to a price, itself included",
+      "search": {
+        "priceMax": 240000000
+      },
+      "expected": [
+        "niquia-vis",
+        "tropico"
+      ]
+    },
+    {
+      "name": "one peso under",
+      "search": {
+        "priceMax": 239999999
+      },
+      "expected": [
+        "tropico"
+      ]
+    },
+    {
+      "name": "from a price: the project's own desde counts without current unit types",
+      "search": {
+        "priceMin": 600000000
+      },
+      "expected": [
+        "artevera",
+        "velvet"
+      ]
+    },
+    {
+      "name": "its own desde does not count with a current unit type",
+      "search": {
+        "priceMin": 550000000,
+        "priceMax": 600000000
+      },
+      "expected": []
+    },
+    {
+      "name": "any price filter drops the unpriced",
+      "search": {
+        "priceMin": 0
+      },
+      "expected": [
+        "artevera",
+        "niquia-vis",
+        "torre-zuniga",
+        "tropico",
+        "velvet"
+      ]
+    },
+    {
+      "name": "bedrooms: unknown never passes",
+      "search": {
+        "bedroomsMin": 1
+      },
+      "expected": [
+        "artevera",
+        "niquia-vis",
+        "torre-zuniga"
+      ]
+    },
+    {
+      "name": "bathrooms",
+      "search": {
+        "bathroomsMin": 3
+      },
+      "expected": [
+        "artevera"
+      ]
+    },
+    {
+      "name": "one unit type must meet them all",
+      "search": {
+        "priceMax": 400000000,
+        "bedroomsMin": 3
+      },
+      "expected": []
+    },
+    {
+      "name": "and one does",
+      "search": {
+        "priceMax": 520000000,
+        "bedroomsMin": 3
+      },
+      "expected": [
+        "torre-zuniga"
+      ]
+    },
+    {
+      "name": "the private area when known",
+      "search": {
+        "areaMin": 47,
+        "areaMax": 60
+      },
+      "expected": [
+        "torre-zuniga"
+      ]
+    },
+    {
+      "name": "the built area when not",
+      "search": {
+        "areaMax": 31
+      },
+      "expected": [
+        "tropico"
+      ]
+    },
+    {
+      "name": "decimals against whole meters",
+      "search": {
+        "areaMin": 79
+      },
+      "expected": [
+        "artevera"
+      ]
+    },
+    {
+      "name": "an area never asks the project's desde",
+      "search": {
+        "priceMin": 600000000,
+        "areaMin": 1
+      },
+      "expected": [
+        "artevera"
+      ]
+    },
+    {
+      "name": "launches, priced or not",
+      "search": {
+        "launch": true
+      },
+      "expected": [
+        "mazzi",
+        "reserva-bosques",
+        "tropico"
+      ]
+    },
+    {
+      "name": "launches with a price",
+      "search": {
+        "priceMax": 900000000,
+        "launch": true
+      },
+      "expected": [
+        "tropico"
+      ]
+    },
+    {
+      "name": "VIS, VIP and both",
+      "search": {
+        "vis": true
+      },
+      "expected": [
+        "artevera",
+        "niquia-vis",
+        "tropico"
+      ]
+    },
+    {
+      "name": "VIS in Bello up to 250 M",
+      "search": {
+        "municipalities": [
+          "bello"
+        ],
+        "priceMax": 250000000,
+        "vis": true
+      },
+      "expected": [
+        "niquia-vis",
+        "tropico"
+      ]
+    },
+    {
+      "name": "VIS launches",
+      "search": {
+        "launch": true,
+        "vis": true
+      },
+      "expected": [
+        "tropico"
+      ]
+    }
+  ]
+}

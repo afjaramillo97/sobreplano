@@ -19,6 +19,8 @@ from sobreplano.domain.media import MediaKind
 
 # Runs of a developer without a price of a project it still lists, before it is reported.
 RUNS_WITHOUT_PRICE = 2
+# A launch this many runs without a price is waiting for one, not broken: no longer news.
+LAUNCH_RUNS_WITHOUT_PRICE = 14
 
 
 @dataclass(frozen=True)
@@ -27,6 +29,7 @@ class CatalogEntry:
 
     listing: ProjectListing
     last_listed_on: date | None
+    first_seen_on: date | None = None  # since when a launch may be waiting for its first price
 
     @property
     def last_priced_on(self) -> date | None:
@@ -163,6 +166,12 @@ def _without_price(entry: CatalogEntry, days: Sequence[date]) -> list[Finding]:
     missed = sum(1 for day in set(days) if last is None or day > last)
     if missed < RUNS_WITHOUT_PRICE:
         return []
+    if entry.listing.sale_status is SaleStatus.LAUNCH:
+        since = entry.first_seen_on
+        # Without any price the count starts when the project appeared, not with the oldest run.
+        waited = missed if last or since is None else sum(1 for day in set(days) if day >= since)
+        if not RUNS_WITHOUT_PRICE <= waited < LAUNCH_RUNS_WITHOUT_PRICE:
+            return []
     if last is None:
         return [_finding(entry, "nunca le hemos visto un precio")]
     return [_finding(entry, f"último precio el {last.isoformat()}, {missed} corridas sin precio")]

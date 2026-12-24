@@ -48,8 +48,9 @@ resource_usage:
 
   aws_lambda_function.maintenance:
     # One run a day at 3:00 Bogotá, plus 4 or 5 health reports and one monthly report (SPEC 16):
-    # 36 a month, a few seconds each.
-    monthly_requests: 36
+    # 36 a month. SPEC 17b adds the detection every day (31) and the alerts from Monday to Saturday
+    # (27), plus a few bounces: about 100, a few seconds each.
+    monthly_requests: 100
     request_duration_ms: 5000
 
   aws_s3_bucket.reports:

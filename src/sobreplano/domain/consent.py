@@ -18,6 +18,7 @@ from sobreplano.domain.language import Language
 
 ADVISOR_PROFILE = "advisor_profile"  # the subsidy profile in the advisor (SPEC 15b)
 ACCOUNT = "account"  # opening an account (SPEC 17a)
+ALERTS = "alerts"  # emails about what the account follows (SPEC 17b)
 
 _TRAILING_SPACE = re.compile(r"[ \t]+$", re.MULTILINE)
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")
@@ -41,7 +42,8 @@ class ConsentChannel(StrEnum):
     """Where the event was recorded."""
 
     WEB = "web"
-    EMAIL = "email"  # a withdrawal received at datos@, recorded by hand
+    # A withdrawal received at datos@, recorded by hand, or the link of an alert (SPEC 17b).
+    EMAIL = "email"
 
 
 def normalize_notice(text: str) -> str:

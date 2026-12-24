@@ -19,7 +19,11 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // Safari's engine for what only failed there in SPEC 17a: signing in, and what opens it.
+    { name: "webkit", use: { ...devices["Desktop Safari"] }, testMatch: "following.spec.ts" },
+  ],
   webServer: [
     {
       // Straight from node_modules: the Playwright image that runs the captures has no pnpm.

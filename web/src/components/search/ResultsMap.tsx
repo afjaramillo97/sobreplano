@@ -19,7 +19,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Supercluster, { type ClusterProperties } from "supercluster";
 
 import Icon from "@/components/Icon";
+import FollowButton from "@/components/follow/FollowButton";
 import ProjectCard from "@/components/ProjectCard";
+import { ALERTS_ENABLED } from "@/lib/account/config";
 import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -423,7 +425,14 @@ export default function ResultsMap(props: Props) {
                 fullscreen ? "inset-x-4 bottom-24 mx-auto max-w-sm" : "bottom-12 left-4 w-80 max-w-[calc(100%-2rem)]",
               )}
             >
-              <ProjectCard project={selectedResult.item} from={cardUnit(selectedResult)} headingLevel={3} />
+              <ProjectCard
+                project={selectedResult.item}
+                from={cardUnit(selectedResult)}
+                headingLevel={3}
+                follow={
+                  ALERTS_ENABLED && <FollowButton slug={selectedResult.item.slug} name={selectedResult.item.name} />
+                }
+              />
               <button
                 type="button"
                 onClick={closeCard}

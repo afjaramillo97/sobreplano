@@ -3,7 +3,10 @@
 // Application and the figures of its Rental Portfolio. The build hands it the catalog, to count
 // the projects that fit, and the reference rate. Nothing the person types leaves the browser.
 import Calculator from "@/components/finance/Calculator";
+import TopicAlert from "@/components/follow/TopicAlert";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { ALERTS_ENABLED } from "@/lib/account/config";
+import { isWageSeason } from "@/lib/account/topics";
 import { listed, loadCatalog, sortByFrom } from "@/lib/catalog";
 import { buildReferenceRate } from "@/lib/reference-rate";
 import { toSearchItem } from "@/lib/search";
@@ -31,4 +34,11 @@ const reference = await buildReferenceRate();
     </div>
   </header>
   <Calculator client:load items={items} reference={reference} />
+  {
+    ALERTS_ENABLED && isWageSeason() && (
+      <div class="page mt-8">
+        <TopicAlert client:idle topic="wage" />
+      </div>
+    )
+  }
 </BaseLayout>

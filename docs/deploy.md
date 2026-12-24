@@ -37,12 +37,12 @@ All AWS resources live in the `sobreplano-prod` account, region `us-east-1`. Sig
 | SSM parameter | `/sobreplano/prod/openai_api_key` | `SecureString` |
 | SSM parameter | `/sobreplano/prod/rate_limit_key` | `SecureString`, `RATE_LIMIT_KEY` in `.env.cloud` (SPEC 12) |
 | SSM parameter | `/sobreplano/prod/origin_secret` | `SecureString`, `ORIGIN_SECRET` in `.env.cloud`; the same value as the Worker's secret (SPEC 12) |
-
+| SSM parameter | `/sobreplano/prod/alert_link_key` | `SecureString`, `ALERT_LINK_KEY` in `.env.cloud`; signs the unsubscribe links (SPEC 17b). **Never rotate it:** the links of the emails already sent would stop working |
 | GitHub secret | `AWS_DEPLOY_ROLE_ARN` | The `github_deploy_role_arn` Terraform output; there are no AWS keys in GitHub |
 | GitHub secret | `KIT_REPO_TOKEN` | Read-only token for the private kit repository (SPEC 11a); see [The site's private kit](#the-sites-private-kit-spec-11a) |
 | `.env` (local) | `TF_STATE_BUCKET`, `TF_VAR_alert_email`, `TF_VAR_supabase_url`, `TF_VAR_accounts_enabled` | Terraform's backend bucket and variables, kept out of the public repo |
 | GitHub secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `deploy-web.yml` (SPEC 12); see [Secrets and settings](#secrets-and-settings) |
-| GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY`; for the accounts (SPEC 17a) `PUBLIC_ACCOUNTS_ENABLED`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_GOOGLE_CLIENT_ID`, `PUBLIC_AUTH_TURNSTILE_SITE_KEY` | `deploy-web.yml`; public values |
+| GitHub variables | `SITE_URL`, `PUBLIC_TURNSTILE_SITE_KEY`; for the accounts (SPEC 17a) `PUBLIC_ACCOUNTS_ENABLED`, `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_GOOGLE_CLIENT_ID`, `PUBLIC_AUTH_TURNSTILE_SITE_KEY`; for the alerts (SPEC 17b) `PUBLIC_ALERTS_ENABLED`, unset until the shadow period ends | `deploy-web.yml`; public values |
 
 Upload or rotate the SSM parameters with `scripts/sync-ssm-secrets.sh` (`--dry-run` to preview). Terraform only knows the parameter names, so the values never enter its state. The Lambda reads them once per container, so a rotated value takes effect at the next cold start. To force one, run `deploy-scraper.yml` by hand (`workflow_dispatch`): a new deploy starts fresh containers. Do not edit the function's settings in the console or the CLI; Terraform would show the change as drift.
 
@@ -537,10 +537,44 @@ one that applies or sends to AWS needs the owner's OK.
     `apply`, then the repository variable `PUBLIC_ACCOUNTS_ENABLED=true` and `deploy-web.yml`. To
     turn off, the same two in the opposite order; no code is reverted.
 
-**When `sobreplano-ses-sends` fires:** SES sent 100 emails or more in an hour, which is also where
+**When `sobreplano-ses-sends` fires:** SES sent 100 emails or more in an hour besides the alerts of
+SPEC 17b, which leave with their own configuration set and are subtracted. It is also where
 Supabase stops, so people may be left without a code. Look at the Auth logs in Supabase. Many
 addresses from few IPs is an attack: Turnstile should be stopping it, so check that it is still on.
 Many people is a good day: raise the limit in Supabase and `ses_sends_alarm_threshold` together.
+
+### Alerts by email (SPEC 17b, by hand, once)
+
+**Not done yet.** Each step needs the owner's OK. **The order matters:** an image without this code does
+not know `ALERT_LINK_KEY` and stops at start, so `terraform apply` before the merge takes the API down.
+
+1. **Migrate the cloud** to `0019`, outside 5:45–6:45 Bogotá. The running code ignores the new tables.
+2. **Merge**, and wait for `deploy-api.yml`. Nothing is sent: there are no schedules yet.
+3. **The key:** `openssl rand -base64 32` into `.env.cloud` as `ALERT_LINK_KEY`, then
+   `scripts/sync-ssm-secrets.sh --dry-run` and without it. Kept forever.
+4. **`terraform plan`, then `apply`** (`infra/ses_alerts.tf`): the configuration set `sobreplano-alerts`,
+   its SNS topic to the maintenance Lambda, the schedules of 6:53 and 8:23, the permission to send as
+   `alertas@`, the MAIL FROM, the alarm of complaints and the role's `environment:alerts`. From the
+   next morning the owner gets the shadow copies (`docs/alerts.md`).
+   Then check that the suppression is really off for that set, or a complaint about an alert would also
+   stop that person's sign-in codes. It must answer `[]`:
+   `aws sesv2 get-configuration-set --configuration-set-name sobreplano-alerts --query SuppressionOptions.SuppressedReasons`
+5. **MAIL FROM.** `terraform -chdir=infra output ses_mail_from_records` gives an MX and a TXT record for
+   `rebotes.viviendasobreplano.com`. Add them in Cloudflare; `aws sesv2 get-email-identity` shows
+   `MailFromDomainStatus: SUCCESS`. Until then SES keeps using `amazonses.com`.
+   DMARC has `aspf=s`, so SPF passes without counting for it and DKIM keeps passing alone. `aspf=r` in
+   the `_dmarc` record would make both count.
+6. **The environment `alerts`.** GitHub → Settings → Environments → New environment `alerts`: required
+   reviewer, the owner; deployment branches, `main` only. `send-news.yml` stops without the reviewer.
+7. **Two weeks in shadow.** Meanwhile, with an account of the owner's, one alert to Gmail and one to
+   Outlook, and the bounce and complaint addresses of the SES simulator.
+8. **Turn on**, if no alert was false, both reach the inbox and the policy's version 4 rules:
+   `TF_VAR_alerts_mode=live` and `apply`; then the repository variable `PUBLIC_ALERTS_ENABLED=true` and
+   `deploy-web.yml`. To turn off, the same two in the opposite order.
+
+**When `sobreplano-ses-complaints` fires:** somebody marked an email of ours as spam. If it was an alert,
+their alerts are already off. One is a person; several after the same morning are a reason to go back to
+`shadow` and look at that email: Gmail asks for less than 1 in 1,000, and the codes share the domain.
 
 ### First rollout (2026-12-01)
 
@@ -726,8 +760,10 @@ before. For each developer it stores `{YYYY-MM}/{slug}.html` and `.csv` in the p
 | Alarm | When |
 | --- | --- |
 | `sobreplano-api-rate-limited` | More than 100 `rate_limited` log lines in 15 minutes |
-| `sobreplano-api-errors`, `sobreplano-maintenance-errors` | Any Lambda error in an hour (a crash, a timeout, a failed cleanup). A `500` from FastAPI is a response, not a Lambda error |
-| `sobreplano-api-throttles`, `sobreplano-maintenance-throttles` | Any invocation refused because the reserved concurrency (10 and 1) was full |
+| `sobreplano-api-errors`, `sobreplano-maintenance-errors` | Any Lambda error in an hour (a crash, a timeout, a failed cleanup, an alert that did not leave). A `500` from FastAPI is a response, not a Lambda error |
+| `sobreplano-api-throttles`, `sobreplano-maintenance-throttles` | Any invocation refused because the reserved concurrency (10 and 2) was full |
+| `sobreplano-ses-sends` | 100 emails or more in an hour, without the alerts |
+| `sobreplano-ses-complaints` | Any email of ours marked as spam |
 
 To test the `429` alarm, lower its threshold and put it back:
 

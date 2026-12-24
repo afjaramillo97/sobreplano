@@ -1,6 +1,7 @@
 ---
 // Home: the kit's light hero, the honest way to buy off-plan, and the projects that rose most.
 // Every figure comes from the catalog (DESIGN.md, rule 5).
+import FollowButton from "@/components/follow/FollowButton";
 import Icon from "@/components/Icon";
 import PriceChangeBadge from "@/components/PriceChangeBadge";
 import ProjectCard from "@/components/ProjectCard";
@@ -8,6 +9,7 @@ import ProjectImage from "@/components/ProjectImage";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { ALERTS_ENABLED } from "@/lib/account/config";
 import { catalogStats, listed, loadCatalog, mostRisen } from "@/lib/catalog";
 import { formatDate, formatMillions } from "@/lib/format";
 import { imgSrcDirective, mediaHostsFrom } from "@/lib/media";
@@ -190,7 +192,14 @@ const advantages: { icon: IconName; title: string; text: string }[] = [
           <ul class="mt-12 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
             {top.map((project) => (
               <li>
-                <ProjectCard project={project} headingLevel={3} />
+                {/* The heart is the page's only island: it loads when the cards are looked at. */}
+                {ALERTS_ENABLED ? (
+                  <ProjectCard project={project} headingLevel={3}>
+                    <FollowButton client:visible slot="follow" slug={project.slug} name={project.name} />
+                  </ProjectCard>
+                ) : (
+                  <ProjectCard project={project} headingLevel={3} />
+                )}
               </li>
             ))}
           </ul>

@@ -40,6 +40,8 @@ jobs:
       # Accounts (SPEC 17a): off while PUBLIC_ACCOUNTS_ENABLED is not "true" (docs/deploy.md).
       # Turned on without the Supabase values, the build fails.
       PUBLIC_ACCOUNTS_ENABLED: ${{ vars.PUBLIC_ACCOUNTS_ENABLED }}
+      # Hearts, saved searches and alerts (SPEC 17b): off until the alerts leave shadow mode.
+      PUBLIC_ALERTS_ENABLED: ${{ vars.PUBLIC_ALERTS_ENABLED }}
       PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL }}
       PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.PUBLIC_GOOGLE_CLIENT_ID }}

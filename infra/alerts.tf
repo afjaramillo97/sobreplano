@@ -85,21 +85,62 @@ resource "aws_cloudwatch_metric_alarm" "api_rate_limited" {
 }
 
 # SPEC 17a: someone may be flooding other people's mailboxes with sign-in codes, or the hourly cap
-# of Supabase Auth is leaving people without theirs. The metric is of the whole account: it also
-# counts the reports and the replies from datos@, a few a week.
+# of Supabase Auth is leaving people without theirs. The metric of the whole account, less the
+# alerts of SPEC 17b, which leave together every morning: what remains besides the codes are the
+# reports and the replies from datos@, a few a week.
 resource "aws_cloudwatch_metric_alarm" "ses_sends" {
   alarm_name          = "sobreplano-ses-sends"
-  alarm_description   = "SES sent ${var.ses_sends_alarm_threshold} emails or more in an hour, probably sign-in codes. See docs/deploy.md."
-  namespace           = "AWS/SES"
-  metric_name         = "Send"
-  statistic           = "Sum"
-  period              = 3600
+  alarm_description   = "SES sent ${var.ses_sends_alarm_threshold} emails or more in an hour besides the alerts, probably sign-in codes. See docs/deploy.md."
   evaluation_periods  = 1
   threshold           = var.ses_sends_alarm_threshold
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]
   ok_actions          = [aws_sns_topic.alerts.arn]
+
+  metric_query {
+    id          = "codes"
+    expression  = "everything - FILL(alerts, 0)"
+    label       = "Emails without the alerts"
+    return_data = true
+  }
+
+  metric_query {
+    id = "everything"
+    metric {
+      namespace   = "AWS/SES"
+      metric_name = "Send"
+      stat        = "Sum"
+      period      = 3600
+    }
+  }
+
+  metric_query {
+    id = "alerts"
+    metric {
+      namespace   = "AWS/SES"
+      metric_name = "Send"
+      stat        = "Sum"
+      period      = 3600
+      dimensions  = { "ses:configuration-set" = aws_sesv2_configuration_set.alerts.configuration_set_name }
+    }
+  }
+}
+
+# SPEC 17b: somebody marked one of our emails as spam. One in a thousand is already a lot for Gmail,
+# and the domain is the one of the sign-in codes. Of the whole account, codes included.
+resource "aws_cloudwatch_metric_alarm" "ses_complaints" {
+  alarm_name          = "sobreplano-ses-complaints"
+  alarm_description   = "Somebody marked an email of ours as spam; if it was an alert, their alerts are already off. See docs/deploy.md."
+  namespace           = "AWS/SES"
+  metric_name         = "Complaint"
+  statistic           = "Sum"
+  period              = 3600
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
 }
 
 locals {
@@ -120,12 +161,12 @@ locals {
     "sobreplano-maintenance-errors" = {
       function    = aws_lambda_function.maintenance.function_name
       metric      = "Errors"
-      description = "A daily cleanup or a report by email failed. See docs/deploy.md."
+      description = "A daily cleanup, a report, the detection of changes or the alerts failed. See docs/deploy.md."
     }
     "sobreplano-maintenance-throttles" = {
       function    = aws_lambda_function.maintenance.function_name
       metric      = "Throttles"
-      description = "The maintenance Lambda was throttled: a run overlapped the previous one. See docs/deploy.md."
+      description = "The maintenance Lambda was throttled: more than two runs at once. See docs/deploy.md."
     }
   }
 }

@@ -1,5 +1,6 @@
 """The net changes an email tells when it covers several days (SPEC 17b)."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from uuid import NAMESPACE_URL, uuid5
@@ -59,6 +60,12 @@ def test_two_moves_are_told_as_one() -> None:
     assert net(change(14, DOWN, 310, 298, "A"), change(16, UP, 298, 320, "A")) == [
         (16, UP, 310, 320)
     ]
+
+
+def test_the_net_change_keeps_when_its_last_price_was_seen_before() -> None:
+    back = replace(change(16, UP, 298, 305, "A"), had_it_on=date(2026, 12, 1))
+    [told] = net_changes([change(14, DOWN, 310, 298, "A"), back])
+    assert (told.kind, told.old_price_cop, told.had_it_on) == (DOWN, 310 * M, date(2026, 12, 1))
 
 
 def test_each_unit_type_and_the_from_price_go_apart() -> None:

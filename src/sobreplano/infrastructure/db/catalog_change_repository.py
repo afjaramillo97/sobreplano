@@ -4,20 +4,22 @@ None of the repositories here commits: the sender commits a claim before the ema
 """
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
-from sqlalchemy import Select, func, or_, select, update
+from sqlalchemy import ColumnElement, ScalarSelect, Select, case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import distinct_on, insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from sobreplano.domain.alerts import Review, SendKind, StoredChange
-from sobreplano.domain.changes import Change, ProjectState
+from sobreplano.domain.changes import Change, ChangeKind, ProjectState
 from sobreplano.infrastructure.db.models import (
     AlertSendRow,
     DeveloperRow,
+    PriceObservationRow,
     ProjectChangeRow,
+    ProjectPriceObservationRow,
     ProjectRow,
     ProjectStateRow,
 )
@@ -123,10 +125,12 @@ class SqlCatalogChangeRepository:
         found = self._read(_changes().where(ProjectChangeRow.id.in_(newest)))
         return {stored.change.project_id: stored for stored in found}
 
-    def _read(self, query: Select[ProjectChangeRow, str, str, str]) -> list[StoredChange]:
+    def _read(
+        self, query: Select[ProjectChangeRow, str, str, str, date | None]
+    ) -> list[StoredChange]:
         return [
-            _stored(row, slug, name, developer)
-            for row, slug, name, developer in self._session.execute(query)
+            _stored(row, slug, name, developer, had_it_on)
+            for row, slug, name, developer, had_it_on in self._session.execute(query)
         ]
 
 
@@ -161,16 +165,60 @@ class SqlAlertSendRepository:
         )
 
 
-def _changes() -> Select[ProjectChangeRow, str, str, str]:
+def _changes() -> Select[ProjectChangeRow, str, str, str, date | None]:
     return (
-        select(ProjectChangeRow, ProjectRow.slug, ProjectRow.name, DeveloperRow.slug)
+        select(ProjectChangeRow, ProjectRow.slug, ProjectRow.name, DeveloperRow.slug, _had_it_on())
         .join(ProjectRow, ProjectRow.id == ProjectChangeRow.project_id)
         .join(DeveloperRow, DeveloperRow.id == ProjectRow.developer_id)
         .order_by(ProjectChangeRow.day, ProjectRow.name, ProjectChangeRow.kind, ProjectChangeRow.id)
     )
 
 
-def _stored(row: ProjectChangeRow, slug: str, name: str, developer: str) -> StoredChange:
+def _had_it_on() -> ColumnElement[date | None]:
+    """The last day a price change's new price was observed, before the price moved away from it.
+
+    From the observations and not from the changes told: a price of one day counts too.
+    """
+    by_unit = _last_day_with_it(PriceObservationRow, "unit_type_id")
+    by_project = _last_day_with_it(ProjectPriceObservationRow, "project_id")
+    return case(
+        (ProjectChangeRow.kind.not_in([ChangeKind.PRICE_DOWN, ChangeKind.PRICE_UP]), None),
+        (ProjectChangeRow.unit_type_id.is_not(None), by_unit),
+        else_=by_project,
+    )
+
+
+def _last_day_with_it(
+    observations: type[PriceObservationRow] | type[ProjectPriceObservationRow], owner: str
+) -> ScalarSelect[date]:
+    """In one table of prices, whose rows belong to the change's unit type or to its project."""
+    same, other = aliased(observations), aliased(observations)
+    of_change = getattr(ProjectChangeRow, owner)
+    moved_away = (
+        select(func.max(other.observed_on))
+        .where(
+            getattr(other, owner) == of_change,
+            other.price_cop != ProjectChangeRow.new_price_cop,
+            other.observed_on < ProjectChangeRow.day,
+        )
+        .correlate(ProjectChangeRow)
+        .scalar_subquery()
+    )
+    return (
+        select(func.max(same.observed_on))
+        .where(
+            getattr(same, owner) == of_change,
+            same.price_cop == ProjectChangeRow.new_price_cop,
+            same.observed_on < moved_away,
+        )
+        .correlate(ProjectChangeRow)
+        .scalar_subquery()
+    )
+
+
+def _stored(
+    row: ProjectChangeRow, slug: str, name: str, developer: str, had_it_on: date | None
+) -> StoredChange:
     change = Change(
         project_id=row.project_id,
         slug=slug,
@@ -184,5 +232,6 @@ def _stored(row: ProjectChangeRow, slug: str, name: str, developer: str) -> Stor
         old_price_cop=row.old_price_cop,
         new_price_cop=row.new_price_cop,
         held=row.held,
+        had_it_on=had_it_on,
     )
     return StoredChange(row.id, change, row.created_at, row.review, row.reviewed_at)

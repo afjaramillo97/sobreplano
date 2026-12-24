@@ -106,7 +106,10 @@ def _net_status(changes: Sequence[Change]) -> Change | None:
 
 
 def _net_unit(changes: Sequence[Change]) -> Change | None:
-    """One unit type, or the project's own "Desde": the last word, against the first price."""
+    """One unit type, or the project's own "Desde": the last word, against the first price.
+
+    The last change already knows whether its price is one that came back (had_it_on).
+    """
     first, last = changes[0], changes[-1]
     if last.kind is ChangeKind.UNIT_SOLD:
         return last

@@ -166,6 +166,53 @@ def test_the_shadow_email_never_leaves_on_a_holiday(session: Session, days: Days
     assert send(a_working_day()) == 0 and days.outbox.emails == []
 
 
+def test_a_price_that_comes_back_says_when_it_was_last_seen(days: Days) -> None:
+    # Bulevar Verde, 68 m²: the developer goes between the same prices.
+    unit = days.unit("Bulevar Verde", "68.00")
+    prices = [435.7, 435.7, 412.6, 412.6, 435.7, 435.7, 407.9, 435.7, 412.6, 412.6]
+    for day, price in enumerate(prices, start=1):
+        days.day(day, {unit: price})
+    told = [
+        (stored.change.day.day, stored.change.new_price_cop, stored.change.had_it_on)
+        for stored in days.changes.available_since(datetime(2026, 1, 1, tzinfo=BOGOTA))
+        if stored.change.unit_id == unit.id
+    ]
+    assert told == [
+        (4, 412_600_000, None),
+        (6, 435_700_000, date(2026, 10, 2)),
+        (10, 412_600_000, date(2026, 10, 4)),
+    ]
+
+
+def test_the_date_is_of_the_last_observation_even_of_a_price_never_told(days: Days) -> None:
+    unit = days.unit("Velvet")
+    for day, price in enumerate([310, 298, 310, 298, 298], start=1):
+        days.day(day, {unit: price})
+    assert days.shadow(a_working_day()) >= 1
+    email = days.outbox.emails[0]
+    assert "volvió a $\u00a0298.000.000, el precio que tenía el 2 oct (" in email.text
+
+
+def test_the_from_price_and_each_unit_type_look_at_their_own_history(
+    session: Session, days: Days
+) -> None:
+    project = add_project(days.catalog, days.developer, "Velvet")
+    unit = add_unit_type(days.catalog, project, "A", "62.00")
+    for day, own in enumerate([600, 590, 590, 600, 600], start=1):
+        add_run(session, days.developer, day)
+        add_from_price(session, project, day, own * M)
+        # The unit type had 590 on another day: it says nothing about the project's price.
+        add_price(days.prices, unit, day, 700 * M)
+        days.detect(day)
+    stored = days.changes.available_since(datetime(2026, 1, 1, tzinfo=BOGOTA))
+    found = [
+        (s.change.new_price_cop, s.change.had_it_on)
+        for s in stored
+        if s.change.project_id == project.id
+    ]
+    assert found == [(590 * M, None), (600 * M, date(2026, 10, 1))]
+
+
 def save_search(session: Session, days: Days, criteria: SearchCriteria) -> UUID:
     user = add_auth_user(session)
     SqlAccountRepository(session).add(user, "Ana")

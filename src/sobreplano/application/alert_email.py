@@ -50,6 +50,11 @@ def short_date(day: date) -> str:
     return f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
 
 
+def _day_before(day: date, change: date) -> str:
+    """ "10 dic", with its year only if it is not the change's."""
+    return short_date(day) if day.year != change.year else f"{day.day} {_MONTHS[day.month - 1]}"
+
+
 def area(value: Decimal) -> str:
     """ "54,26 m²"; no decimals when there are none."""
     number = f"{value:.2f}".rstrip("0").rstrip(".").replace(".", ",")
@@ -75,6 +80,12 @@ def change_line(change: Change, *, named: bool = False) -> str:
             who = "El precio «desde»"
             if change.unit_id is not None:
                 who = f"Apartamento {size}:" if size else f"{change.unit}:"
+            if change.had_it_on is not None:
+                day = _day_before(change.had_it_on, change.day)
+                move = percent(change.move or Decimal(0))
+                return (
+                    f"{who} volvió a {new}, el precio que tenía el {day} (estaba en {old}, {move})"
+                )
             return f"{who} {verb} de {old} a {new} ({percent(change.move or Decimal(0))})"
         case ChangeKind.FIRST_PRICE:
             return f"Ya tiene precio: desde {new}"
@@ -219,6 +230,8 @@ def _shared(change: Change, news: ProjectNews) -> bool:
 def _single(news: ProjectNews) -> str:
     change, name = news.changes[0], news.project
     price = cop(change.new_price_cop) if change.new_price_cop is not None else ""
+    if change.had_it_on is not None:
+        return f"{name} volvió a {price}"
     return {
         ChangeKind.PRICE_DOWN: f"{name} bajó a {price}",
         ChangeKind.PRICE_UP: f"{name} subió a {price}",

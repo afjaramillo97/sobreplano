@@ -130,6 +130,9 @@ class Change:
     old_price_cop: int | None = None
     new_price_cop: int | None = None
     held: HoldReason | None = None
+    # When the new price is one it already had: the last day it was observed before moving away.
+    # Read from the price observations with a stored change, never stored with it.
+    had_it_on: date | None = None
 
     @property
     def move(self) -> Decimal | None:

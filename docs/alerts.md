@@ -42,6 +42,10 @@ its day, and with something to tell. It
 covers from the latest of its last email, its permission, its resuming and, for each project, the day
 it was followed. A search tells only what it still finds.
 
+- **A price that comes back says so:** "volvió a $ 435.700.000, el precio que tenía el 10 dic", if that
+  same unit type (or the project's "Desde") was already seen at that price before moving away from it.
+  The day is the last one it was observed, from `price_observations` or `project_price_observations`,
+  told or not. It is worked out when the change is read, so nothing more is stored.
 - **Once a day.** The `alert_sends` row is committed before SES is called, so an email may be lost
   but never repeated. One that fails does not stop the others; the run ends in error and the alarm fires.
 - **The way out.** `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058) for the mail client's own

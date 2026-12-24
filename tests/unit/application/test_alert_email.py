@@ -97,6 +97,27 @@ def test_each_change_in_words(change: Change, line: str, subject: str) -> None:
     assert plain(subject_line(digest(change))) == subject
 
 
+BACK = replace(
+    PRICE,
+    kind=K.PRICE_UP,
+    old_price_cop=407_900_000,
+    new_price_cop=435_700_000,
+    had_it_on=date(2026, 12, 10),
+)
+
+
+def test_a_price_that_comes_back_says_when_it_had_it() -> None:
+    assert plain(change_line(BACK)) == (
+        "Apartamento 62 m²: volvió a $ 435.700.000, el precio que tenía el 10 dic"
+        " (estaba en $ 407.900.000, +6,8 %)"
+    )
+    assert plain(subject_line(digest(BACK))) == "Velvet volvió a $ 435.700.000"
+    own = replace(BACK, unit_id=None, unit=None, area_m2=None)
+    assert plain(change_line(own)).startswith("El precio «desde» volvió a $ 435.700.000,")
+    in_january = replace(BACK, day=date(2027, 1, 4))
+    assert "el precio que tenía el 10 dic 2026 (" in plain(change_line(in_january))
+
+
 def test_the_subject_counts_when_there_is_more_than_one_fact() -> None:
     one, two = SearchNews("VIS", (FOUND,)), SearchNews("Bello", (FOUND, FOUND))
     assert subject_line(digest(PRICE, about(K.ON_SALE))) == "2 cambios en tus proyectos"

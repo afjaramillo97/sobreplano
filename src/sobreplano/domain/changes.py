@@ -6,7 +6,7 @@ like a scraper failure is held until the owner releases it.
 
 A price counts once two good runs in a row have seen it, and it is compared with the last price
 told, not with yesterday's: a price that goes and comes back in a day says nothing, and small
-moves add up until they are worth telling.
+moves add up until they are worth telling. "Sold" also needs two runs, and so does its return.
 """
 
 from collections import defaultdict
@@ -75,6 +75,7 @@ class UnitState:
     price_cop: int | None
     priced_on: date | None
     told_price_cop: int | None = None  # the last one told; the first one, if none was yet
+    told_sold: bool = False
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,7 @@ class ProjectState:
     units: tuple[UnitState, ...]
     told_from_price_cop: int | None = None
     awaiting_price: bool = False  # its next price is told as the first one
+    told_gone: ProjectStatus | None = None  # sold out or withdrawn, once told
 
     @property
     def lacks_price(self) -> bool:
@@ -166,9 +168,17 @@ def first_photo(state: ProjectState) -> ProjectState:
     """The photo of a project never seen before: its prices are the ones to compare with."""
     return replace(
         state,
-        units=tuple(replace(unit, told_price_cop=unit.price_cop) for unit in state.units),
+        units=tuple(
+            replace(
+                unit,
+                told_price_cop=unit.price_cop,
+                told_sold=unit.status is PublicationStatus.SOLD,
+            )
+            for unit in state.units
+        ),
         told_from_price_cop=state.from_price_cop,
         awaiting_price=state.lacks_price,
+        told_gone=state.status if state.status in OFF_THE_MARKET else None,
     )
 
 
@@ -181,17 +191,16 @@ def project_changes(before: ProjectState, now: ProjectState) -> tuple[list[Chang
     """
     now = _with_memory(before, now)
     if now.status in OFF_THE_MARKET:
-        if now.status is before.status:
-            return [], now
-        gone = now.status is ProjectStatus.SOLD_OUT
-        return [_change(now, ChangeKind.SOLD_OUT if gone else ChangeKind.WITHDRAWN)], now
+        return _leaving(before, now)
 
     changes: list[Change] = []
-    if before.status in OFF_THE_MARKET and now.status is ProjectStatus.CURRENT:
+    if now.told_gone and before.status is now.status is ProjectStatus.CURRENT:
         changes.append(_change(now, ChangeKind.BACK))
+        now = replace(now, told_gone=None)
     if before.sale_status is SaleStatus.LAUNCH and now.sale_status is SaleStatus.SELLING:
         changes.append(_change(now, ChangeKind.ON_SALE))
-    changes.extend(_units_sold(before, now))
+    sold, now = _units_sold(before, now)
+    changes.extend(sold)
     if now.awaiting_price:
         first, now = _first_price(before, now)
         return changes + first, now
@@ -201,22 +210,47 @@ def project_changes(before: ProjectState, now: ProjectState) -> tuple[list[Chang
 
 
 def _with_memory(before: ProjectState, now: ProjectState) -> ProjectState:
-    told = {unit.id: unit.told_price_cop for unit in before.units}
+    known = {unit.id: unit for unit in before.units}
     return replace(
         now,
-        units=tuple(replace(unit, told_price_cop=told.get(unit.id)) for unit in now.units),
+        units=tuple(
+            replace(unit, told_price_cop=old.told_price_cop, told_sold=old.told_sold)
+            if (old := known.get(unit.id)) is not None
+            else unit
+            for unit in now.units
+        ),
         told_from_price_cop=before.told_from_price_cop,
         awaiting_price=before.awaiting_price or now.lacks_price,
+        told_gone=before.told_gone,
     )
 
 
-def _units_sold(before: ProjectState, now: ProjectState) -> list[Change]:
-    on_sale = {u.id for u in before.units if u.status is not PublicationStatus.SOLD}
-    return [
-        _unit_change(now, unit, ChangeKind.UNIT_SOLD)
-        for unit in now.units
-        if unit.status is PublicationStatus.SOLD and unit.id in on_sale
-    ]
+def _leaving(before: ProjectState, now: ProjectState) -> tuple[list[Change], ProjectState]:
+    """Sold out, once two runs say so, or withdrawn, which already takes three runs."""
+    sold_out = now.status is ProjectStatus.SOLD_OUT
+    if now.told_gone is now.status or (sold_out and before.status is not now.status):
+        return [], now
+    kind = ChangeKind.SOLD_OUT if sold_out else ChangeKind.WITHDRAWN
+    # Its sold unit types are part of the same news.
+    units = tuple(
+        replace(u, told_sold=u.told_sold or u.status is PublicationStatus.SOLD) for u in now.units
+    )
+    return [_change(now, kind)], replace(now, told_gone=now.status, units=units)
+
+
+def _units_sold(before: ProjectState, now: ProjectState) -> tuple[list[Change], ProjectState]:
+    """The unit types two runs in a row call sold; two runs on sale again forget it."""
+    was_sold = {unit.id: unit.status is PublicationStatus.SOLD for unit in before.units}
+    changes: list[Change] = []
+    units: list[UnitState] = []
+    for unit in now.units:
+        is_sold = unit.status is PublicationStatus.SOLD
+        if was_sold.get(unit.id) is is_sold and unit.told_sold is not is_sold:
+            if is_sold:
+                changes.append(_unit_change(now, unit, ChangeKind.UNIT_SOLD))
+            unit = replace(unit, told_sold=is_sold)
+        units.append(unit)
+    return changes, replace(now, units=tuple(units))
 
 
 def _confirmed_units(before: ProjectState, now: ProjectState) -> set[UUID]:

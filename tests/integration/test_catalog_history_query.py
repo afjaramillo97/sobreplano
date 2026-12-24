@@ -33,7 +33,7 @@ def test_the_history_is_replayed_run_by_run(session: Session) -> None:
     session.execute(
         update(ProjectRow).where(ProjectRow.id == project.id).values(created_at=created)
     )
-    for day in (1, 2, 4, 5):
+    for day in (1, 2, 4, 5, 6):
         add_run(session, developer, day)
     add_run(session, developer, 3, ScrapeRunStatus.FAILED)
     add_price(prices, a, 1, 300_000_000)
@@ -49,10 +49,10 @@ def test_the_history_is_replayed_run_by_run(session: Session) -> None:
     query = SqlCatalogHistoryQuery(session)
     histories = [h for h in query.histories() if h.listing.id == project.id]
     days = {developer.slug: query.run_days()[developer.slug]}
-    assert days[developer.slug] == [date(2026, 10, d) for d in (1, 2, 4, 5)]
+    assert days[developer.slug] == [date(2026, 10, d) for d in (1, 2, 4, 5, 6)]
     changes = replay_changes(histories, days).changes
     assert [(c.day.day, c.kind, c.unit) for c in changes] == [
         (4, ChangeKind.NEW_UNIT, "B"),
         (5, ChangeKind.PRICE_DOWN, "A"),
-        (5, ChangeKind.UNIT_SOLD, "B"),
+        (6, ChangeKind.UNIT_SOLD, "B"),
     ]

@@ -20,9 +20,10 @@ developer. It reuses the API's own statuses (`domain/listings.py`) and creates n
 | `back` | From `sold_out` or `withdrawn` to `current` |
 
 **A price counts when two good runs in a row see it**, the same, for the four kinds that carry one.
+`sold_out`, `unit_sold` and `back` need two runs too: a page misread on one day says nothing.
 It is compared with **the last price told**, not with yesterday's, and a move under **0.5 %** is not
 told: it stays compared with that price, so small moves add up. The photo remembers what was told
-(`told_price_cop`, `told_from_price_cop`, `awaiting_price`). A held change counts as told, so it is
+(`told_price_cop`, `told_from_price_cop`, `awaiting_price`, `told_sold`, `told_gone`). A held change counts as told, so it is
 not found again every day; discarding one must put the earlier price back (step 5).
 
 What is **not** told, on purpose:
@@ -113,7 +114,7 @@ The first version told a price the day it was seen, against the previous photo.
 - **4 Dec, Londoño Gómez, 13 changes** (`many_repriced`, 5 of 14).
 - **2 Dec, three `withdrawn`** (`many_leaving`): Acuarela del Parque, Art City and Réflex Living. They
   were true, and would have been released.
-- **22 Dec, eight `unit_sold`** (`many_leaving`, 3 projects). SPEC 16's scraper had just learned to
+- **23 Dec, eight `unit_sold`** (`many_leaving`, 3 projects). SPEC 16's scraper had just learned to
   read "Vendido": they had been sold for an unknown time.
 
 ### The limits, checked against this history
@@ -124,10 +125,11 @@ The first version told a price the day it was seen, against the previous photo.
   end held until the owner releases it.
 - **30 % and 5 projects stay.** The two days held had 47 % and 36 %; the next busiest day of any
   developer has 16 % (4 of 25). The 4 Dec day is at the minimum of 5: with 6 it would have gone out.
-- **3 projects leaving stays.** The two-run rule does not touch it: `withdrawn` already needs three runs.
+- **3 projects leaving stays.** Two runs filter a one-day misreading; the limit is for a scraper that
+  reads every page wrong, or suddenly right, and goes on doing it.
 - **A mass day holds everything of that developer.** Holding only the prices of 1 Dec would have sent
   12 `new_unit`, three of them Verdeventura's.
-- **`unit_sold` counts for `many_leaving`.** Without it, the eight of 22 Dec would have gone out.
+- **`unit_sold` counts for `many_leaving`.** Without it, the eight of 23 Dec would have gone out.
 - **`back` only from `sold_out` or `withdrawn`.** From `not_published` it would have sent 9 returns in
   these weeks, three of them Velvet's.
 
@@ -137,8 +139,7 @@ The first version told a price the day it was seen, against the previous photo.
   earlier price after at least two runs: Bulevar Verde 68 m² has five (435.7, 412.6, 435.7, 407.9,
   435.7, 407.9). For Tayrona, Bulevar Verde and Puerto Sereno in December the stored pages were checked:
   their text changes that day, so it is what the developer publishes and not an extraction error.
-- **The two-run rule covers prices only.** `sold_out`, `unit_sold` and `on_sale` are told the first time
-  a run reads them, so a page misread on one day would go out if it is one or two projects.
+- **`on_sale` is told the first time a run reads it**; `withdrawn` already takes three runs.
 
 ### Limits of the replay
 

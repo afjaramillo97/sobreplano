@@ -266,8 +266,24 @@ def test_leaving_the_catalog_is_told_alone_and_once(
 ) -> None:
     a = unit(300)
     gone = state(sold(a, 1), status=status)
-    changes = runs(state(a), gone, gone, state(a), state(a))
-    assert told(changes) == [(2, kind, None, None), (4, ChangeKind.BACK, None, None)]
+    changes = runs(state(a), gone, gone, gone, state(a), state(a), state(a))
+    # Withdrawn already took three runs without it.
+    first = 3 if kind is ChangeKind.SOLD_OUT else 2
+    assert told(changes) == [(first, kind, None, None), (6, ChangeKind.BACK, None, None)]
+
+
+def test_a_project_misread_as_sold_or_on_sale_for_one_day_says_nothing() -> None:
+    a = unit(300)
+    on_sale, sold_out = state(a), state(sold(a, 1), status=ProjectStatus.SOLD_OUT)
+    assert runs(on_sale, sold_out, on_sale, on_sale) == []
+    assert runs(sold_out, on_sale, sold_out, sold_out) == []
+
+
+def test_a_unit_type_is_sold_once_two_runs_say_so() -> None:
+    a, b = unit(300, "50.00"), unit(400, "70.00")
+    both, one = state(a, b), state(sold(a, 1), b)
+    assert runs(both, one, both, both) == []
+    assert told(runs(both, one, one, one)) == [(3, ChangeKind.UNIT_SOLD, None, 300)]
 
 
 def test_a_project_without_an_earlier_photo_has_no_changes() -> None:
@@ -332,9 +348,9 @@ def test_three_projects_leaving_or_selling_on_one_day_are_held(
     leaving: int, held: HoldReason | None
 ) -> None:
     a = unit(300)
-    statuses = [ProjectStatus.SOLD_OUT, ProjectStatus.WITHDRAWN, ProjectStatus.CURRENT][-leaving:]
+    statuses = [ProjectStatus.SOLD_OUT, ProjectStatus.SOLD_OUT, ProjectStatus.CURRENT][-leaving:]
     before = [state(a, slug=f"p{i}") for i in range(leaving)]
     after = [state(sold(a, 1), slug=f"p{i}", status=s) for i, s in enumerate(statuses)]
-    changes = runs(before, after)
+    changes = runs(before, after, after)
     assert len(changes) == leaving
     assert {c.held for c in changes} == {held}

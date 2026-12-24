@@ -42,7 +42,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/environments/alerts" \
             --jq '.protection_rules[].type' | grep -qx required_reviewers \
             || { echo "::error::the environment alerts has no required reviewer (docs/deploy.md)"; exit 1; }
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -71,7 +71,7 @@ jobs:
     # Waits for the owner's approval, with the sample in the inbox and the totals in the summary.
     environment: alerts
     steps:
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}

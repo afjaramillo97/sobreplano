@@ -28,6 +28,10 @@ advisor = [
     "langgraph>=1.2.21",
     "langgraph-checkpoint-postgres>=3.2.0",
 ]
+# Alerts only (SPEC 17b): the holidays of Colombia. Only the maintenance image has it.
+alerts = [
+    "holidays>=0.111",
+]
 # Accounts (SPEC 17a): the API checks Supabase's access tokens. Kept out of the scraper image.
 auth = [
     "pyjwt[crypto]>=2.10.1",
@@ -46,7 +50,7 @@ ingest = [
 ]
 
 [tool.uv]
-default-groups = ["dev", "advisor", "auth", "ingest"]
+default-groups = ["dev", "advisor", "auth", "ingest", "alerts"]
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14"]

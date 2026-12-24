@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from sobreplano.application.detect_changes import DetectionReport
 from sobreplano.domain.errors import MailError
 from sobreplano.infrastructure.settings import Settings
 from sobreplano.interface import maintenance_handler
@@ -15,6 +16,8 @@ from sobreplano.interface.maintenance_handler import (
     Cleanup,
     MaintenanceFailedError,
     handle,
+    handle_alerts,
+    handle_detection,
     handle_health,
     handle_report,
     handle_task,
@@ -195,3 +198,42 @@ def test_a_month_that_is_not_text_is_refused() -> None:
 
     with pytest.raises(ValueError, match="YYYY-MM"):
         handle_report(lambda: SETTINGS, {"month": 202612}, report, NOW)
+
+
+def test_the_detection_answers_with_totals_only() -> None:
+    report = DetectionReport(("capital",), (), 2)
+    result = handle_detection(lambda: SETTINGS, lambda _settings, _now: report, NOW)
+    assert result == {
+        "task": "detect_changes",
+        "developers": 1,
+        "changes": 0,
+        "held": 0,
+        "matches": 2,
+    }
+
+
+def test_the_alerts_answer_with_a_total_and_their_failure_is_raised() -> None:
+    assert handle_alerts(lambda: SETTINGS, lambda _settings, _now: 3, NOW) == {
+        "task": "send_alerts",
+        "total": 3,
+    }
+
+    def refused(settings: Settings, now: datetime) -> int:
+        raise MailError("SES refused the email")
+
+    with pytest.raises(MailError):
+        handle_alerts(lambda: SETTINGS, refused, NOW)
+
+
+@pytest.mark.parametrize("task", ["detect_changes", "send_alerts"])
+def test_the_handler_knows_the_alert_tasks(task: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    def detect(settings: Settings, now: datetime) -> DetectionReport:
+        return DetectionReport((), (), 0)
+
+    def send(settings: Settings, now: datetime) -> int:
+        return 0
+
+    monkeypatch.setattr(maintenance_handler, "_cold_start_settings", lambda: SETTINGS)
+    monkeypatch.setattr(maintenance_handler.detect_changes, "detect", detect)
+    monkeypatch.setattr(maintenance_handler.send_alerts, "send", send)
+    assert maintenance_handler.handler({"task": task}, None)["task"] == task

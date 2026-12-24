@@ -1,8 +1,33 @@
 # Follow and alerts
 
-What changes in the catalog, what is told about it and what is held back (SPEC 17b). For now, the
-detector and what it says about the stored history; the email, the tables and the routes arrive with
-their steps.
+What changes in the catalog, what is told about it and what is held back (SPEC 17b).
+
+## Every day
+
+Two tasks of the maintenance Lambda, after the scrapers:
+
+1. **`detect_changes`** compares the catalog with its photo (`project_states`) and stores what changed
+   (`project_changes`). Only the developers with a good run that day; one already photographed that day
+   is left alone, or a single run would count as two. It also records which projects each saved search
+   has started to find, never one seen for the first time that day nor one with a held change.
+2. **`send_alerts`** at 8:23, Monday to Saturday and never on a holiday of Colombia
+   (`domain/working_days.py`, with the `holidays` package). What changes on a Sunday or a holiday waits
+   for the next working day. An email that covers several days tells the net change
+   (`domain/digest.py`): a price that fell and came back is not told.
+
+```
+uv run --env-file .env python -m sobreplano.interface.cli.detect_changes          # print; --apply keeps
+uv run --env-file .env python -m sobreplano.interface.cli.send_alerts             # print; --send sends
+uv run --env-file .env python -m sobreplano.interface.cli.release_changes         # what is waiting
+uv run --env-file .env python -m sobreplano.interface.cli.release_changes \
+    --developer constructora-capital --day 2026-12-24 --release                   # or --discard
+```
+
+**In shadow for two weeks.** The owner gets the email of someone who follows every project, with
+"[Sombra]" in the subject, and nobody else gets anything.
+
+**Held changes** reach the owner the same day, with the two commands that decide. Released, they leave
+in the next email; discarded, neither the wrong price nor its end is ever told.
 
 ## The detector
 

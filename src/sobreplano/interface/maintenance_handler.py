@@ -6,7 +6,8 @@ sign-ups never finished. The event
 into the image (a dry run, or --apply) and returns its plan, for the regulations-ingest
 workflow. {"task": "catalog_health"} emails the weekly health report of the catalog, and
 {"task": "developer_report", "month": "2027-01"} the developers' monthly reports (without a
-month, the last whole one).
+month, the last whole one). {"task": "detect_changes"} finds what changed in the catalog after
+the scrapers, and {"task": "send_alerts"} emails it (SPEC 17b).
 """
 
 import functools
@@ -20,8 +21,15 @@ from typing import Any
 
 import boto3
 
+from sobreplano.application.detect_changes import DetectionReport
 from sobreplano.infrastructure.settings import Settings
-from sobreplano.interface.cli import catalog_health, ingest_regulations, report_developer_clicks
+from sobreplano.interface.cli import (
+    catalog_health,
+    detect_changes,
+    ingest_regulations,
+    report_developer_clicks,
+    send_alerts,
+)
 from sobreplano.interface.cli.account_cleanup import delete_unfinished
 from sobreplano.interface.cli.advisor_cleanup import delete_inactive
 from sobreplano.interface.cli.prune_rate_limits import prune
@@ -36,6 +44,8 @@ Ingest = Callable[[Settings, bool, Callable[[str], None]], int]
 INGEST_TASK = "ingest_regulations"
 HEALTH_TASK = "catalog_health"
 REPORT_TASK = "developer_report"
+DETECT_TASK = "detect_changes"
+SEND_TASK = "send_alerts"
 METRIC = "CatalogAnomalies"
 # Dockerfile.api copies corpus/ next to the package.
 CORPUS = Path(os.environ.get("LAMBDA_TASK_ROOT", ".")) / "corpus"
@@ -136,6 +146,38 @@ def handle_report(
     return {"task": REPORT_TASK, "files": len(stored)}
 
 
+def handle_detection(
+    load: Callable[[], Settings],
+    detect: Callable[[Settings, datetime], DetectionReport],
+    now: datetime,
+) -> dict[str, Any]:
+    """Detect the changes of the day; returns how many were found and held.
+
+    Raises whatever the detection raises, so Lambda counts an error and the alarm fires.
+    """
+    report = detect(load(), now)
+    result = {
+        "developers": len(report.developers),
+        "changes": len(report.changes),
+        "held": len(report.held),
+        "matches": report.matches,
+    }
+    logger.info("maintenance %s %s", DETECT_TASK, result)
+    return {"task": DETECT_TASK, **result}
+
+
+def handle_alerts(
+    load: Callable[[], Settings], send: Callable[[Settings, datetime], int], now: datetime
+) -> dict[str, Any]:
+    """Send the alerts of the day; returns a total, never who got them.
+
+    Raises whatever the sending raises, so Lambda counts an error and the alarm fires.
+    """
+    told = send(load(), now)
+    logger.info("maintenance %s total=%s", SEND_TASK, told)
+    return {"task": SEND_TASK, "total": told}
+
+
 def _ingest(settings: Settings, apply: bool, out: Callable[[str], None]) -> int:
     return ingest_regulations.run(settings, CORPUS, apply=apply, out=out, null_pool=True)
 
@@ -166,6 +208,10 @@ def handler(event: Mapping[str, Any] | None, context: object) -> dict[str, Any]:
         return handle_report(
             _cold_start_settings, event, report_developer_clicks.send_reports, datetime.now(UTC)
         )
+    if isinstance(event, Mapping) and event.get("task") == DETECT_TASK:
+        return handle_detection(_cold_start_settings, detect_changes.detect, datetime.now(UTC))
+    if isinstance(event, Mapping) and event.get("task") == SEND_TASK:
+        return handle_alerts(_cold_start_settings, send_alerts.send, datetime.now(UTC))
     if isinstance(event, Mapping) and "task" in event:
         return handle_task(_cold_start_settings, event, _ingest)
     return dict(handle(_cold_start_settings, CLEANUPS, datetime.now(UTC)))

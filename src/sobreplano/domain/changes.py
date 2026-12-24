@@ -318,11 +318,15 @@ def _unit_prices(before: ProjectState, now: ProjectState) -> tuple[list[Change],
     units: list[UnitState] = []
     for unit in now.units:
         told, price = unit.told_price_cop, unit.price_cop
-        if unit.id not in confirmed or price is None or (told is not None and _tiny(told, price)):
+        if (
+            unit.id not in confirmed
+            or price is None
+            or (told is not None and is_tiny_move(told, price))
+        ):
             units.append(unit)
             continue
         if told is not None:
-            kind = _direction(told, price)
+            kind = price_kind(told, price)
             changes.append(_unit_change(now, unit, kind, old_price_cop=told))
         elif not _is_rename(unit, before, now):
             changes.append(_unit_change(now, unit, ChangeKind.NEW_UNIT))
@@ -330,7 +334,8 @@ def _unit_prices(before: ProjectState, now: ProjectState) -> tuple[list[Change],
     return changes, replace(now, units=tuple(units))
 
 
-def _tiny(told: int, price: int) -> bool:
+def is_tiny_move(told: int, price: int) -> bool:
+    """Whether a price is too close to the last one told to say anything."""
     return abs(Decimal(price - told) / told) < MIN_PRICE_MOVE
 
 
@@ -361,28 +366,28 @@ def _from_price(
     told, new = now.told_from_price_cop, now.from_price_cop
     if new is None or not _from_price_confirmed(before, now):
         return [], now
-    if told is not None and _tiny(told, new):
+    if told is not None and is_tiny_move(told, new):
         return [], now
     seen = replace(now, told_from_price_cop=new)
     if told is None or _explained(told, new, now, units):
         return [], seen
-    change = _change(now, _direction(told, new), old_price_cop=told, new_price_cop=new)
+    change = _change(now, price_kind(told, new), old_price_cop=told, new_price_cop=new)
     return [change], seen
 
 
 def _explained(told: int, new: int, now: ProjectState, units: Sequence[Change]) -> bool:
-    kind = _direction(told, new)
+    kind = price_kind(told, new)
     if any(change.kind is kind or change.new_price_cop == new for change in units):
         return True
     return kind is ChangeKind.PRICE_UP and any(
         unit.price_cop is not None
-        and _tiny(told, unit.price_cop)
+        and is_tiny_move(told, unit.price_cop)
         and (unit.status is PublicationStatus.SOLD or unit.priced_on != now.day)
         for unit in now.units
     )
 
 
-def _direction(old: int, new: int) -> ChangeKind:
+def price_kind(old: int, new: int) -> ChangeKind:
     return ChangeKind.PRICE_DOWN if new < old else ChangeKind.PRICE_UP
 
 

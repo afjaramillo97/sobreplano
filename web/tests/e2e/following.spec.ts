@@ -332,7 +332,7 @@ test.describe("/cuenta/", () => {
       for (const [hash, title] of [
         ["#siguiendo", "Siguiendo"],
         ["#busquedas", "Búsquedas guardadas"],
-        ["#avisos", "Avisos por correo"],
+        ["#avisos", "Avisos"],
       ] as const) {
         await page.goto(`/cuenta/${hash}`);
         await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();

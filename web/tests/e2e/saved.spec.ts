@@ -387,6 +387,7 @@ test.describe("the profile", () => {
     await openPage(page, PAGES.advisor);
     await page.getByRole("button", { name: "Personalizar con mi perfil de subsidio" }).click();
     const sheet = dialog(page, "Personalizar con mi perfil de subsidio");
+    await expect(sheet.getByRole("checkbox")).toHaveCount(2); // the notice comes from the network
     for (const box of await sheet.getByRole("checkbox").all()) await box.check();
     await sheet.getByLabel("Ingresos mensuales de tu hogar").selectOption("up_to_2");
     await sheet.getByLabel("Caja de compensación", { exact: true }).selectOption("comfama");

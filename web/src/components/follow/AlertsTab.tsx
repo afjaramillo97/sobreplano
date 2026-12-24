@@ -66,11 +66,10 @@ export function AlertsTab({ api, email }: { api: AccountClient; email: string })
     const [alerts, notice] = await Promise.all([api.alerts(), fetchAlertNotice()]);
     return alerts.ok && notice ? { alerts: alerts.data, notice } : null;
   });
+  if (loaded.state === "ready") return <AlertsForm api={api} email={email} {...loaded.data} />;
   return (
     <div className="p-6">
-      {loaded.state === "loading" && <TabLoading label="Cargando tus avisos…" />}
-      {loaded.state === "failed" && <TabFailed onRetry={retry} />}
-      {loaded.state === "ready" && <AlertsForm api={api} email={email} {...loaded.data} />}
+      {loaded.state === "loading" ? <TabLoading label="Cargando tus avisos…" /> : <TabFailed onRetry={retry} />}
     </div>
   );
 }
@@ -95,6 +94,7 @@ function AlertsForm({
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const titleId = useId();
+  const frequencyId = useId();
   const on = alerts.permission === "granted";
   const enabled = on && !busy;
 
@@ -123,102 +123,104 @@ function AlertsForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 id={titleId} className="text-body-lg font-bold text-text-primary">
-            Avisos por correo
-          </h1>
-          <p className="mt-1 text-body-sm break-words text-text-secondary">
-            {on
-              ? `Llegan a ${email}.`
-              : asking
-                ? "Falta tu permiso para encenderlos."
-                : "Apagados. Lo que sigues se conserva."}
-          </p>
+    <form onSubmit={submit}>
+      <div className="flex flex-col gap-6 p-6">
+        <h1 className="text-body-lg font-bold text-text-primary">Avisos</h1>
+        <div className="flex items-center justify-between gap-6">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-label text-text-primary">
+              Avisos por correo
+            </h2>
+            <p className="mt-1 text-body break-words text-text-secondary">
+              {on
+                ? `Llegan a ${email}.`
+                : asking
+                  ? "Falta tu permiso para encenderlos."
+                  : "Apagados. Lo que sigues se conserva."}
+            </p>
+          </div>
+          <Switch checked={on || asking} onCheckedChange={toggle} disabled={busy} aria-labelledby={titleId} />
         </div>
-        <Switch
-          checked={on || asking}
-          onCheckedChange={toggle}
-          disabled={busy}
-          aria-labelledby={titleId}
-          className="mt-1"
-        />
+
+        {asking && !on && (
+          <div className="flex flex-col gap-4 rounded-md bg-bg-subtle p-4">
+            <NoticeBox label="Aviso de los correos" html={notice.html} className="h-50 bg-bg-surface" />
+            <NativeCheckbox checked={checked} onChange={setChecked}>
+              {notice.checkboxes[0]}
+            </NativeCheckbox>
+            <Button
+              type="button"
+              disabled={!checked || busy}
+              onClick={() => void put({ answer: { granted: true, notice } }, "Encendimos tus avisos.")}
+              className="self-start max-sm:w-full"
+            >
+              Encender los avisos
+            </Button>
+          </div>
+        )}
+
+        {on && alerts.paused_reason && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-bg-subtle p-4">
+            <p className="min-w-0 flex-1 basis-60 text-body-sm text-text-primary">{PAUSED[alerts.paused_reason]}</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void put({ resume: true }, "Reactivamos tus avisos.")}
+            >
+              Reactivar
+            </Button>
+          </div>
+        )}
+
+        {GROUPS.map(({ legend, options }) => (
+          <Group key={legend} legend={legend} disabled={!enabled}>
+            {options.map(({ key, label, text }) => (
+              <Choice
+                key={key}
+                type="checkbox"
+                label={label}
+                text={text}
+                checked={choices[key]}
+                onChange={(value) => setChoices((now) => ({ ...now, [key]: value }))}
+              />
+            ))}
+          </Group>
+        ))}
+        <Group legend="Con qué frecuencia" disabled={!enabled}>
+          <div className="flex flex-wrap gap-x-8 gap-y-4">
+            {FREQUENCIES.map(({ value, label }) => (
+              <Choice
+                key={value}
+                type="radio"
+                name="frecuencia"
+                label={label}
+                describedBy={frequencyId}
+                checked={choices.frequency === value}
+                onChange={() => setChoices((now) => ({ ...now, frequency: value }))}
+              />
+            ))}
+          </div>
+          <p id={frequencyId} className="text-body-sm text-text-secondary">
+            {FREQUENCIES.find(({ value }) => value === choices.frequency)?.text} Si no hay cambios, no escribimos.
+          </p>
+        </Group>
       </div>
 
-      {asking && !on && (
-        <div className="flex flex-col gap-4 rounded-md bg-bg-subtle p-4">
-          <NoticeBox label="Aviso de los correos" html={notice.html} className="h-50 bg-bg-surface" />
-          <NativeCheckbox checked={checked} onChange={setChecked}>
-            {notice.checkboxes[0]}
-          </NativeCheckbox>
-          <Button
-            type="button"
-            disabled={!checked || busy}
-            onClick={() => void put({ answer: { granted: true, notice } }, "Encendimos tus avisos.")}
-            className="self-start max-sm:w-full"
-          >
-            Encender los avisos
-          </Button>
-        </div>
-      )}
-
-      {on && alerts.paused_reason && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-bg-subtle p-4">
-          <p className="min-w-0 flex-1 basis-60 text-body-sm text-text-primary">{PAUSED[alerts.paused_reason]}</p>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => void put({ resume: true }, "Reactivamos tus avisos.")}
-          >
-            Reactivar
-          </Button>
-        </div>
-      )}
-
-      {GROUPS.map(({ legend, options }) => (
-        <Group key={legend} legend={legend} disabled={!enabled}>
-          {options.map(({ key, label, text }) => (
-            <Choice
-              key={key}
-              type="checkbox"
-              label={label}
-              text={text}
-              checked={choices[key]}
-              onChange={(value) => setChoices((now) => ({ ...now, [key]: value }))}
-            />
-          ))}
-        </Group>
-      ))}
-      <Group legend="Con qué frecuencia" disabled={!enabled} note="Si no hay cambios, no escribimos.">
-        {FREQUENCIES.map(({ value, label, text }) => (
-          <Choice
-            key={value}
-            type="radio"
-            name="frecuencia"
-            label={label}
-            text={text}
-            checked={choices.frequency === value}
-            onChange={() => setChoices((now) => ({ ...now, frequency: value }))}
-          />
-        ))}
-      </Group>
-
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3 border-t-(length:--border-width-default) border-border p-6">
+        <p role="status" className="text-body-sm text-text-secondary empty:hidden">
+          {status}
+        </p>
+        {error && (
+          <p role="alert" className="min-w-0 flex-1 basis-60 text-body-sm font-bold text-destructive">
+            {error}
+          </p>
+        )}
         <Button type="submit" disabled={!enabled} className="max-sm:w-full">
           Guardar cambios
         </Button>
-        <p role="status" className="text-body-sm text-text-secondary">
-          {status}
-        </p>
       </div>
-      {error && (
-        <p role="alert" className="text-body-sm font-bold text-destructive">
-          {error}
-        </p>
-      )}
     </form>
   );
 }
@@ -226,12 +228,10 @@ function AlertsForm({
 function Group({
   legend,
   disabled,
-  note,
   children,
 }: {
   legend: string;
   disabled: boolean;
-  note?: string;
   children: ReactNode;
 }) {
   return (
@@ -241,36 +241,37 @@ function Group({
     >
       <legend className="float-left mb-4 w-full text-label text-text-primary">{legend}</legend>
       <div className="clear-both flex flex-col gap-4">{children}</div>
-      {note && <p className="mt-4 text-body-sm text-text-secondary">{note}</p>}
     </fieldset>
   );
 }
 
-/** A checkbox or a radio with a second line. Native, like ui/native-checkbox. */
+/** A checkbox or a radio, with its second line or described by another. Native, like ui/native-checkbox. */
 function Choice({
   type,
   name,
   label,
   text,
+  describedBy,
   checked,
   onChange,
 }: {
   type: "checkbox" | "radio";
   name?: string;
   label: string;
-  text: string;
+  text?: string;
+  describedBy?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
   const textId = useId();
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-4">
       <span className="relative mt-0.5 flex size-5 shrink-0">
         <input
           type={type}
           name={name}
           id={`${textId}-input`}
-          aria-describedby={textId}
+          aria-describedby={describedBy ?? textId}
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
           className={`peer size-5 cursor-pointer appearance-none border-(length:--border-width-strong) border-primary bg-background outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring disabled:cursor-default ${type === "radio" ? "rounded-full" : "rounded-sm checked:bg-primary"}`}
@@ -285,12 +286,14 @@ function Choice({
         />
       </span>
       <div>
-        <label htmlFor={`${textId}-input`} className="cursor-pointer text-body-sm font-bold text-text-primary">
+        <label htmlFor={`${textId}-input`} className="cursor-pointer text-body text-text-primary">
           {label}
         </label>
-        <p id={textId} className="mt-0.5 text-body-sm text-text-secondary">
-          {text}
-        </p>
+        {text && (
+          <p id={textId} className="text-body-sm text-text-secondary">
+            {text}
+          </p>
+        )}
       </div>
     </div>
   );

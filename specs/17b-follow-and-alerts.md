@@ -159,7 +159,7 @@ Las mismas reglas del 17a: manda el kit Estatery, se cambia solo lo necesario, y
 
 ## Datos y rutas
 
-Migraciones `0018_follow_and_alerts` (parte A) y `0019_account_data` (parte B). Todas las tablas de la persona tienen FK a `accounts` con `ON DELETE CASCADE`; RLS sin políticas, como siempre.
+Migraciones `0018_follow_and_alerts` (parte A) con `0019_alerts_notice_v1`, que siembra el aviso (parte A), y `0020_account_data` (parte B). Todas las tablas de la persona tienen FK a `accounts` con `ON DELETE CASCADE`; RLS sin políticas, como siempre.
 
 - **A:** `followed_projects`, `saved_searches`, `saved_search_matches`, `alert_preferences`, `alert_sends` (única por cuenta, tipo y referencia), `project_states`, `project_changes` (única por proyecto, día, tipo y tipología).
 - **B:** `account_profiles`, `account_finances`, `advisor_notes`.
@@ -220,7 +220,7 @@ Un commit por paso, en inglés.
 
 **Parte B**
 
-11. **Esquema `0019`, API** y `advisor_profile` a nombre de la cuenta. Commit `feat:`.
+11. **Esquema `0020`, API** y `advisor_profile` a nombre de la cuenta. Commit `feat:`.
 12. **Sitio** (maqueta primero)**:** guardar perfil, simulación y respuestas; elegir entre dos versiones; motivos `save_note` y `sync`. Aviso `account_sync` v1. Commit `feat:`.
 
 **Al cerrar cada parte:** `docs/alerts.md`, `security.md`, `data-protection.md`, `deploy.md`, `schema.md`, `backlog.md` y `CLAUDE.md`. Commit `docs:`.

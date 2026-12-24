@@ -61,8 +61,15 @@ describe("parseNotice", () => {
     expect(checkboxes[1]).toBe("Confirmo que soy mayor de 18 años.");
   });
 
-  it("refuses a notice without exactly two checkboxes", () => {
-    expect(() => parseNotice("Aviso.\n- [ ] Una.\n")).toThrow(/two checkboxes/);
+  it("takes a notice with the permission alone, for someone whose account confirmed the age", () => {
+    const { checkboxes } = parseNotice(read("notices/alerts/v1.es.md"));
+    expect(checkboxes).toHaveLength(1);
+    expect(checkboxes[0]).toMatch(/^Autorizo que Sobreplano me envíe por correo/);
+  });
+
+  it("refuses a notice with no checkbox or with three", () => {
+    expect(() => parseNotice("Aviso.\n")).toThrow(/one or two checkboxes/);
+    expect(() => parseNotice("Aviso.\n- [ ] Una.\n- [ ] Dos.\n- [ ] Tres.\n")).toThrow(/one or two checkboxes/);
   });
 });
 
